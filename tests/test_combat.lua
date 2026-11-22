@@ -427,6 +427,39 @@ return function(t)
     t.eq(M.TopRunes(f2, 8)[1].dmg, 500)
   end)
 
+  t.test("your pet's damage is one entry among your skills, its own skills under it", function()
+    H.boot()
+    local M = Toolbox.Combat
+    local s = M.NewSession(0)
+    local f = M.NewFight(0)
+    local function ev(x)
+      for _, k in ipairs({ "fromYou", "toYou", "fromYourPet", "toYourPet" }) do x[k] = x[k] == true end
+      return x
+    end
+    M.Add(f, ev{ kind = "hit", fromYou = true, amount = 500, rune = "Fireball", runeId = 12 }, 1, true, s)
+    M.Add(f, ev{ kind = "hit", fromYourPet = true, amount = 200, rune = "Bite", runeId = 12 }, 1, true, s)
+    M.Add(f, ev{ kind = "critical", fromYourPet = true, amount = 250, rune = "Bite" }, 2, true, s)
+    M.Add(f, ev{ kind = "hit", fromYourPet = true, amount = 50, skill = "Claw" }, 2, true, s)
+    local top = M.TopRunes(f, 8)
+    t.eq(#top, 2, "the pet's hits aren't mixed into your Fireball, though its rune id is the same")
+    t.eq(top[1].name, "Fireball")
+    t.eq(top[1].dmg, 500)
+    t.eq(top[2].name, M.PET_NAME)
+    t.eq(top[2].dmg, 500)
+    t.eq(top[2].hits, 3)
+    t.eq(top[2].crits, 1)
+    t.near(top[2].share, 0.5, 1e-9)
+    t.eq(#top[2].pet, 2, "its skills")
+    t.eq(top[2].pet[1].name, "Bite")
+    t.eq(top[2].pet[1].dmg, 450)
+    t.eq(top[2].pet[2].name, "Claw")
+    t.eq(top[1].pet, nil, "your own skills have none")
+    t.eq(M.TopRunes(s, 8)[2].name, M.PET_NAME, "the session too")
+    local f2 = M.NewFight(10)
+    M.Add(f2, ev{ kind = "hit", fromYourPet = true, amount = 100, rune = "Bite" }, 11, false)
+    t.eq(#M.TopRunes(f2, 8), 0, "with pet damage not counted, no entry")
+  end)
+
   t.test("the timeline: per-second damage done and taken in 3-second slices, last 60 s", function()
     H.boot()
     local M = Toolbox.Combat
@@ -485,6 +518,23 @@ return function(t)
                { kind = "hit", toYou = true, amount = 90, rune = "Bite", time = now },
                { kind = "heal", fromYou = true, amount = 300, overheal = 100, rune = "Heal", runeId = 7, time = now } })
   end
+
+  t.test("Combat Detailed: your pet's row, its skills on hover", function()
+    H.boot()
+    H.chat("/tbx combat")
+    H.setCombat(true)
+    local now = ShroudTime
+    H.combat({ { kind = "hit", fromYou = true, amount = 600, rune = "Fireball", runeId = 12, time = now },
+               { kind = "hit", fromYourPet = true, amount = 300, rune = "Bite", time = now },
+               { kind = "hit", fromYourPet = true, amount = 100, rune = "Claw", time = now } })
+    H.chat("/tbx combat detail")
+    H.advance(1)
+    local r2 = skillRow(2)
+    t.eq(r2.name, "Your pet")
+    t.eq(r2.value, "400  40%")
+    t.ok(r2.tip:find("Your pet: 400 damage %(40%%%)"), r2.tip)
+    t.ok(r2.tip:find("Bite 300 %(1 hit%)\nClaw 100 %(1 hit%)"), r2.tip)
+  end)
 
   t.test("Combat Detailed: damage by skill as bars, longest first, with details on hover", function()
     fightWithSkills()

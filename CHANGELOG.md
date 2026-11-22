@@ -7,6 +7,12 @@ ones included).
 
 ## [Unreleased]
 
+### Added
+
+- Combat Detailed shows your pet's damage as its own "Your pet" bar among your skills, with its share of your damage,
+  and its skills when you hover it ("Bite 3,200 (40 hits)"). Your own skills no longer include the pet's hits. Your
+  pet is counted while Settings, Combat: Count pet damage in DPS is on (the default).
+
 ### Changed
 
 - HUD strips keep the room for the game's drag grip only while the HUD is unlocked: it opens on a strip's left as

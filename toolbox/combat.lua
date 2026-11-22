@@ -187,6 +187,29 @@ local function runeStats(stats, e)
   return r
 end
 
+-- Your pet's damage as one entry among your skills (owner, 2026-11-22, a player's question: how much is the pet
+-- doing?), key "pet", named C.PET_NAME, with the pet's own skills under it (`skills`, by name) for its tooltip.
+-- Counted only with "Count pet damage in DPS" on (C.Add's `pet`), as before.
+C.PET_NAME = "Your pet"
+C.PET_SKILLS = 4                 -- the pet's skills its tooltip names
+local function petStats(stats, e)
+  local r = stats.runes.pet
+  if not r then
+    r = { name = C.PET_NAME, pet = true, dmg = 0, hits = 0, crits = 0, dots = 0, heal = 0, overheal = 0, skills = {} }
+    stats.runes.pet = r
+  end
+  local name = type(e.rune) == "string" and e.rune ~= "" and e.rune or nil
+  if not name and type(e.skill) == "string" and e.skill ~= "" then name = e.skill end
+  name = name or "(other)"
+  local sk = r.skills[name]
+  if not sk then
+    sk = { name = name, dmg = 0, hits = 0 }
+    r.skills[name] = sk
+  end
+  return r, sk
+end
+local function fromPet(e) return e.fromYourPet == true and e.fromYou ~= true end
+
 -- Adds a line's per-skill and healing details (API 17 fields; absent fields count as nothing).
 -- The key of a line's creature: its per-scene key (API 17) with its name, since keys start over
 -- in each scene; by name alone when there's no key.
@@ -200,7 +223,9 @@ end
 local function addDetails(stats, e, amount, kind, t)
   local dtype = type(e.damageType) == "string" and e.damageType ~= "" and e.damageType or "other"
   if kind == "out" then
-    local r = runeStats(stats, e)
+    local r, sk = nil, nil
+    if fromPet(e) then r, sk = petStats(stats, e) else r = runeStats(stats, e) end
+    if sk then sk.dmg, sk.hits = sk.dmg + amount, sk.hits + 1 end
     r.dmg, r.hits = r.dmg + amount, r.hits + 1
     if e.kind == "critical" then r.crits = r.crits + 1 end
     if e.dot == true then r.dots = r.dots + 1 end
@@ -253,7 +278,7 @@ function C.Timeline(s, now)
 end
 
 -- Skills by damage, most first (at most `n`): { name, dmg, share (0-1 of all damage), hits,
--- crits, dots }.
+-- crits, dots, pet = the pet's entry: its skills, most first (at most C.PET_SKILLS) }.
 function C.TopRunes(stats, n)
   local list = {}
   for _, r in pairs(stats.runes) do
@@ -268,8 +293,21 @@ function C.TopRunes(stats, n)
     local r = list[i]
     out[i] = { name = r.name, dmg = r.dmg, share = stats.out > 0 and r.dmg / stats.out or 0, hits = r.hits,
                crits = r.crits, dots = r.dots }
+    if r.pet then out[i].pet = C.PetSkills(r) end
   end
   return out
+end
+
+-- The pet entry's skills by damage, most first (at most C.PET_SKILLS): { name, dmg, hits }.
+function C.PetSkills(r)
+  local list = {}
+  for _, sk in pairs(r.skills or {}) do list[#list + 1] = sk end
+  table.sort(list, function(a, b)
+    if a.dmg ~= b.dmg then return a.dmg > b.dmg end
+    return a.name < b.name
+  end)
+  for i = #list, C.PET_SKILLS + 1, -1 do list[i] = nil end
+  return list
 end
 
 -- Creatures by damage you did to them, most first (at most `n`): { name, dmg, hits, secs (first
@@ -1181,6 +1219,16 @@ function CD.FillParty(s, span)
   T.SetVisible(cdEl.cd_noparty, #rows == 0)
 end
 
+-- The pet row's tooltip lines (pure): "Bite 3,200 (40 hits)" for each of its skills.
+function CD.PetLines(skills)
+  local lines = {}
+  for i, sk in ipairs(skills) do
+    lines[i] = string.format("%s %s (%d %s)", sk.name, T.FormatNumber(sk.dmg), sk.hits,
+      sk.hits == 1 and "hit" or "hits")
+  end
+  return table.concat(lines, "\n")
+end
+
 -- `force`: now, not on the 1 s pace (opened, scope changed).
 function CD.Refresh(force)
   if not CD.IsShown() then return end
@@ -1203,10 +1251,12 @@ function CD.Refresh(force)
       fillRow(slot, r.name, top[1].dmg > 0 and r.dmg / top[1].dmg or 0,
         short(r.dmg) .. "  " .. math.floor(r.share * 100 + 0.5) .. "%",
         r.name .. r.dmg .. ":" .. r.hits .. ":" .. r.crits .. ":" .. r.dots, function()
-          return string.format("%s: %s damage (%d%%)\n%d hits, %d critical (%d%%), %d over-time ticks\n"
+          local tip = string.format("%s: %s damage (%d%%)\n%d hits, %d critical (%d%%), %d over-time ticks\n"
             .. "average hit %s", r.name, T.FormatNumber(r.dmg), math.floor(r.share * 100 + 0.5), r.hits, r.crits,
             r.hits > 0 and math.floor(100 * r.crits / r.hits + 0.5) or 0, r.dots,
             T.FormatNumber(r.hits > 0 and r.dmg / r.hits or 0))
+          if r.pet then tip = tip .. "\n" .. CD.PetLines(r.pet) end
+          return tip
         end)
     else
       T.SetVisible(slot.row, false)

@@ -281,7 +281,8 @@ D.SECTIONS = {
       .. "crit, regen...) and Search, pick one from the list (it shows your value now) and Add; pick a shown "
       .. "one and Remove. With an empty search it suggests a few. Up to 8, changed at any time, mid-fight too.",
     "Combat Detailed (hover the combat HUD, or the menu's Combat Detailed button): your damage by skill "
-      .. "as bars, longest first (hover one for hits, crits and over-time ticks); the last minute as a chart, "
+      .. "as bars, longest first (hover one for hits, crits and over-time ticks), your pet's as one \"Your pet\" "
+      .. "bar (hover it for its skills); the last minute as a chart, "
       .. "damage done up and damage taken down; and healing with how much was wasted as overheal; your targets "
       .. "(damage to each creature and how long each took to kill); and damage types, a bar split by element "
       .. "for damage done and one for damage taken. Switch between this fight and the whole session with the "
