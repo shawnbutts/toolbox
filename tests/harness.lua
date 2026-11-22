@@ -752,6 +752,35 @@ local function install_api()
   else
     ShroudGetNameplateRect, ShroudGetNameplateRects = nil, nil
   end
+  -- API 49: dismissing your pet's effects (a gesture; only one marked `dismissable`), by rune id or name (any case).
+  -- H.S.petDismissed lists what went.
+  if (H.apiVersion or 25) >= 49 then
+    local function petRune(idOrName)
+      for i, b in ipairs(S.pet and S.pet.buffs or {}) do
+        if b.id == idOrName or (type(idOrName) == "string" and b.name:lower() == idOrName:lower()) then return b, i end
+      end
+      return nil
+    end
+    ShroudCanDismissPetBuff = function(idOrName)
+      local b = petRune(idOrName)
+      return b ~= nil and b.dismissable == true
+    end
+    ShroudDismissPetBuff = function(idOrName)
+      if not S.pet then return false, "noPet" end
+      local b, i = petRune(idOrName)
+      if not b then return false, "notFound" end
+      if not b.dismissable then return false, "notDismissable" end
+      if not S.gesture then return false, "needsGesture" end
+      S.gestureUses = (S.gestureUses or 0) + 1
+      if S.gestureUses > 1 then return false, "gestureSpent" end
+      table.remove(S.pet.buffs, i)
+      S.petDismissed = S.petDismissed or {}
+      S.petDismissed[#S.petDismissed + 1] = b.name
+      return true, "ok"
+    end
+  else
+    ShroudCanDismissPetBuff, ShroudDismissPetBuff = nil, nil
+  end
   -- API 58: the HUD lock (Lock HUD Positions; locked by default). H.S.hudUnlocked = true: unlocked; H.hudLock(on).
   if (H.apiVersion or 25) >= 58 then
     ShroudIsHudLocked = function() return S.hudUnlocked ~= true end
@@ -979,6 +1008,22 @@ local function install_api()
     return { Name = p.name, Level = p.level or 40, isSummon = p.summon == true, CurrentHealth = p.hp,
              MaxHealth = p.maxHp, Strength = 30, Dexterity = 30, Intelligence = 30 }
   end
+  -- the pet's effects (H.setPet's `buffs` = { { name, id, debuff, left, total, dismissable } }) as RuneEffects tables,
+  -- or nil with no pet out; H.S.petBuffReads counts the calls
+  ShroudGetPetBuff = function()
+    local p = S.pet
+    if not p then return nil end
+    S.petBuffReads = (S.petBuffReads or 0) + 1
+    local out = {}
+    for _, b in ipairs(p.buffs or {}) do
+      out[#out + 1] = { RuneName = b.name, RuneId = b.id or 0, IsDebuff = b.debuff == true, StackCount = 1,
+        Category = "Pet", Effects = { { Description = "Effect", Value = 1, CurrentDuration = b.left or 0,
+          TotalDuration = b.total or 0, TotalTick = 0 } } }
+    end
+    return out
+  end
+  -- a rune's icon by name (H.S.skillIcons[name], else -1)
+  ShroudGetSkillIcon = function(name) return (S.skillIcons or {})[name] or -1 end
   ShroudGetTargetCurrentFocus = function() local t = tg(); return t and (t.focus or 0) or -1 end
   ShroudGetTargetMaxFocus = function() local t = tg(); return t and (t.maxFocus or 0) or -1 end
   ShroudGetTargetBuffCount = function() local t = tg(); return t and t.effects and #t.effects or 0 end

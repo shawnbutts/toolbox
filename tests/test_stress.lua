@@ -331,6 +331,14 @@ return function(t)
     -- the aggro meter (its own strip: more than the Toolbelt's line), the game's six with long names
     H.chat("/tbx aggro on")
     H.chat("/tbx aggro toolbelt off")
+    -- the pet strip, every icon slot taken
+    H.chat("/tbx pet on")
+    local petBuffs = {}
+    for i = 1, Toolbox.Pet.SLOTS + 2 do
+      petBuffs[i] = { name = "A Long Pet Effect Name " .. i, id = 900 + i, left = 30 * i, total = 600,
+                      debuff = i % 3 == 0, dismissable = i == 1 }
+    end
+    H.setPet{ name = "An Elder Wyrmling With A Long Name\n<Tester>", hp = 5000, maxHp = 9000, buffs = petBuffs }
     local aggro = { target = "A Party Member 2", entries = {} }
     for i = 1, 6 do
       aggro.entries[i] = { name = i == 3 and "Tester" or ("A Party Member " .. (i + 1)), value = 1000 - i * 100,
@@ -407,6 +415,8 @@ return function(t)
     t.ok(H.S.frames.toolbox_party ~= nil, "the party strip built")
     t.ok(H.S.frames.toolbox_aggro ~= nil and H.S.frames.toolbox_aggro:Find("ag_row_6").visible ~= false,
       "the aggro meter built, its six rows shown")
+    t.ok(H.S.frames.toolbox_pet ~= nil and H.S.frames.toolbox_pet:Find("pe_fx_" .. Toolbox.Pet.SLOTS).visible ~= false,
+      "the pet strip built, every icon slot shown")
     t.ok(next(Toolbox.Hud.errors) == nil, "no strip left out")
     -- a page or topic switch builds the next before the last is gone: 1,590 measured 2026-10-28, 1,549
     -- with the buff block's 30 slots

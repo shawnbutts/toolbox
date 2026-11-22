@@ -25,6 +25,8 @@ A Shroud of the Avatar Lua add-on. It needs Lua API 25 (`min_api_version` in the
 - **Aggro**: your target's aggro list (the game's /verbose aggro): in the Toolbelt, one line saying who it's on
   and how close the next one is (or you are) to taking it; on its own strip, the whole list. Alerts when you pull
   or lose aggro (Settings, Toolbelt; API 54).
+- **Pet strip**: your pet's name, health and effects at their own icon size on a strip of its own; click one of
+  your pet commands to dismiss it (Settings, Health bars; dismissing needs API 49).
 - **Party Toolbelt**: your party's health and focus on a strip of its own, apart from your Toolbelt, a row per
   member with their debuffs and the buffs you watch: the lowest health flagged, members in another scene or out of
   reach dimmed, party order or lowest health

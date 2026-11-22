@@ -550,6 +550,7 @@ function C.VitalsSection()
         tooltip = "Flash both bars for " .. V.PREVIEW_SECONDS .. " seconds to see what it looks like",
         onClick = function() V.PreviewFlash() end },
     } },
+    UI.Column{ children = T.Pet.ConfigRows(C.Helpers) },
   } }
 end
 
@@ -857,6 +858,7 @@ local POSITIONED = {
 if T.SkillBar then POSITIONED[#POSITIONED + 1] = { "skills", T.SkillBar, T.SkillBar.PAGE } end
 POSITIONED[#POSITIONED + 1] = { "party", T.Party, "Party Toolbelt", "party" }
 POSITIONED[#POSITIONED + 1] = { "aggro", T.Aggro, "Aggro meter" }
+POSITIONED[#POSITIONED + 1] = { "pet", T.Pet, "Pet strip" }
 
 -- The "Toolbelt" category: the buff bar with the health bars, consumables and gear repair joined to it,
 -- one strip moved as one (owner, 2026-09-29: "this combined bar will be the main selling point").
@@ -1802,6 +1804,7 @@ if T.SkillBar then
 end
 for _, id in ipairs(T.Party.CONFIG_IDS) do ALL_IDS[#ALL_IDS + 1] = id end
 for _, id in ipairs(T.Aggro.CONFIG_IDS) do ALL_IDS[#ALL_IDS + 1] = id end
+for _, id in ipairs(T.Pet.CONFIG_IDS) do ALL_IDS[#ALL_IDS + 1] = id end
 for _, key in ipairs(T.Consumables.Categories()) do
   ALL_IDS[#ALL_IDS + 1] = "cons_cat_" .. key
   ALL_IDS[#ALL_IDS + 1] = "buff_cat_" .. key
@@ -2606,6 +2609,7 @@ function C.Sync()
   if T.SkillBar then T.SkillBar.ConfigSync(C.Helpers) end   -- skills.lua, when present
   T.Party.ConfigSync(C.Helpers)
   T.Aggro.ConfigSync(C.Helpers)
+  T.Pet.ConfigSync(C.Helpers)
   C.SyncLive()
 end
 

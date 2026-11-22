@@ -12,6 +12,11 @@ ones included).
 - Combat Detailed shows your pet's damage as its own "Your pet" bar among your skills, with its share of your damage,
   and its skills when you hover it ("Bite 3,200 (40 hits)"). Your own skills no longer include the pet's hits. Your
   pet is counted while Settings, Combat: Count pet damage in DPS is on (the default).
+- The pet strip: your pet on a strip of its own while it's out, with its name, a health bar and percent, and its
+  effects as big skill icons (Icon size 20-64) with the game's wedge for the time left, debuffs outlined red and
+  first. On a newer game client (Lua API 49), click one of your pet commands (Pet Speed, Pet Strength, Pet Taunting
+  Training) to dismiss it, as the pet bar's right-click does. Only during combat, a background shade and a Position
+  row too. Settings, Health bars, Pet (off at first); `/toolbox pet`.
 
 ### Changed
 

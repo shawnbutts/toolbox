@@ -335,6 +335,7 @@ function W.ApplyText()
   T.Planner.ApplyText()           -- the shopping list strip
   T.Party.ApplyText()             -- the Party Toolbelt's rows
   T.Aggro.ApplyText()             -- the aggro line and meter
+  T.Pet.ApplyText()               -- the pet strip
   W.RefitChoices()
   T.Config.Sync()
 end

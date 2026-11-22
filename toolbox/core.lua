@@ -2175,6 +2175,36 @@ add("party", "the Party Toolbelt: your party's health and focus on a strip of it
     .. (PT.GetShow() and not PT.InParty() and " (it shows once you're in a party)" or "") .. ".")
 end)
 
+add("pet", "your pet's strip: its health and effects; click one of your pet commands to dismiss it (on|off; combat"
+    .. " on|off; size <20-64>; move [x y]; debug)", function(rest)
+  local PE = T.Pet
+  local word, args = T.ParseArgs(rest)
+  word, args = word:lower(), args:lower()
+  if word == "" then
+    PE.SetShow(not PE.GetShow())
+  elseif word == "on" or word == "off" then
+    PE.SetShow(word == "on")
+  elseif word == "combat" and (args == "on" or args == "off") then
+    PE.SetCombatOnly(args == "on")
+  elseif word == "size" and tonumber(args) then
+    PE.SetSize(tonumber(args))
+    T.Print("Pet strip icons: " .. PE.GetSize() .. " px.")
+    return
+  elseif word == "move" then
+    T.MoveCommand(PE, "pet", "Pet strip", args)
+    return
+  elseif word == "debug" then
+    for _, line in ipairs(PE.DebugLines()) do T.Print(line) end
+    return
+  else
+    T.Print("Use /" .. T.commands[1] .. " pet [on|off], combat on|off, size <20-64>, move [x y] or debug. Or"
+      .. " Settings, Health bars.")
+    return
+  end
+  T.Print("Pet strip: " .. (PE.GetShow() and "on" or "off") .. (PE.GetCombatOnly() and ", only during combat" or "")
+    .. (PE.GetShow() and " (it shows while your pet is out)" or "") .. ".")
+end)
+
 add("aggro", "your target's aggro list, a Toolbelt part (on|off; toolbelt on|off: in the Toolbelt or its own strip;"
     .. " alert pulled|lost on|off; move [x y]; debug)", function(rest)
   local AG = T.Aggro
@@ -4802,6 +4832,7 @@ local function startModules(places)
   step("the target HUD", T.Target.Init)
   step("the Party Toolbelt", T.Party.Init)
   step("the aggro meter", T.Aggro.Init)
+  step("the pet strip", T.Pet.Init)
   step("the consumables bar", T.Consumables.Init)
   step("the notification HUD", T.Notify.Hud.Init)
   if T.SkillBar then step("the skill activity strip", T.SkillBar.Init) end   -- skills.lua, when present

@@ -554,6 +554,20 @@ into one if a new file is ever needed).
   `H.S.aggroCalls`. One read serves both it and the Party Toolbelt's marker (`fetch`, at most every `AG.READ_EVERY` s, the game's copy changing once a second (review 81), and at once after a target change):
   `AG.AttackingNow()` names who the target is on, and `PT.Poll` leads that member's name with `PT.AGGRO_MARK` ("> ";
   the party's `aggro` setting, default on, `pt_aggro`; no element of its own: the stress test sits at 1,475 of 1,500).
+  Then `Toolbox.Pet` (PE, end of the file; owner, 2026-11-22; request 36, API 49): the pet strip, its own strip (Hud
+  key `pet`, `toolbox_pet`, before target; off at first): the pet's name (`PE.Name`: the first line, no owner),
+  a health bar and percent from `ShroudGetPetInfo` (every `PE.POLL` s), and `PE.SLOTS` (6: the element budget, the
+  stress test at 1,498 of 1,500 with it) effects from `ShroudGetPetBuff` (every `PE.BUFF_EVERY` s, through
+  `BB.ReadRunes`; `PE.Collect`, pure: a rune's longest effect, debuffs first, then the soonest, lasting ones last),
+  icons by `ShroudGetSkillIcon(RuneName)` (kept per name), the red outline and the game's wedge (`BB.WedgeCarrier`,
+  `BB.SetTimer`), a short tooltip (`PE.Tooltip`). From API 49 (`PE.CanDismiss`) a click (`PE.Click`, a gesture)
+  dismisses an effect `ShroudCanDismissPetBuff` allows (read once a name while listed; "Click to dismiss" in its
+  tooltip), else says it can't. Shown while a pet is out, with settings open, or only in combat (`combatOnly`);
+  Icon size (`size`), shade, Position row (HUD layout); its section ends the Health bars page (`PE.ConfigRows`,
+  `PE.CONFIG_IDS`, `PE.ConfigSync`); `/toolbox pet [on|off|combat on|off|size n|move|debug]`. Harness: `H.setPet{
+  name, hp, maxHp, buffs = { { name, id, debuff, left, total, dismissable } } }`, `ShroudGetPetBuff`
+  (`H.S.petBuffReads`), `ShroudGetSkillIcon` (`H.S.skillIcons[name]`), from `H.apiVersion` 49 the dismiss pair (one
+  a gesture, `H.S.petDismissed`).
 - `combat.lua`: `Toolbox.Combat`, the combat stats HUD (pure fight model: rates, crit, avoid, per skill,
   per target, per damage type, a timeline, fight history) and **Combat Detailed** (`C.Detail`, fixed pools).
   Fed by `ShroudOnCombatEvents` (through `T.ReadEvents`) and `ShroudOnCombatModeChanged`.
@@ -702,7 +716,7 @@ into one if a new file is ever needed).
 - **A feature:** pure logic over plain data, API calls at the edges, hooked into `ShroudOnStart` /
   `Toolbox.Tick` / core's callbacks; a `Toolbox.Foo` table; tests; a CHANGELOG `[Unreleased]` entry; the
   guide (`D.SECTIONS`) and both READMEs if players see it.
-- **A HUD strip:** a Hud module (above). There are 15 strips already (location and launcher included) (25 frames, if the 2026-10-01 raise holds in
+- **A HUD strip:** a Hud module (above). There are 16 strips already (location and launcher included) (25 frames, if the 2026-10-01 raise holds in
   game; 8 before): still prefer a Toolbelt row.
 - **A window:** there is no slot (see Limits). Use a view of an existing window.
 
@@ -782,6 +796,7 @@ owner 2026-10-19, a player's request), x, y }` (a saved place "left", from beta 
 | `map_overlays` | the index: `{ v = 3, nextId, nextKey, scenes = { [scene id] = n }, ignore, death }` (below); each scene in its own key (owner, 2026-10-18) |
 | `map_scene:<n>` | `{ raw = scene id, scene = its name, shown = overlay id or 0, auto = bool (the auto map switched on / off there; absent: the scene kind's default), fights = bool (the same for fights), list = { { id, name (<= 24, unique in the scene), icon = an OV.ICONS shape, color = an OV.COLORS name (the next marks'), nextPlace, places = "id|name|x|y|z|shape n|color n;...", auto = a node kind, "*" for Gathering, "!" + a creature's name, or "!" for Fights (made by the auto map) } } }`. The index's ignore = { name parts the auto map skips }, death = { raw, scene, x, y, z, at = "HH:MM", date, clock = T.Clock() at death, away = true once you've left it } (your last death) (hud.lua; at most OV.MAX a scene, OV.SCENE_MAX places each, OV.BUDGET in all, every key together). v = 2 (1.8.0: every scene in `map_overlays`) and v = 1 (one list, places with raw / scene; development only) are converted at the first read: the index written over the old key first (both at once could pass 256 KB), the old value put back if a scene key is refused. A write (`ovWrite`) writes only the scenes whose form changed (`ovSaved`), deletes gone scenes' keys, then writes the index if it changed; refused at any step (a delete too, review 61), everything done is undone newest first, a conversion's new scene keys out before the old value goes back (review 60). `T.DeleteSaved` keeps a key measured until the game deletes it (harness `H.S.deleteRefuse`). The scene keys are measured at start through `B.KEY_LISTS`. Kept by a reset; NOT in the recovery copy (`B.OTHER_KEYS`: the account file's 256 KB) |
 | `party` | `{ show = bool (default false), combatOnly = bool, self = bool (your own row; default false), sort = "party" / "health", reach = a PT.REACH_CHOICES metres (0 off; default 30), debuffs = bool (default true), watch = { name parts, <= PT.WATCH_MAX }, mine = bool, icons = 0..PT.ICONS_MAX (default 4), iconSize = PT.ICON_MIN..PT.ICON_MAX (default 20), alertBelow = 0 (off) or PT.ALERT_MIN..PT.ALERT_MAX, alertDebuffs = { name parts, <= PT.WATCH_MAX }, aggro = bool (mark who your target attacks, default true), width = PT.WIDTH_MIN..PT.WIDTH_MAX (bar length, default 120), numbers = bool (the percent, default true), shade = 0..90, x, y }` (vitals.lua's Party Toolbelt) |
+| `pet` | `{ show = bool (default false), combatOnly = bool, size = PE.SIZE_MIN..PE.SIZE_MAX (the effect icons, default 32), shade = 0..90, x, y }` (vitals.lua's pet strip) |
 | `aggro` | `{ show = bool (default false), glue = bool (In Toolbelt, default true), pulled = bool (default true), lost = bool (default false), shade = 0..90, x, y }` (vitals.lua's aggro line / meter) |
 | `skill_levels` | `{ v = 1, high = { [skill key] = highest trainedLevel seen } }` |
 | `planner` | `{ v = 1, crafts = n, recipe = id, view = a PL.VIEWS name, makes = { [row path "p.1.2"] = true }, makers = { [item key] = recipe id }, picks = { ["r" .. id] = { at = n, ["s" .. slot] = item key } } (<= PL.PICKS_MAX), pickAt = n, hud = bool (the Crafting Planner HUD), hudStage = "shop"/"build", hudStay = bool, hudClose = seconds (PL.HUD_CLOSE), hudStart = "shop"/"build", hudAuto = bool (default true), shade = 0..90, hx, hy, got = { [item key] = true } (the strip's shopping lines), prices = bool (market prices; unset: as `daily_detail.values`) }` (daily.lua's crafting planner; kept by a reset, not in the recovery copy: `B.OTHER_KEYS`) |
@@ -1095,7 +1110,8 @@ difficulty as the game shows it, its "con" tier and color (`ShroudGetTargetDiffi
 shows its name only (`target.name`), no guessed color. **36** (submitted by 2026-10-20; a player's request):
 `ShroudCanDismissPetBuff` / `ShroudDismissPetBuff(runeIdOrName)` on a click, as the pet window's right-click; a pet
 strip (the pet's health and its effects at Toolbox's icon size, `ShroudGetPetBuff`, `ShroudGetPetInfo`) waits for it,
-since removing a pet buff is what players want the bigger icons for. A read-only game settings API (first use: the game's "stack buffs lasting
+since removing a pet buff is what players want the bigger icons for. Landed in API 49; the pet strip is built
+(`Toolbox.Pet`, 2026-11-22). A read-only game settings API (first use: the game's "stack buffs lasting
 longer than" option feeding `BB.GroupAfter()`). Submitted 2026-10-07 (`tmp/client-issues.md`): **18**, for the
 crafting planner (ingredient choices for slot categories, item stats, language-independent item keys, a `have`
 that counts containers, the recipe book in one call, the station a recipe needs), and **19**, the saved "/" data

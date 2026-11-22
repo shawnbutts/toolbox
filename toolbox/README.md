@@ -96,6 +96,12 @@ whole list when you hover it, or on its Own strip for the aggro meter: a row a n
 It shows in a group fight (alone it is always you). An alert when you pull aggro, and one for tanks when you lose it
 (Settings, Toolbelt). Needs a newer game client (Lua API 54).
 
+## Pet strip
+
+Your pet on a strip of its own while it's out: its name and health, and its effects as big skill icons with the
+game's wedge for the time left, debuffs outlined red. On a newer game client (Lua API 49), click one of your pet
+commands (Pet Speed, Pet Strength, Pet Taunting Training) to dismiss it. Settings, Health bars, Pet.
+
 ## Gear repair
 
 An equipment bar shows worn items below the repair threshold (20% by default), with a sweep for the
@@ -222,6 +228,7 @@ Everything above is in the menu and the settings. If you'd rather type, these do
 - `/toolbox toolbelt`: what's in your Toolbelt (`vitals|consumables|gear|target on|off`, `combat on|off`)
 - `/toolbox target`: the target HUD (`on|off`, `toolbelt on|off`)
 - `/toolbox aggro`: your target's aggro list (`on|off`, `toolbelt on|off`, `alert pulled|lost on|off`)
+- `/toolbox pet`: the pet strip (`on|off`, `combat on|off`, `size <20-64>`)
 - `/toolbox party`: the Party Toolbelt (`on|off`, `sort party|health`, `combat on|off`, `self on|off`)
 - `/toolbox buffs`: show or hide the buff bar
 - `/toolbox consumables`: the consumables bar and what goes on it

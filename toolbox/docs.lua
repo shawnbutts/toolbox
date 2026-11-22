@@ -196,6 +196,15 @@ D.SECTIONS = {
     "Alerts (Settings, Toolbelt, Aggro): Alert when you pull aggro (on) and Alert when you lose aggro (off; "
       .. "for tanks) give an Aggro alert, on the notification HUD with a ping by default (Settings, "
       .. "Notifications). /toolbox aggro debug (chat only) shows what the game reports." },
+  { "Pet strip",
+    "Settings, Health bars, Pet: Show the pet strip puts your pet on a strip of its own while it's out: its "
+      .. "name, a health bar with the percent, and its effects as their skill icons at their own size (Icon "
+      .. "size), debuffs outlined red and first, then the soonest to end, each with the game's wedge for the "
+      .. "time left. Hover an icon for its name and time left.",
+    "On newer game clients (Lua API 49) a click on one of your pet commands (Pet Speed, Pet Strength, Pet "
+      .. "Taunting Training) dismisses it, as the pet bar's right-click does; its tooltip says \"Click to "
+      .. "dismiss\". Other effects can't be dismissed. Only during combat hides it out of a fight. Move it on "
+      .. "HUD layout (Pet strip), or by its grip. /toolbox pet debug (chat only) shows what the game reports." },
   { "Buff bar",
     "Settings, Buffs, Show buff bar: your buffs and debuffs (outlined red) as their skill icons, the one "
       .. "that runs out soonest on the left. A darkening sweep shows the time left; it turns red when a buff "

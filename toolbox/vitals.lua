@@ -3499,3 +3499,449 @@ function AG.ConfigSync(h)
   h.setEnabled("ag_shade", on and not AG.Glued())
   h.setEnabled("toolbelt_aggro", AG.Has())
 end
+
+-- ---------------------------------------------------------------------------
+-- The pet strip
+-- ---------------------------------------------------------------------------
+-- Toolbox.Pet (PE; owner, 2026-11-22; players asked for it, waiting on request 36 until API 49): your pet on a strip
+-- of its own: its name, a health bar with the percent, and its effects at their own icon size (debuffs outlined red,
+-- the game's wedge), debuffs first, then the soonest to end. From API 49 a click on an effect the game lets you
+-- dismiss (ShroudCanDismissPetBuff: your pet commands, Pet Speed, Pet Strength, Pet Taunting Training) dismisses it,
+-- as the pet bar's right-click does (ShroudDismissPetBuff, a gesture); the tooltip says which can.
+-- Reads ShroudGetPetInfo every PE.POLL s and ShroudGetPetBuff every PE.BUFF_EVERY s while switched on (the game has
+-- no pet event); icons by ShroudGetSkillIcon(RuneName), kept per name. Shown while a pet is out (and while settings
+-- are open, to place it), or only in combat. A fixed pool of PE.SLOTS icons.
+-- Saved var "pet": { show = bool (default false), combatOnly = bool, size = PE.SIZE_MIN..PE.SIZE_MAX (icons, default
+-- PE.SIZE_DEFAULT), shade = 0..90, x, y }.
+local PE = {}
+Toolbox.Pet = PE
+
+PE.API = 49                    -- dismissing (reading works on every client)
+PE.FRAME_ID = "toolbox_pet"
+PE.HOME = { 40, 700 }
+PE.POLL = 0.5
+PE.BUFF_EVERY = 1              -- the effects' read, seconds
+PE.SLOTS = 6                   -- the element budget (test_stress: 1,500 with everything on); 3 pet commands and a few
+PE.SIZE_MIN, PE.SIZE_MAX, PE.SIZE_DEFAULT = 20, 64, 32
+PE.ICON_GAP = 2
+PE.BAR_W = 120
+PE.NAME_CHARS = 12
+PE.HINT = "Pet"                -- shown while settings are open and no pet is out
+PE.DISMISS_TIP = "Click to dismiss"
+local PEPERIODIC = "toolbox_pet"
+
+local peprefs = { show = false }
+local peContent, peName, peBar, pePct, peIcons = nil, nil, nil, nil, nil
+local peSlots = {}             -- j -> { row, icon, wedge, last fields }
+local peLast = {}
+local pet = nil                -- the last read: { name, hp, max } or nil (no pet)
+local peEffects = { n = 0, list = {} }    -- PE.Collect's shape, reused
+local peReadAt = -math.huge    -- T.Now() of the effects' last read
+local peIcon = {}              -- rune name -> texture id (ShroudGetSkillIcon)
+local peCanDismiss = {}        -- rune name -> bool, for the names in the last read
+local peWasShown = false
+
+local function peSave() T.Save("pet", peprefs) end
+
+function PE.CanDismiss()
+  return type(ShroudDismissPetBuff) == "function" and type(ShroudCanDismissPetBuff) == "function"
+end
+
+-- The pet's name as shown: its first line, without the owner the game adds ("kitty\n<shawn>" -> "kitty"). Pure.
+function PE.Name(full)
+  if type(full) ~= "string" then return "" end
+  local nl = full:find("\n", 1, true)
+  if nl then full = full:sub(1, nl - 1) end
+  local lt = full:find("<", 1, true)
+  if lt and lt > 1 then full = full:sub(1, lt - 1) end
+  return T.Trim(full)
+end
+
+-- The pet's effects from ShroudGetPetBuff's runes (BB.ReadRunes' plain copies) into `out` (reused: { n, list = { {
+-- name, id, debuff, left, total } } }): a rune's time left and length are its longest effect's; debuffs first, then the
+-- soonest to end, lasting ones (no time) last. Pure.
+local function byShown(a, b)
+  if a.debuff ~= b.debuff then return a.debuff end
+  local al, bl = a.left > 0 and a.left or math.huge, b.left > 0 and b.left or math.huge
+  if al ~= bl then return al < bl end
+  return a.name < b.name
+end
+function PE.Collect(runes, out)
+  local n = 0
+  for _, r in ipairs(runes or {}) do
+    if type(r.RuneName) == "string" and r.RuneName ~= "" then
+      local left, total = 0, 0
+      for _, e in ipairs(r.Effects or {}) do
+        if type(e.CurrentDuration) == "number" and e.CurrentDuration > left then left = e.CurrentDuration end
+        if type(e.TotalDuration) == "number" and e.TotalDuration > total then total = e.TotalDuration end
+      end
+      n = n + 1
+      local e = out.list[n] or {}
+      out.list[n] = e
+      e.name, e.id, e.debuff, e.left, e.total = r.RuneName, r.RuneId, r.IsDebuff == true, left, total
+    end
+  end
+  for i = #out.list, n + 1, -1 do out.list[i] = nil end
+  out.n = n
+  table.sort(out.list, byShown)
+  return out
+end
+
+function PE.GetShow() return peprefs.show == true end
+function PE.GetCombatOnly() return peprefs.combatOnly == true end
+function PE.GetSize() return peprefs.size or PE.SIZE_DEFAULT end
+function PE.GetShade() return T.ShadeOf(peprefs.shade) end
+
+-- For Toolbox.Hud: a strip while switched on; shown with a pet out (or settings open, to place it).
+function PE.Wanted() return peprefs.show == true end
+function PE.IsShown()
+  if peprefs.show ~= true then return false end
+  if T.Config.IsShown() then return true end
+  if peprefs.combatOnly and not T.BuffBar.InCombatWindow() then return false end
+  return pet ~= nil
+end
+
+function PE.Metrics()
+  local font = T.Window.GetFont()
+  local line = math.ceil(font * 1.15) + 1
+  local size = PE.GetSize()
+  local m = { font = font, line = line, size = size, gap = math.max(3, math.floor(font / 3)), barW = PE.BAR_W,
+              barH = math.max(6, math.floor(line * 0.6 + 0.5)), nameW = math.ceil(font * 0.6 * PE.NAME_CHARS),
+              pctW = math.ceil(font * 2.6) }
+  m.headW = m.nameW + m.gap + m.barW + m.gap + m.pctW
+  return m
+end
+
+function PE.BuildContent()
+  local m = PE.Metrics()
+  local slots, made = {}, {}
+  for j = 1, PE.SLOTS do      -- an effect: its icon (its click dismisses; its tooltip shows) and the game's wedge
+    local icon = UI.Image{ id = "pe_fxi_" .. j, width = m.size, height = m.size,
+      onClick = function() PE.Click(j) end }
+    local wedge = T.BuffBar.WedgeCarrier(m.size)
+    slots[j] = UI.Row{ id = "pe_fx_" .. j, visible = false, style = { width = m.size, height = m.size,
+      marginLeft = j == 1 and 0 or PE.ICON_GAP, backgroundColor = "#00000066", borderWidth = 0, borderColor = "@red" },
+      children = { icon, wedge } }
+    made[j] = { row = slots[j], icon = icon, wedge = wedge }
+  end
+  peContent = UI.Column{ id = "pet", style = { backgroundColor = T.ShadeColor(T.ShadeOf(peprefs.shade)),
+    borderRadius = 3, padding = 3 }, children = {
+      UI.Row{ style = { alignItems = "center", height = m.line, minHeight = m.line, maxHeight = m.line }, children = {
+        UI.Label{ id = "pe_name", text = PE.HINT, class = "text", style = T.Window.TextStyle({ width = m.nameW,
+          marginLeft = 0, marginRight = 0, whiteSpace = "nowrap" }, m.font, 1) },
+        UI.Bar{ id = "pe_hp", value = 0, color = "@red", style = { width = m.barW, height = m.barH,
+          marginLeft = m.gap } },
+        UI.Label{ id = "pe_pct", text = "", class = "text", style = T.Window.TextStyle({ width = m.pctW,
+          marginLeft = m.gap, marginRight = 0, whiteSpace = "nowrap", textAlign = "right" }, m.font, 1) },
+      } },
+      UI.Row{ id = "pe_icons", visible = false, style = { marginTop = m.gap }, children = slots },
+    } }
+  peName, peBar, pePct = peContent:Find("pe_name"), peContent:Find("pe_hp"), peContent:Find("pe_pct")
+  peIcons = peContent:Find("pe_icons")
+  peSlots = made
+  peLast = {}
+  PE.Fill()
+  return peContent
+end
+
+function PE.Unbuilt()
+  peContent, peName, peBar, pePct, peIcons, peSlots, peLast = nil, nil, nil, nil, nil, {}, {}
+end
+
+local function shownIcons() return pet and math.min(peEffects.n, PE.SLOTS) or 0 end
+
+function PE.ContentSize()
+  local m = PE.Metrics()
+  local n = shownIcons()
+  local w, h = m.headW, m.line
+  if n > 0 then
+    w = math.max(w, n * m.size + (n - 1) * PE.ICON_GAP)
+    h = h + m.gap + m.size
+  end
+  return w + 6, h + 6
+end
+
+local function peSet(key, value, element, method)
+  if peLast[key] == value then return end
+  peLast[key] = value
+  element[method](element, value)
+end
+
+-- One effect's tooltip: its name, a debuff, the time left to the minute, and whether a click dismisses it.
+function PE.Tooltip(e, dismiss)
+  local parts = { e.name }
+  if e.debuff then parts[#parts + 1] = "Debuff" end
+  local left = T.BuffBar.CoarseLeft(e.left)
+  if left ~= "" then parts[#parts + 1] = left end
+  if dismiss then parts[#parts + 1] = PE.DISMISS_TIP end
+  return table.concat(parts, "\n")
+end
+
+local function iconOf(name)
+  local tex = peIcon[name]
+  if tex == nil then
+    tex = -1
+    if type(ShroudGetSkillIcon) == "function" then
+      local ok, v = pcall(ShroudGetSkillIcon, name)
+      if ok and type(v) == "number" then tex = v end
+    end
+    peIcon[name] = tex
+  end
+  return tex
+end
+
+function PE.Fill()
+  if not peContent then return end
+  local since = T.Now() - peReadAt
+  if pet then
+    peSet("name", pet.name ~= "" and pet.name or "Your pet", peName, "SetText")
+    local frac = pet.max > 0 and math.max(0, math.min(1, pet.hp / pet.max)) or 0
+    peSet("hp", frac, peBar, "SetValue")
+    peSet("pct", math.floor(frac * 100 + 0.5) .. "%", pePct, "SetText")
+  else
+    peSet("name", PE.HINT, peName, "SetText")
+    peSet("hp", 0, peBar, "SetValue")
+    peSet("pct", "", pePct, "SetText")
+  end
+  local n = shownIcons()
+  T.SetVisible(peIcons, n > 0)
+  for j, slot in ipairs(peSlots) do
+    local e = j <= n and peEffects.list[j] or nil
+    if e then
+      local tex = iconOf(e.name)
+      if tex ~= slot.tex then
+        slot.tex = tex
+        if tex >= 0 then slot.icon:SetTexture(tex) end
+      end
+      T.SetVisible(slot.icon, tex >= 0)
+      if e.debuff ~= slot.debuff then
+        slot.debuff = e.debuff
+        slot.row:SetStyle{ borderWidth = e.debuff and 2 or 0 }
+      end
+      if e.name ~= slot.name then
+        slot.name = e.name
+        T.BuffBar.SetTimer(slot, nil)                -- another effect in this slot: its own wedge
+      end
+      local left = e.left > 0 and math.max(0.01, e.left - since) or 0
+      local tip = PE.Tooltip({ name = e.name, debuff = e.debuff, left = left }, peCanDismiss[e.name] == true)
+      if tip ~= slot.tip then
+        slot.tip = tip
+        slot.icon:SetTooltip(tip)
+      end
+      T.BuffBar.SetTimer(slot, left, e.total)
+    elseif slot.name then
+      slot.name = nil
+      T.BuffBar.SetTimer(slot, nil)
+    end
+    T.SetVisible(slot.row, e ~= nil)
+  end
+end
+
+-- Reads the pet (and its effects when due, or `buffsNow`). Returns whether what's shown changed size.
+local function readPet(buffsNow)
+  local had, count = pet ~= nil, shownIcons()
+  local ok, info = pcall(ShroudGetPetInfo)
+  if ok and info ~= nil then
+    local hp, max = T.Field(info, "CurrentHealth"), T.Field(info, "MaxHealth")
+    pet = pet or {}
+    pet.name = PE.Name(T.Field(info, "Name"))
+    pet.hp = type(hp) == "number" and hp or 0
+    pet.max = type(max) == "number" and max or 0
+  else
+    pet = nil
+  end
+  local now = T.Now()
+  if pet and (buffsNow or now - peReadAt >= PE.BUFF_EVERY) then
+    peReadAt = now
+    local okB, raw = pcall(ShroudGetPetBuff)
+    PE.Collect(okB and raw ~= nil and T.BuffBar.ReadRunes(raw) or nil, peEffects)
+    local can = {}
+    if PE.CanDismiss() then
+      for i = 1, math.min(peEffects.n, PE.SLOTS) do
+        local name = peEffects.list[i].name
+        local was = peCanDismiss[name]
+        if was == nil then
+          local okC, v = pcall(ShroudCanDismissPetBuff, name)
+          was = okC and v == true
+        end
+        can[name] = was
+      end
+    end
+    peCanDismiss = can
+  elseif not pet then
+    peEffects.n = 0
+    for i = #peEffects.list, 1, -1 do peEffects.list[i] = nil end
+    peCanDismiss = {}
+  end
+  return had ~= (pet ~= nil) or count ~= shownIcons()
+end
+
+-- From the periodic.
+function PE.Poll(buffsNow)
+  if peprefs.show ~= true then return end
+  local resized = readPet(buffsNow == true)
+  local isShown = PE.IsShown()
+  if resized or isShown ~= peWasShown then
+    peWasShown = isShown
+    T.Hud.Refresh()
+  end
+  PE.Fill()
+end
+
+-- A click on effect j (a gesture): dismissed when the game allows it (API 49).
+function PE.Click(j)
+  local e = j <= shownIcons() and peEffects.list[j] or nil
+  if not e or not PE.CanDismiss() then return end
+  local okC, can = pcall(ShroudCanDismissPetBuff, e.name)
+  if not (okC and can == true) then
+    T.Print(e.name .. " can't be dismissed (only your pet commands can).")
+    return
+  end
+  local ok, done, why = pcall(ShroudDismissPetBuff, e.name)
+  if ok and done == true then
+    peCanDismiss[e.name] = nil
+    PE.Poll(true)
+  else
+    T.Print("Couldn't dismiss " .. e.name .. ": " .. tostring(ok and why or done) .. ".")
+  end
+end
+
+-- ---------------------------------------------------------------------------
+-- Settings
+-- ---------------------------------------------------------------------------
+
+function PE.SetShow(on)
+  peprefs.show = on == true
+  peSave()
+  T.Hud.Build(true)
+  PE.Poll(true)
+  T.Config.Sync()
+end
+
+function PE.SetCombatOnly(on)
+  peprefs.combatOnly = on == true
+  peSave()
+  PE.Poll()
+  T.Config.Sync()
+end
+
+function PE.SetSize(n)
+  n = math.floor(tonumber(n) or PE.SIZE_DEFAULT)
+  n = math.max(PE.SIZE_MIN, math.min(PE.SIZE_MAX, n))
+  if n == PE.GetSize() then return end
+  peprefs.size = n
+  peSave()
+  if peContent then T.Hud.Rebuild("pet") end
+  T.Config.Sync()
+end
+
+function PE.SetShade(n)
+  peprefs.shade = T.ShadeOf(n)
+  peSave()
+  if peContent then peContent:SetStyle{ backgroundColor = T.ShadeColor(peprefs.shade) } end
+  T.Config.Sync()
+end
+
+-- The General text size changed (T.Window.ApplyText).
+function PE.ApplyText()
+  if peContent then T.Hud.Rebuild("pet") end
+end
+
+function PE.GetSavedPosition() return peprefs.x, peprefs.y end
+function PE.SavePosition(x, y)
+  if x ~= peprefs.x or y ~= peprefs.y then
+    peprefs.x, peprefs.y = x, y
+    peSave()
+  end
+end
+
+local petMover = T.Hud.MoverFor("pet", PE.HOME)
+PE.GetPosition, PE.MoveTo, PE.Nudge, PE.ResetPosition = petMover.Get, petMover.MoveTo, petMover.Nudge, petMover.Reset
+PE.NUDGE = 10
+
+function PE.Init()
+  local saved = T.ReadSaved("pet")
+  peprefs = { show = false }
+  if type(saved) == "table" then
+    peprefs.show = saved.show == true
+    peprefs.combatOnly = saved.combatOnly == true
+    if type(saved.size) == "number" then
+      peprefs.size = math.max(PE.SIZE_MIN, math.min(PE.SIZE_MAX, math.floor(saved.size)))
+    end
+    if type(saved.shade) == "number" then peprefs.shade = T.ShadeOf(saved.shade) end
+    if type(saved.x) == "number" and type(saved.y) == "number" then peprefs.x, peprefs.y = saved.x, saved.y end
+  end
+  pet, peReadAt, peIcon, peCanDismiss, peWasShown = nil, -math.huge, {}, {}, false
+  peEffects = { n = 0, list = {} }
+  T.Hud.Register("pet", PE)
+  T.RegisterPeriodic(PEPERIODIC, PE.Poll, PE.POLL, true)
+end
+
+-- /toolbox pet debug: what the game reports.
+function PE.DebugLines()
+  local lines = { string.format("Pet strip: setting %s%s; %s", peprefs.show and "on" or "off",
+    PE.CanDismiss() and "" or " (dismissing needs Lua API " .. PE.API .. ")", T.Hud.Debug("pet")) }
+  local ok, info = pcall(ShroudGetPetInfo)
+  if not ok or info == nil then
+    lines[2] = "No pet out (ShroudGetPetInfo: " .. tostring(ok and info or info) .. ")."
+    return lines
+  end
+  lines[2] = string.format("\"%s\": health %s / %s, summon %s", (tostring(T.Field(info, "Name")):gsub("\n", "\\n")),
+    tostring(T.Field(info, "CurrentHealth")), tostring(T.Field(info, "MaxHealth")), tostring(T.Field(info, "isSummon")))
+  local okB, raw = pcall(ShroudGetPetBuff)
+  local runes = okB and raw ~= nil and T.BuffBar.ReadRunes(raw) or {}
+  lines[3] = #runes .. " effects"
+  for _, r in ipairs(runes) do
+    local left = 0
+    for _, e in ipairs(r.Effects) do
+      if type(e.CurrentDuration) == "number" and e.CurrentDuration > left then left = e.CurrentDuration end
+    end
+    local can = "?"
+    if PE.CanDismiss() then
+      local okC, v = pcall(ShroudCanDismissPetBuff, r.RuneName)
+      can = tostring(okC and v)
+    end
+    lines[#lines + 1] = string.format("  %s (id %s)%s, %s s left, icon %s, can dismiss %s", r.RuneName,
+      tostring(r.RuneId), r.IsDebuff == true and ", debuff" or "", tostring(math.floor(left)),
+      tostring(iconOf(r.RuneName)), can)
+  end
+  return lines
+end
+
+-- the pet's strip: built after the others, before the target (which goes last)
+table.insert(T.Hud.ORDER, #T.Hud.ORDER, "pet")
+T.Hud.NAMES.pet = "pet"
+T.Backup.KEYS[#T.Backup.KEYS + 1] = "pet"
+
+-- The Health bars page's Pet section (config.lua builds it with its helpers `h`): the controls' ids in CONFIG_IDS.
+PE.CONFIG_IDS = { "pe_show", "pe_combat", "pe_size", "pe_size_value", "pe_shade", "pe_shade_value" }
+
+function PE.ConfigRows(h)
+  local ui = h.UI
+  return {
+    h.heading("Pet"),
+    ui.Label{ text = "Your pet on a strip of its own: its name and health, and its effects at their own icon size"
+      .. " (debuffs outlined red). On newer game clients (Lua API " .. PE.API .. "), click one of your pet commands"
+      .. " (Pet Speed, Pet Strength, Pet Taunting Training) to dismiss it. It shows while your pet is out.",
+      class = "dim", style = { whiteSpace = "wrap" } },
+    ui.Toggle{ id = "pe_show", text = "Show the pet strip", value = PE.GetShow(),
+      tooltip = "Your pet's health and effects, while it's out", onChange = function(_, v) PE.SetShow(v) end },
+    ui.Toggle{ id = "pe_combat", text = "Only during combat", value = PE.GetCombatOnly(),
+      tooltip = "Hidden out of combat (and shown a little after it, as the Toolbelt)",
+      onChange = function(_, v) PE.SetCombatOnly(v) end },
+    h.slider("pe_size", "Icon size", PE.SIZE_MIN, PE.SIZE_MAX, 2, PE.GetSize(), "The pet's effect icons, in pixels",
+      function(n) PE.SetSize(n) end),
+    h.shadeSlider("pe_shade", PE.GetShade(), "the pet strip", function(n) PE.SetShade(n) end),
+  }
+end
+
+function PE.ConfigSync(h)
+  h.setValue("pe_show", PE.GetShow())
+  h.setValue("pe_combat", PE.GetCombatOnly())
+  h.sliderValue("pe_size", PE.GetSize())
+  h.sliderValue("pe_shade", PE.GetShade())
+  local on = PE.GetShow()
+  h.setEnabled("pe_combat", on)
+  h.setEnabled("pe_size", on)
+  h.setEnabled("pe_shade", on)
+end
