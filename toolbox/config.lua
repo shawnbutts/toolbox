@@ -372,6 +372,24 @@ function C.CraftingSection()
     } },
     shadeSlider("pl_hud_shade", PL.GetHudShade(), "the " .. PL.HUD_NAME, function(n) PL.SetHudShade(n) end),
     C.PositionRows("plhud", PL.Strip, "Position"),
+    heading("Farm"),
+    UI.Label{ text = "Your crops, for every character on this computer: Toolbox notes a seed you plant at a planter,"
+      .. " and reads a plant's stage and next watering as you hover it. The Farm window lists them; a Farm"
+      .. " notification says when one needs water or is ready (Notifications page).", class = "dim",
+      style = { whiteSpace = "wrap", marginTop = 6 } },
+    UI.Toggle{ id = "fa_on", text = "Track your crops", value = T.Farm.GetOn(), enabled = T.Farm.Has(),
+      tooltip = T.Farm.Has() and "Off: nothing is noted, and no Farm notification"
+        or "Needs the computer's clock, which this game client doesn't give add-ons",
+      onChange = function(_, on) T.Farm.SetOn(on == true) end },
+    dropdownRow("Remind me", { id = "fa_lead", choices = names(T.Farm.LEADS),
+      value = T.Farm.LeadName(T.Farm.GetLead()),
+      tooltip = "When the Farm notification tells you a plant needs water",
+      onChange = function(_, v) T.Farm.SetLead(v) end }),
+    UI.Row{ style = { marginTop = 4 }, children = {
+      UI.Button{ id = "fa_open", text = "Open the Farm window",
+        tooltip = "Also the menu's sprout button, or /" .. T.commands[1] .. " farm",
+        onClick = function() T.Farm.Open() end },
+    } },
   } }
 end
 
@@ -1752,7 +1770,7 @@ end
 local ALL_IDS = { "loc_show", "loc_facing", "loc_needle",
   "loc_water", "loc_pin", "loc_overlay", "ov_window", "ov_death",
   "ov_auto_new",
-  "pl_open", "pl_prices", "pl_hud_close",
+  "pl_open", "pl_prices", "pl_hud_close", "fa_on", "fa_lead", "fa_open",
   "pl_hud_show", "pl_hud_start",
   "pl_hud_auto", "pl_hud_shade", "pl_hud_shade_value",
   "xp_shade", "xp_shade_value", "daily_shade", "daily_shade_value", "nhud_shade", "nhud_shade_value",
@@ -2589,6 +2607,9 @@ function C.Sync()
   setValue("pl_hud_close", T.Planner.HudCloseName(T.Planner.GetHudClose()))
   setValue("pl_hud_show", T.Planner.GetHud())
   setValue("pl_prices", T.Planner.GetPrices())
+  setValue("fa_on", T.Farm.GetOn())
+  setValue("fa_lead", T.Farm.LeadName(T.Farm.GetLead()))
+  setEnabled("fa_lead", T.Farm.GetOn() and T.Farm.Has())
   setValue("pl_hud_start", T.Planner.HudStartName(T.Planner.GetHudStart()))
   setValue("pl_hud_auto", T.Planner.GetHudAuto())
   sliderValue("pl_hud_shade", T.Planner.GetHudShade())

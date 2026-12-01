@@ -19,7 +19,7 @@ return function(t)
     t.ok(H.logged("New: the menu, top left"), table.concat(H.logs(), "\n"))
     local w, h = Toolbox.Launcher.ContentSize()
     t.ok(h > w, "a column")
-    t.eq(#Toolbox.Launcher.BUTTONS, 10)
+    t.eq(#Toolbox.Launcher.BUTTONS, 11)
     for _, b in ipairs(Toolbox.Launcher.BUTTONS) do
       t.ok(button(b.key), b.key)
       t.ok(button(b.key).tooltip:find(b.name, 1, true), b.key)
@@ -163,7 +163,7 @@ return function(t)
     H.boot()
     local keys = {}
     for _, b in ipairs(Toolbox.Launcher.BUTTONS) do keys[#keys + 1] = b.key end
-    t.eq(table.concat(keys, " "), "xp xpdetail today loot planner combat notify location docs settings")
+    t.eq(table.concat(keys, " "), "xp xpdetail today loot planner combat notify location farm docs settings")
     local kids = strip():Find("launcher").children
     t.eq(kids[#kids].id, "ln_settings")
     t.eq(kids[#kids - 1].id, "ln_docs")

@@ -51,7 +51,7 @@ Shortcut: Ctrl+; opens the settings. You can change it in the add-on manager, on
 row under "Keys".
 
 The menu: the column of gold buttons at the top left opens any Toolbox window with one click (XP,
-XP Detailed, Today, Loot Tracker, Crafting planner, Combat Detailed, Notifications, Location, Docs,
+XP Detailed, Today, Loot Tracker, Crafting planner, Combat Detailed, Notifications, Location, Farm, Docs,
 Settings); a button is bright
 while its window is open. Change it or switch it off under Menu, setups, backup & reset, or /tbx menu.
 

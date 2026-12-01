@@ -1019,6 +1019,7 @@ end
 
 function D.OnCraftingState(state)
   D.stationOpen = T.Field(state, "open") == true
+  T.Farm.OnCraftingState(state)          -- a planter: the farm tracker watches for a seed
 end
 
 -- At start: whether a crafting window is already open (a /lua reload at a station).
@@ -3523,17 +3524,751 @@ end
 
 function FA.IsProbing() return probe ~= nil end
 
-T.AddCommand("farm", "farm probe [seconds|stop]: shows what the game says about what's under your mouse (your crops),"
-  .. " for the farming helper to come", function(rest)
+-- ---------------------------------------------------------------------------
+-- The farm tracker (owner, 2026-12-01, for 1.13.0; FUTURE.md: what the probe found, and the decisions): your crops,
+-- ACCOUNT-wide (any character tends the same lot), saved var "farm" (account scope): { v = 1, on = bool (default
+-- true), lead = minutes (FA.LEADS; default 5), x, y (the window), nextId, plants = { { id, plant, raw, scene, x, y, z
+-- (where you stood), planted = clock or nil, stage = "sprout"/"plant"/"mature", stageText, water = "needs"/"watered"
+-- or nil, due = clock (the next watering) or nil, rate = n or nil, seen = clock, by = character, told = the due last
+-- told, toldReady = bool } } }. Clock = T.Clock() (os.time): no clock, no tracker.
+-- How it learns (the API has no farming calls):
+-- * planting: a crafting window at a planter (ShroudOnCraftingStateChanged, station "Planter Box") starts a short
+--   watch (FA.PLANT_WINDOW s) of the bags' seeds (itemClass "Seed", API 52; else names ending " Seed"); one that
+--   leaves is a planting: a record (needs water now), tied to the "Unused soil" hovered just before (its session id);
+-- * hovering: while in a scene with your plants, or any town (OV.SceneKind), what's under the mouse is read every
+--   FA.WATCH s; a plant's tooltip (FA.Parse) sets its stage, water and next watering. Session ids change at a relog:
+--   an unknown id is matched (FA.Match) to a saved plant of the same kind there by its time left, else the one seen
+--   longest ago; none left: a new record. "Unused soil" under a known id: harvested or dug up, the record goes.
+-- * telling: the "farm" notification source (docs.lua): water due (FA lead minutes early), ready to harvest, and once
+--   a session what came due while away; the Farm window (FA.Open; its own window from API 41, else the shared 8th).
+-- English tooltips only (the game's words are matched). Not saved per change: FA.SAVE_EVERY s, and T.SavePrefs.
+-- ---------------------------------------------------------------------------
+FA.KEY = "farm"
+FA.WATCH = 0.5
+FA.PLANT_WINDOW = 30            -- seconds after a planter's crafting window opens that a seed leaving is a planting
+FA.PLANT_TAIL = 5               -- ... and this long after it closes (the seed leaves the bags a moment later)
+FA.SOIL_LINK = 60               -- an "Unused soil" hovered this recently is where the seed went
+FA.MATCH_SLACK = 15 * 60        -- a relog's plant matched by its time left within this
+FA.MAX = 150                    -- plants kept (the account file's room: about 150 bytes each)
+FA.SAVE_EVERY = 10
+FA.CHECK_EVERY = 5              -- seconds between due checks
+FA.LEADS = { { 0, "When it's due" }, { 5, "5 minutes before" }, { 15, "15 minutes before" },
+             { 30, "30 minutes before" } }
+FA.ROWS = 12                    -- the window's rows (a fixed pool: 4 elements each, the element budget)
+FA.WINDOW_ID = "toolbox_farm"
+FA.CONFIRM = 5
+FA.STAGES = { sprout = "sprout", plant = "growing", mature = "ready" }
+local faPrefs = { on = true, lead = 5, plants = {}, nextId = 1 }
+local faSess = {}               -- session id -> plant id (this session's links)
+local faLinked = {}             -- plant id -> session id
+local faSoil = nil              -- { sid, at, raw }: the last "Unused soil" hovered
+local faPlanting = nil          -- { untilAt, seeds = { [name] = n } } while a planter's window is open
+local faDirty, faSavedAt, faCheckedAt = false, -math.huge, -math.huge
+local faLast = nil              -- what was under the mouse last read
+local faNotes = { n = 0, list = {} }    -- the notification queue (transient)
+local faSummed = nil            -- the character the login summary was told for
+
+local function faClock() return T.Clock() end
+function FA.Has() return faClock() ~= nil end
+function FA.GetOn() return faPrefs.on ~= false end
+function FA.Plants() return faPrefs.plants end
+
+-- "7h 59m", "2d 3h", "45s" -> seconds, or nil. Pure.
+function FA.Duration(text)
+  if type(text) ~= "string" then return nil end
+  local total, found = 0, false
+  for digits, unit in text:gmatch("(%d+)%s*([dhms])") do
+    found = true
+    local n = tonumber(digits)
+    if unit == "d" then total = total + n * 86400 elseif unit == "h" then total = total + n * 3600
+    elseif unit == "m" then total = total + n * 60 else total = total + n end
+  end
+  return found and total or nil
+end
+
+-- A plant's tooltip (ShroudGetDescriptionUnderMouse: lines) as { stage, stageText, plant, water, dueIn, rate }, or
+-- { stage = "soil" } for an empty spot, or nil for anything else. Pure.
+function FA.Parse(text)
+  if type(text) ~= "string" or text == "" then return nil end
+  local first = (text:match("^[^\r\n]*") or "")
+  first = T.Trim(first)
+  if first:lower() == "unused soil" then return { stage = "soil" } end
+  local words, plant = first:match("^([^(]+) %(([^()]+)%)$")
+  if not words then return nil end
+  words = T.Trim(words)
+  local lw = words:lower()
+  local stage = nil
+  if lw:find("mature", 1, true) then stage = "mature"
+  elseif lw:find("sprout", 1, true) or lw:find("seedling", 1, true) then stage = "sprout"
+  elseif lw:find("plant", 1, true) then stage = "plant" end
+  if not stage then return nil end
+  local out = { stage = stage, stageText = words, plant = T.Trim(plant) }
+  for line in text:gmatch("[^\r\n]+") do
+    local l = T.Trim(line):lower()
+    if l == "needs water" then out.water = "needs"
+    elseif l == "watered" then out.water = "watered"
+    elseif l:find("^next watering in") then out.dueIn = FA.Duration(l:match(":(.*)$") or l)
+    else
+      local rate = l:match("^growth rate x([%d%.]+)")
+      if rate then out.rate = tonumber(rate) end
+    end
+  end
+  return out
+end
+
+-- "Red Rose Bush Seed" -> "Red Rose Bush" (the plant the seed grows). Pure.
+function FA.PlantOfSeed(name)
+  local n = T.Trim(tostring(name or ""))
+  local lower = n:lower()
+  if lower:sub(-6) == " seeds" then return T.Trim(n:sub(1, -7)) end
+  if lower:sub(-5) == " seed" then return T.Trim(n:sub(1, -6)) end
+  return n
+end
+
+local function faById(id)
+  for i, r in ipairs(faPrefs.plants) do
+    if r.id == id then return r, i end
+  end
+  return nil
+end
+
+-- A saved plant for a hovered one whose session id isn't known (pure but for `linked`): the same plant in the same
+-- scene, not tied to another id this session; by its time left (watered), else one due (needs water), else the one
+-- seen longest ago. nil when there's none.
+function FA.Match(plants, p, now, raw, linked)
+  local best, bestScore = nil, nil
+  for _, r in ipairs(plants) do
+    if r.raw == raw and r.plant == p.plant and not linked[r.id] then
+      local score = nil
+      if p.water == "watered" and p.dueIn and r.due then
+        local gap = math.abs(r.due - (now + p.dueIn))
+        if gap <= FA.MATCH_SLACK then score = gap end
+      elseif p.water == "needs" and (r.due == nil or r.due <= now + FA.MATCH_SLACK or r.water == "needs") then
+        score = FA.MATCH_SLACK + (now - (r.seen or 0)) * -0.000001
+      end
+      if score == nil then score = 2 * FA.MATCH_SLACK - (now - (r.seen or 0)) * 0.000001 end
+      if bestScore == nil or score < bestScore then best, bestScore = r, score end
+    end
+  end
+  return best
+end
+
+local function faHere()
+  local x, y, z = ShroudPlayerX, ShroudPlayerY, ShroudPlayerZ
+  if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then return nil end
+  return math.floor(x + 0.5), math.floor(y + 0.5), math.floor(z + 0.5)
+end
+
+local function faScene()
+  local okR, raw = pcall(T.SceneRaw)
+  local okS, scene = pcall(T.SceneName)
+  return (okR and type(raw) == "string") and raw or "", (okS and type(scene) == "string") and scene or ""
+end
+
+local function faNew(plant, now)
+  if #faPrefs.plants >= FA.MAX then                      -- full: the one seen longest ago makes room
+    local old, at = nil, nil
+    for i, r in ipairs(faPrefs.plants) do
+      if not old or (r.seen or 0) < (old.seen or 0) then old, at = r, i end
+    end
+    if at then table.remove(faPrefs.plants, at) end
+  end
+  local raw, scene = faScene()
+  local x, y, z = faHere()
+  local r = { id = faPrefs.nextId, plant = plant, raw = raw, scene = scene, x = x, y = y, z = z, seen = now,
+              stage = "sprout", by = T.PlayerName() }
+  faPrefs.nextId = faPrefs.nextId + 1
+  faPrefs.plants[#faPrefs.plants + 1] = r
+  faDirty = true
+  return r
+end
+
+local function faLink(sid, r)
+  if faLinked[r.id] then faSess[faLinked[r.id]] = nil end
+  faSess[sid], faLinked[r.id] = r.id, sid
+end
+
+local function faForgetRecord(id)
+  local _, i = faById(id)
+  if not i then return false end
+  table.remove(faPrefs.plants, i)
+  if faLinked[id] then faSess[faLinked[id]], faLinked[id] = nil, nil end
+  faDirty = true
+  return true
+end
+
+-- A hovered plant (FA.Parse's reading) at `now`: links, updates or records it. Returns the record (nil for soil).
+function FA.OnHover(sid, p, now)
+  local raw = faScene()
+  if p.stage == "soil" then
+    local known = faSess[sid]
+    if known then faForgetRecord(known) end            -- harvested or dug up
+    faSoil = { sid = sid, at = now, raw = raw }
+    return nil
+  end
+  local r = faSess[sid] and faById(faSess[sid]) or nil
+  if not r then
+    r = FA.Match(faPrefs.plants, p, now, raw, faLinked)
+    if not r then
+      r = faNew(p.plant, now)
+      r.found = true                                   -- planted before Toolbox saw it
+    end
+    faLink(sid, r)
+  end
+  r.stage, r.stageText, r.seen, r.rate = p.stage, p.stageText, now, p.rate
+  if p.stage == "mature" then
+    r.water, r.due = nil, nil
+  elseif p.water == "watered" then
+    r.water = "watered"
+    if p.dueIn then r.due = now + p.dueIn end
+  elseif p.water == "needs" then
+    r.water = "needs"
+    if r.due == nil or r.due > now then r.due = now end
+  end
+  faDirty = true
+  return r
+end
+
+-- Seeds in the bags: name -> count (itemClass "Seed", API 52; else a name ending " Seed").
+function FA.Seeds()
+  local out = {}
+  local ok, list = pcall(ShroudGetInventoryItems)
+  if not ok then return out end
+  for _, it in ipairs(T.List(list)) do
+    local name, n, class = T.Field(it, "name"), T.Field(it, "quantity"), T.Field(it, "itemClass")
+    if type(name) == "string" and type(n) == "number" then
+      local seed = class == "Seed" or (class == nil and name:lower():sub(-5) == " seed")
+      if seed then out[name] = (out[name] or 0) + n end
+    end
+  end
+  return out
+end
+
+-- ShroudOnCraftingStateChanged (through D.OnCraftingState): a planter's window starts the seed watch.
+function FA.OnCraftingState(state)
+  if not (FA.GetOn() and FA.Has()) then return end
+  local station = T.Field(state, "station")
+  local open = T.Field(state, "open") == true
+  if open and type(station) == "string" and station:lower():find("planter", 1, true) then
+    faPlanting = { untilAt = T.Now() + FA.PLANT_WINDOW, seeds = FA.Seeds() }
+  elseif open then
+    faPlanting = nil                                    -- another station: what leaves there isn't planted
+  elseif faPlanting then
+    faPlanting.untilAt = math.min(faPlanting.untilAt, T.Now() + FA.PLANT_TAIL)   -- closed: the last moves only
+  end
+end
+
+-- ShroudOnInventoryChanged: a seed gone during the watch is a planting.
+function FA.OnSeeds()
+  if not faPlanting then return end
+  if T.Now() > faPlanting.untilAt then
+    faPlanting = nil
+    return
+  end
+  local now, after = faClock(), FA.Seeds()
+  if not now then return end
+  for name, n in pairs(faPlanting.seeds) do
+    local gone = n - (after[name] or 0)
+    for _ = 1, math.max(0, gone) do
+      local r = faNew(FA.PlantOfSeed(name), now)
+      r.planted, r.water, r.due = now, "needs", now
+      local raw = r.raw
+      if faSoil and faSoil.raw == raw and now - faSoil.at <= FA.SOIL_LINK and not faSess[faSoil.sid] then
+        faLink(faSoil.sid, r)                          -- the soil hovered just before
+        faSoil = nil
+      end
+      T.Print("Farm: planted " .. r.plant .. (r.scene ~= "" and (" (" .. r.scene .. ")") or "") .. ".")
+    end
+  end
+  faPlanting.seeds = after
+end
+
+local function faSave()
+  faDirty, faSavedAt = false, T.Now()
+  return T.SetSavedVar(FA.KEY, T.ForSaving(faPrefs), "account")
+end
+function FA.SaveNow() if faDirty then faSave() end end
+
+-- Where to watch the mouse: a scene with your plants, or a player town or basement (a lot, a home), read from the
+-- scene's info at most every FA.TOWN_EVERY s (its own reading: the auto map's is kept once a scene).
+FA.TOWN_EVERY = 10
+local faTown = { raw = nil, at = -math.huge, yes = false }
+local function faWatching()
+  if not (FA.GetOn() and FA.Has()) then return false end
+  local raw = faScene()
+  if raw == "" then return false end
+  for _, r in ipairs(faPrefs.plants) do
+    if r.raw == raw then return true end
+  end
+  local now = T.Now()
+  if faTown.raw ~= raw or now - faTown.at >= FA.TOWN_EVERY then
+    local ok, info = pcall(ShroudGetSceneInfo)
+    faTown.raw, faTown.at = raw, now
+    faTown.yes = ok and info ~= nil and (T.Field(info, "isPot") == true or T.Field(info, "isBasement") == true)
+  end
+  return faTown.yes
+end
+
+function FA.Watch()
+  if FA.IsProbing() then return end                      -- (the probe reads it)
+  if not faWatching() then return end
+  local okK, kind = pcall(ShroudGetKindUnderMouse)
+  if not okK or kind ~= "deco" then
+    faLast = nil
+    return
+  end
+  local okT, text = pcall(ShroudGetDescriptionUnderMouse)
+  local okI, sid = pcall(ShroudGetIdUnderMouse)
+  if not (okT and okI and type(text) == "string" and type(sid) == "number" and sid ~= -1) then return end
+  local sig = sid .. "|" .. text
+  if sig == faLast then return end
+  faLast = sig
+  local p = FA.Parse(text)
+  local now = faClock()
+  if p and now then FA.OnHover(sid, p, now) end
+end
+
+-- ---------------------------------------------------------------------------
+-- Telling: what's due (pure), the notification queue, the summary
+-- ---------------------------------------------------------------------------
+
+-- "2h 10m", "45m", "3d 4h" (whole minutes; "now" under one). Pure.
+function FA.Left(seconds)
+  local m = math.floor(math.max(0, seconds) / 60)
+  if m < 1 then return "now" end
+  if m < 60 then return m .. "m" end
+  local h = math.floor(m / 60)
+  if h < 24 then return h .. "h " .. (m % 60) .. "m" end
+  return math.floor(h / 24) .. "d " .. (h % 24) .. "h"
+end
+
+-- "3 Red Rose Bush (Brittany lot), 1 Carrot (Soltown)" from { [scene .. "|" .. plant] = { n, plant, scene } }. Pure.
+local function groupText(groups)
+  local keys = {}
+  for k in pairs(groups) do keys[#keys + 1] = k end
+  table.sort(keys)
+  local parts = {}
+  for _, k in ipairs(keys) do
+    local g = groups[k]
+    parts[#parts + 1] = g.n .. " " .. g.plant .. (g.scene ~= "" and (" (" .. g.scene .. ")") or "")
+  end
+  return table.concat(parts, ", ")
+end
+
+local function faQueue(text)
+  faNotes.n = faNotes.n + 1
+  faNotes.list[#faNotes.list + 1] = { id = faNotes.n, text = text }
+  while #faNotes.list > 10 do table.remove(faNotes.list, 1) end
+end
+
+-- Water coming due (within `lead` s) and plants turned ready, not told yet: each told once (`told` = the due told,
+-- `toldReady`). Returns the water and ready groups. Marks them told. Pure but for the records.
+function FA.DueGroups(plants, now, lead)
+  local water, ready, any = {}, {}, false
+  for _, r in ipairs(plants) do
+    local key = (r.scene or "") .. "|" .. r.plant
+    if r.stage == "mature" then
+      if not r.toldReady then
+        r.toldReady = true
+        local g = ready[key] or { n = 0, plant = r.plant, scene = r.scene or "" }
+        g.n, ready[key], any = g.n + 1, g, true
+      end
+    elseif r.due and now >= r.due - lead and r.told ~= r.due then
+      r.told = r.due
+      local g = water[key] or { n = 0, plant = r.plant, scene = r.scene or "", soonest = r.due }
+      g.n, g.soonest = g.n + 1, math.min(g.soonest, r.due)
+      water[key], any = g, true
+    end
+  end
+  return water, ready, any
+end
+
+function FA.Check()
+  if not (FA.GetOn() and FA.Has()) then return end
+  local who = T.PlayerName()
+  if not who or who == "" then return end
+  local now = faClock()
+  if faSummed ~= who then                                -- once a session: what came due while away
+    faSummed = who
+    local needs, ready, places = 0, 0, {}
+    for _, r in ipairs(faPrefs.plants) do
+      if r.stage == "mature" then
+        ready, r.toldReady = ready + 1, true
+        places[r.scene or ""] = true
+      elseif r.due and r.due <= now then
+        needs, r.told = needs + 1, r.due
+        places[r.scene or ""] = true
+      end
+    end
+    if needs + ready > 0 then
+      local names = {}
+      for s in pairs(places) do if s ~= "" then names[#names + 1] = s end end
+      table.sort(names)
+      local parts = {}
+      if needs > 0 then parts[#parts + 1] = needs .. (needs == 1 and " plant needs" or " plants need") .. " water" end
+      if ready > 0 then parts[#parts + 1] = ready .. (ready == 1 and " is" or " are") .. " ready to harvest" end
+      faQueue("Farm: " .. table.concat(parts, ", ") .. (#names > 0 and (" (" .. table.concat(names, ", ") .. ")")
+        or "") .. ".")
+      faDirty = true
+    end
+    return
+  end
+  local water, ready, any = FA.DueGroups(faPrefs.plants, now, (faPrefs.lead or 0) * 60)
+  if not any then return end
+  faDirty = true
+  if next(water) then
+    local soonest = math.huge
+    for _, g in pairs(water) do soonest = math.min(soonest, g.soonest) end
+    faQueue((soonest > now and ("Water in " .. FA.Left(soonest - now) .. ": ") or "Water due: ") .. groupText(water)
+      .. ".")
+  end
+  if next(ready) then faQueue("Ready to harvest: " .. groupText(ready) .. ".") end
+  if T.Notify then T.Notify.Check() end
+end
+
+-- The "farm" notification source (docs.lua).
+function FA.NotesCheck(seen)
+  local last = type(seen) == "number" and seen or 0
+  if faNotes.n <= last then return nil end
+  local lines = {}
+  for _, e in ipairs(faNotes.list) do
+    if e.id > last then lines[#lines + 1] = e.text end
+  end
+  if #lines == 0 then return nil end
+  return { title = "Farm", text = table.concat(lines, " "), seen = faNotes.n }
+end
+
+-- The window's lines (pure): a place, then its plants grouped by kind, most urgent first:
+-- { kind = "place", text, raw, x, y, z } / { kind = "plant", text, status, raw, plant, urgency }.
+function FA.Lines(plants, now)
+  local places, order = {}, {}
+  for _, r in ipairs(plants) do
+    local raw = r.raw or ""
+    local pl = places[raw]
+    if not pl then
+      pl = { scene = (r.scene ~= "" and r.scene) or raw, raw = raw, x = r.x, y = r.y, z = r.z, kinds = {},
+             urgency = math.huge }
+      places[raw], order[#order + 1] = pl, raw
+    end
+    local k = pl.kinds[r.plant]
+    if not k then
+      k = { plant = r.plant, n = 0, ready = 0, needs = 0, soonest = nil, slow = nil, seen = 0 }
+      pl.kinds[r.plant] = k
+    end
+    k.n = k.n + 1
+    k.seen = math.max(k.seen, r.seen or 0)
+    if r.rate and r.rate < 1 then k.slow = r.rate end
+    if r.stage == "mature" then
+      k.ready = k.ready + 1
+    elseif r.due and r.due <= now then
+      k.needs = k.needs + 1
+    elseif r.due and (k.soonest == nil or r.due < k.soonest) then
+      k.soonest = r.due
+    end
+  end
+  local lines = {}
+  local list = {}
+  for _, raw in ipairs(order) do
+    local pl = places[raw]
+    local kinds = {}
+    for _, k in pairs(pl.kinds) do
+      k.urgency = (k.needs > 0 and 0) or (k.ready > 0 and 1) or (k.soonest and (k.soonest - now + 2)) or math.huge
+      pl.urgency = math.min(pl.urgency, k.urgency)
+      kinds[#kinds + 1] = k
+    end
+    table.sort(kinds, function(a, b)
+      if a.urgency ~= b.urgency then return a.urgency < b.urgency end
+      return a.plant < b.plant
+    end)
+    pl.list = kinds
+    list[#list + 1] = pl
+  end
+  table.sort(list, function(a, b)
+    if a.urgency ~= b.urgency then return a.urgency < b.urgency end
+    return a.scene < b.scene
+  end)
+  for _, pl in ipairs(list) do
+    lines[#lines + 1] = { kind = "place", text = pl.scene, raw = pl.raw, x = pl.x, y = pl.y, z = pl.z }
+    for _, k in ipairs(pl.list) do
+      local parts = {}
+      if k.needs > 0 then parts[#parts + 1] = (k.n > 1 and (k.needs .. " ") or "") .. "need water" end
+      if k.ready > 0 then parts[#parts + 1] = (k.n > 1 and (k.ready .. " ") or "") .. "ready" end
+      if k.soonest then parts[#parts + 1] = "water in " .. FA.Left(k.soonest - now) end
+      if #parts == 0 then parts[1] = "hover it to check" end
+      local status = table.concat(parts, ", ") .. (k.slow and (" (x" .. k.slow .. ")") or "")
+      lines[#lines + 1] = { kind = "plant", text = k.plant .. (k.n > 1 and (" x" .. k.n) or ""), status = status,
+                            raw = pl.raw, plant = k.plant, urgency = k.urgency }
+    end
+  end
+  return lines
+end
+
+-- "Next: 3 Red Rose Bush, water in 2h 10m." or "" (pure).
+function FA.NextText(lines)
+  for _, l in ipairs(lines) do
+    if l.kind == "plant" then return "Next: " .. l.text .. ", " .. l.status .. "." end
+  end
+  return ""
+end
+
+-- Forgets every plant of `plant` in scene `raw` (the window's Forget, /toolbox farm forget). Returns how many.
+function FA.Forget(raw, plant)
+  local n = 0
+  for i = #faPrefs.plants, 1, -1 do
+    local r = faPrefs.plants[i]
+    if (raw == nil or r.raw == raw) and r.plant:lower() == tostring(plant):lower() then
+      faForgetRecord(r.id)
+      n = n + 1
+    end
+  end
+  if n > 0 then faSave() end
+  return n
+end
+
+-- The beacon at a place's spot (where you stood with its plants), in that scene only (as a run's Compass).
+function FA.Compass(raw, x, y, z, scene)
+  if not x then
+    T.Print("No spot is known for " .. tostring(scene) .. ".")
+    return false
+  end
+  local okRaw, inScene = pcall(T.SceneRaw)
+  if not (okRaw and inScene == raw) then
+    T.Print("Your plants there are in " .. tostring(scene) .. ": go there and click Compass again.")
+    return false
+  end
+  local ok, set = pcall(ShroudSetBeacon, x, y, z, "Farm")
+  if not (ok and set) then
+    T.Print("The game didn't set the beacon right now; try again in a moment.")
+    return false
+  end
+  T.Print("Your compass points at your plants in " .. tostring(scene) .. " (the game's beacon: /beacon clear"
+    .. " removes it).")
+  return true
+end
+
+-- ---------------------------------------------------------------------------
+-- The Farm window
+-- ---------------------------------------------------------------------------
+local faWin, faRows, faEl = nil, {}, {}
+local faShown = {}             -- the lines each row shows (for its button)
+local faConfirm = nil          -- { row, at }: a Forget clicked once
+
+local function faDrop()
+  if faWin then pcall(function() faWin:Destroy() end) end
+  faWin, faRows, faEl, faShown = nil, {}, {}, {}
+end
+
+function FA.IsShown() return faWin ~= nil and faWin:IsShown() end
+
+local function faClick(i)
+  local l = faShown[i]
+  if not l then return end
+  if l.kind == "place" then
+    FA.Compass(l.raw, l.x, l.y, l.z, l.text)
+    return
+  end
+  local now = T.Now()
+  if faConfirm and faConfirm.row == i and now - faConfirm.at <= FA.CONFIRM then
+    faConfirm = nil
+    local n = FA.Forget(l.raw, l.plant)
+    T.Print("Farm: forgot " .. n .. " " .. l.plant .. ".")
+    FA.Refresh(true)
+    return
+  end
+  faConfirm = { row = i, at = now }
+  T.SetText(faRows[i].button, "Sure?")
+end
+
+local function faBuild()
+  local rows = {}
+  local list = UI.Column{ id = "fa_list" }
+  for i = 1, FA.ROWS do
+    local name = UI.Label{ text = "", class = "text", style = T.Window.TextStyle{ flexGrow = 1, flexShrink = 1 } }
+    local status = UI.Label{ text = "", class = "text",
+      style = T.Window.TextStyle{ textAlign = "right", marginLeft = 6 } }
+    local button = UI.Button{ text = "", style = { marginLeft = 6, flexShrink = 0 },
+      onClick = function() faClick(i) end }
+    local line = UI.Row{ id = "fa_row_" .. i, visible = false, style = { alignItems = "center" },
+      children = { name, status, button } }
+    list:Add(line)
+    rows[i] = { row = line, name = name, status = status, button = button }
+  end
+  faEl.next = UI.Label{ id = "fa_next", text = "", class = "text", style = T.Window.TextStyle{ whiteSpace = "wrap" } }
+  faEl.empty = UI.Label{ id = "fa_empty", text = "", class = "dim", style = T.Window.TextStyle{ whiteSpace = "wrap" } }
+  faWin = UI.Window{
+    id = FA.WINDOW_ID, title = "Farm", width = 360, height = 360, minWidth = 260, minHeight = 160,
+    x = faPrefs.x or T.Window.DEFAULT_X, y = faPrefs.y or T.Window.DEFAULT_Y, escCloses = true,
+    style = { paddingLeft = 8, paddingRight = 8, paddingTop = 4, paddingBottom = 6 },
+    children = { faEl.empty, UI.Scroll{ style = { flexGrow = 1, marginTop = 2 }, children = { list } }, faEl.next },
+  }
+  faRows = rows
+end
+
+local faDrawnAt, faDrawnMinute = -math.huge, nil
+function FA.Refresh(force)
+  if not FA.IsShown() then return end
+  local now = faClock()
+  if not now then
+    T.SetText(faEl.empty, "The farm tracker needs the computer's clock, which this game client doesn't give add-ons.")
+    return
+  end
+  local minute = math.floor(now / 60)
+  if not force and not faDirty and minute == faDrawnMinute and T.Now() - faDrawnAt < 30 then return end
+  faDrawnAt, faDrawnMinute = T.Now(), minute
+  local lines = FA.Lines(faPrefs.plants, now)
+  faShown = {}
+  for i, r in ipairs(faRows) do
+    local l = lines[i]
+    faShown[i] = l
+    T.SetVisible(r.row, l ~= nil)
+    if l then
+      T.SetText(r.name, l.text)
+      T.SetStyle(r.name, { color = l.kind == "place" and "@gold" or "@text" })
+      T.SetText(r.status, l.status or "")
+      local confirming = faConfirm and faConfirm.row == i and T.Now() - faConfirm.at <= FA.CONFIRM
+      T.SetText(r.button, l.kind == "place" and "Compass" or (confirming and "Sure?" or "Forget"))
+      T.SetTooltip(r.button, l.kind == "place" and "Point your compass at these plants (the game's beacon; in"
+        .. " that scene)" or "Forget these plants (dug up, or not yours): click twice")
+    end
+  end
+  local more = #lines - #faRows
+  T.SetText(faEl.next, FA.NextText(lines) .. (more > 0 and (" (+" .. more .. " more lines)") or ""))
+  T.SetText(faEl.empty, #lines == 0 and ("Nothing planted yet. Plant a seed at a planter, or hover your crops:"
+    .. " the Farm window lists them, and reminds you when they need water.") or "")
+  T.SetVisible(faEl.empty, #lines == 0)
+end
+
+function FA.Open()
+  if FA.IsShown() then
+    faWin:Hide()
+    return false
+  end
+  if not faWin then
+    if not (type(ShroudLuaApiVersion) == "number" and ShroudLuaApiVersion >= 41) then
+      T.TakeSharedWindow("farm", faDrop)               -- an older client: the shared 8th window
+    end
+    local ok, err = pcall(T.BuildOrDrop, faBuild)
+    if not ok then
+      faDrop()
+      T.Print("The Farm window can't open right now; try again in a moment. (" .. tostring(err) .. ")")
+      return false
+    end
+  end
+  if not faWin:IsShown() and not faWin:Show() then
+    T.Print("The Farm window can't reopen right now; try again in a few seconds.")
+    return false
+  end
+  FA.Refresh(true)
+  return true
+end
+
+-- From T.ViewsTick: the window's times, the due checks, a pending save.
+function FA.ViewTick()
+  local now = T.Now()
+  if faConfirm and now - faConfirm.at > FA.CONFIRM then faConfirm = nil end
+  if now - faCheckedAt >= FA.CHECK_EVERY then
+    faCheckedAt = now
+    FA.Check()
+  end
+  if faWin and faWin.GetPosition then
+    local ok, x, y = pcall(function() return faWin:GetPosition() end)
+    if ok and type(x) == "number" and type(y) == "number" and (x ~= faPrefs.x or y ~= faPrefs.y) and x >= 0
+        and y >= 0 then
+      faPrefs.x, faPrefs.y, faDirty = x, y, true
+    end
+  end
+  FA.Refresh()
+  if faDirty and now - faSavedAt >= FA.SAVE_EVERY then faSave() end
+end
+
+-- Settings
+function FA.SetOn(on)
+  faPrefs.on = on == true
+  faSave()
+  T.Config.Sync()
+end
+function FA.GetLead() return faPrefs.lead or 0 end
+function FA.LeadName(m)
+  for _, c in ipairs(FA.LEADS) do if c[1] == m then return c[2] end end
+  return FA.LEADS[1][2]
+end
+function FA.SetLead(v)
+  for _, c in ipairs(FA.LEADS) do
+    if c[1] == v or c[2] == v then faPrefs.lead = c[1] end
+  end
+  faSave()
+  T.Config.Sync()
+end
+
+-- Re-runnable: the account's plants (another character tends the same ones); this session's links go.
+function FA.Init()
+  local saved = T.FromSaved(ShroudGetSavedVar(FA.KEY, "account"))
+  faPrefs = { on = true, lead = 5, plants = {}, nextId = 1 }
+  if type(saved) == "table" then
+    faPrefs.on = saved.on ~= false
+    for _, c in ipairs(FA.LEADS) do if c[1] == saved.lead then faPrefs.lead = c[1] end end
+    if type(saved.x) == "number" and type(saved.y) == "number" then faPrefs.x, faPrefs.y = saved.x, saved.y end
+    if type(saved.nextId) == "number" then faPrefs.nextId = math.floor(saved.nextId) end
+    for _, r in ipairs(type(saved.plants) == "table" and saved.plants or {}) do
+      if type(r) == "table" and type(r.id) == "number" and type(r.plant) == "string" and r.plant ~= ""
+          and type(r.raw) == "string" and #faPrefs.plants < FA.MAX then
+        faPrefs.plants[#faPrefs.plants + 1] = r
+        if r.id >= faPrefs.nextId then faPrefs.nextId = r.id + 1 end
+      end
+    end
+  end
+  faSess, faLinked, faSoil, faPlanting, faLast, faSummed = {}, {}, nil, nil, nil, nil
+  faDirty, faSavedAt, faCheckedAt = false, -math.huge, -math.huge
+  if faWin then faDrop() end
+  T.RegisterPeriodic("toolbox_farm", FA.Watch, FA.WATCH, true)
+end
+
+function FA.DebugLines()
+  local now = faClock()
+  local lines = { string.format("Farm: %s; %d plants; lead %d min; clock %s; watching %s", FA.GetOn() and "on" or
+    "off", #faPrefs.plants, faPrefs.lead or 0, tostring(now), tostring(faWatching())) }
+  for i, r in ipairs(faPrefs.plants) do
+    if i > 10 then break end
+    lines[#lines + 1] = string.format("  #%d %s in %s: %s, water %s, due %s, seen %s ago%s", r.id, r.plant,
+      tostring(r.scene), tostring(r.stage), tostring(r.water), r.due and now and FA.Left(r.due - now) or "--",
+      now and r.seen and FA.Left(now - r.seen) or "--", faLinked[r.id] and " (hovered)" or "")
+  end
+  return lines
+end
+
+T.AddCommand("farm", "the farm tracker: your crops and when they need water (farm: the Farm window; farm list; farm"
+  .. " forget <plant>; farm on|off; farm debug; farm probe [seconds|stop])", function(rest)
   local word, args = T.ParseArgs(rest)
   word = word:lower()
-  if word ~= "probe" then
-    T.Print("Use /" .. T.commands[1] .. " farm probe [seconds] (or farm probe stop).")
-    return
+  if word == "" then
+    FA.Open()
+  elseif word == "probe" then
+    if args:lower() == "stop" then
+      if not FA.Stop() then T.Print("Farm probe: not running.") end
+      return
+    end
+    FA.Start(tonumber(args))
+  elseif word == "list" then
+    local now = faClock()
+    if not now then
+      T.Print("The farm tracker needs the computer's clock, which this game client doesn't give add-ons.")
+      return
+    end
+    local lines = FA.Lines(faPrefs.plants, now)
+    if #lines == 0 then T.Print("Farm: nothing planted yet (plant a seed at a planter, or hover your crops).") end
+    for _, l in ipairs(lines) do
+      T.Print(l.kind == "place" and (l.text .. ":") or ("  " .. l.text .. ": " .. l.status))
+    end
+  elseif word == "forget" and args ~= "" then
+    local n = FA.Forget(nil, args)
+    T.Print(n > 0 and ("Farm: forgot " .. n .. " " .. args .. ".") or ("Farm: no plant named '" .. args .. "'."))
+  elseif word == "on" or word == "off" then
+    FA.SetOn(word == "on")
+    T.Print("Farm tracker: " .. (FA.GetOn() and "on" or "off") .. ".")
+  elseif word == "debug" then
+    for _, l in ipairs(FA.DebugLines()) do T.Print(l) end
+  else
+    T.Print("Use /" .. T.commands[1] .. " farm (the window), farm list, farm forget <plant>, farm on|off, farm debug"
+      .. " or farm probe.")
   end
-  if args:lower() == "stop" then
-    if not FA.Stop() then T.Print("Farm probe: not running.") end
-    return
-  end
-  FA.Start(tonumber(args))
 end)

@@ -106,6 +106,22 @@ D.SECTIONS = {
       .. "in a spreadsheet too): Runs then lists your last 20, with a line of totals for all of them (play time, "
       .. "gold, items, loot value per hour); the chart and flags stay the last 10. Save runs to a file (under the "
       .. "runs) adds the runs from before to it." },
+  { "Farm",
+    "Toolbox keeps track of your crops and tells you when they need water. There's nothing to set up: plant a "
+      .. "seed at a planter and Toolbox notes it (chat says \"Farm: planted Red Rose Bush\"). Rest the pointer "
+      .. "on a plant now and then: its tooltip says whether it needs water and, once watered, when it next "
+      .. "does (Next watering in: 7h 59m), and Toolbox reads that. Plants you planted before also count once "
+      .. "you hover them.",
+    "The Farm window (the menu's sprout button, or the button under Settings, Crafting) lists your plants by "
+      .. "place, the most urgent first: need water, ready, or water in 2h 10m. Compass points your compass at a "
+      .. "place's plants (in that scene); Forget (click twice) drops plants you dug up or don't tend. A plant "
+      .. "you harvest goes when its spot reads Unused soil.",
+    "The Farm notification (Notifications page; on the notification HUD with a ping at first) says when "
+      .. "plants need water (Settings, Crafting, Remind me: when it's due, or 5, 15 or 30 minutes before), when "
+      .. "one is ready to harvest, and as you log in what came due while you were away. Your crops are shared "
+      .. "by every character on this computer. Toolbox only knows what you've hovered: a plant someone else "
+      .. "watered still reads as due until you hover it. It reads the game's English words, and needs the "
+      .. "computer's clock (every current client gives it)." },
   { "Crafting planner",
     "Plan a craft from the recipes you know: the menu's hammer button (Crafting planner) opens the "
       .. "planner, or the button under Settings, Crafting. Type part of a recipe's name: the Recipe list fills "
@@ -351,7 +367,7 @@ D.SECTIONS = {
   { "Menu",
     "A column of buttons (gold at first), at the top left at first, that opens Toolbox's windows with one "
       .. "click: XP, XP Detailed, Today, Loot Tracker, Crafting planner, Combat Detailed, Notifications (the "
-      .. "news now, whatever each usually shows in), Location (shows or hides the location strip), Docs and "
+      .. "news now, whatever each usually shows in), Location (shows or hides the location strip), Farm, Docs and "
       .. "Settings. A button is bright while its window is open; click it again to close it. Hover one for its "
       .. "name. Move it by its grip, or with the Position buttons under HUD layout.",
     "Settings, Menu, setups, backup & reset: Show the menu (off: open the windows from the settings, as "
@@ -1170,6 +1186,11 @@ N.SOURCES = {
       .. " 54)",
     Active = function() return T.Aggro.AlertsSet() end,
     Check = function(seen) return T.Aggro.AlertsCheck(seen) end },
+  { key = "farm", label = "Farm", default = true, via = "hud", sound = true, soundKey = "ping", transient = true,
+    tip = "Your crops: water due (a few minutes early: Settings, Crafting, Farm), ready to harvest, and what came due"
+      .. " while you were away (the farm tracker on)",
+    Active = function() return T.Farm.GetOn() and #T.Farm.Plants() > 0 end,
+    Check = function(seen) return T.Farm.NotesCheck(seen) end },
   { key = "events", label = "World events starting", default = true, via = "chat",
     tip = "Calls to Arms and official events from the game's calendar, " .. N.EVENT_LEAD .. " minutes ahead",
     Check = function(seen) return N.EventsCheck(seen) end },

@@ -7,6 +7,16 @@ ones included).
 
 ## [Unreleased]
 
+### Added
+
+- The farm tracker: Toolbox keeps track of your crops. Plant a seed at a planter and it's noted; rest the pointer on a
+  plant and its stage, whether it needs water and when it next does ("Next watering in: 7h 59m") are read from its
+  tooltip. The Farm window (the menu's new sprout button, or Settings, Crafting) lists your plants by place, the most
+  urgent first, with a Compass button for each place and Forget for plants you dug up. A Farm notification says when
+  plants need water (when it's due or up to 30 minutes before: Settings, Crafting, Remind me), when one is ready to
+  harvest, and as you log in what came due while you were away. Your crops are shared by every character on this
+  computer. `/toolbox farm`.
+
 ## [1.12.0] - 2026-12-01
 
 ### Added

@@ -3807,6 +3807,8 @@ LN.BUTTONS = {
   -- A strip, not a window: lit while it shows (owner, 2026-10-13: the map features' place in the menu).
   { key = "location", name = "Location", short = "Loc", cmd = " location", strip = true,
     open = function() return LOC.GetShow() end, toggle = function() LOC.SetShow(not LOC.GetShow()) end },
+  { key = "farm", name = "Farm", short = "Farm", cmd = " farm",
+    open = function() return T.Farm.IsShown() end, toggle = function() T.Farm.Open() end },
   { key = "docs", name = "Docs", short = "Doc", cmd = " help",
     open = function() return T.Docs.IsShown() end, toggle = function() T.Docs.Toggle() end },
   { key = "settings", name = "Settings", short = "Set", cmd = "",

@@ -180,7 +180,7 @@ under **Skill activity** in the settings.
 ## Menu
 
 A column of gold buttons on a shaded panel, at the top left at first: one click opens XP, XP Detailed, Today,
-the Loot Tracker, the crafting planner, Combat Detailed, Notifications, the Docs or the settings, and a second click closes it. A
+the Loot Tracker, the crafting planner, Combat Detailed, Notifications, the Farm window, the Docs or the settings, and a second click closes it. A
 button is bright while its window is open. Move it by its grip. Under **Menu, setups, backup & reset** in the
 settings make it a row, change its icon size and shade (every HUD strip has a Background shade slider too), hide it during combat, pick its buttons, or switch it
 off to open windows from the settings as before.
@@ -221,6 +221,15 @@ you have, starting on the first you have enough of; a line under it shows what t
 crafting a build. A material you pick yourself stays picked. The result line shows the item's stats with your picks.
 Tick I'll craft to plan the crafts for what you're short of, as deep as your recipes go. The Shopping list adds up what to buy or gather, and the Build order lists the crafts by
 station, materials first, ticked off as you craft. The Crafting Planner HUD (the button at the bottom of the planner) follows the plan with the planner closed: the shopping list (what you have against what's needed) while you gather, then the build order, with a fanfare when every craft is done. Settings, Crafting holds its settings.
+
+## Farm
+
+Toolbox keeps track of your crops: plant a seed at a planter and it's noted, and resting the pointer on a plant reads
+whether it needs water and when it next does ("Next watering in: 7h 59m"). The **Farm** window (the menu's sprout
+button) lists your plants by place, the most urgent first, with a Compass button for each place, and a Farm
+notification tells you when plants need water (a few minutes early, as you choose under Settings, **Crafting**), when
+one is ready to harvest, and as you log in what came due while you were away. Shared by every character on this
+computer.
 
 ## Commands
 

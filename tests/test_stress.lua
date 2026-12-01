@@ -406,6 +406,7 @@ return function(t)
                     stats = { { key = "resistance", value = 9 } } } } } }
     H.chat("/tbx plan augmented masterwork")
     H.change("toolbox_planner", "pl_view", "Plan")
+    H.chat("/tbx farm")                            -- the Farm window (its own from API 41): its rows are built empty
     H.advance(2)
     noErrors("settings, the guide, the version, Map overlays and planner windows")
     if os.getenv("STRESS_PRINT") then

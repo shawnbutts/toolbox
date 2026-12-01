@@ -1140,6 +1140,7 @@ function ShroudOnInventoryChanged()
   T.Ran("inventory")
   T.Planner.Changed()
   if T.Farm.IsProbing() then T.Farm.OnInventory() end   -- /toolbox farm probe: what left or reached the bags
+  T.Farm.OnSeeds()                    -- the farm tracker: a seed gone at a planter is a planting
 end
 
 -- API 53: a decoration picked up to be placed. Only the farm probe listens (does planting a seed count?).
@@ -3408,6 +3409,7 @@ function T.ViewsTick()
   T.Overlays.SyncTitle()              -- the map's title line naming them (API 40), on a change only
   T.Overlays.Tick()                   -- the Map overlays window follows a scene change
   T.Planner.Tick()                    -- the crafting planner follows your bags and crafts
+  T.Farm.ViewTick()                   -- the farm tracker: what's due, its window, a pending save
   T.Config.SyncLive()
   T.RefreshViews()
   T.Notify.Hud.Tick()                -- the notification HUD's auto-hide
@@ -3621,6 +3623,7 @@ function T.SavePrefs()
   T.Combat.Detail.Track()
   T.Hud.Tick()
   T.Overlays.SavePending(true)       -- the auto map's unsaved marks
+  T.Farm.SaveNow()                   -- the farm tracker's unsaved changes (account file)
   T.Window.SavePrefs()
   T.Compact.SavePrefs()
   T.Daily.SavePrefs()
@@ -4460,7 +4463,7 @@ function B.MeasureFiles(characterOnly)
     end
     return
   end
-  local account, inAccount = { "prices", "welcomed", T.VERSION_SEEN, B.SETUPS, B.RECOVERIES }, {}
+  local account, inAccount = { "prices", "welcomed", T.VERSION_SEEN, B.SETUPS, B.RECOVERIES, "farm" }, {}
   local function count(key)
     if not inAccount[key] then
       inAccount[key] = true
@@ -4847,6 +4850,7 @@ local function startModules(places)
   step("the location strip", T.Location.Init)
   step("the map overlays", T.Overlays.Init)
   step("the crafting planner", T.Planner.Init)
+  step("the farm tracker", T.Farm.Init)
   step("the launcher", T.Launcher.Init)
   step("the HUD strips", function() T.Hud.Init(places) end)  -- builds the HUD strips (glued or not); retries on the cap
   step("the buff bar", T.BuffBar.Tick)
