@@ -24,6 +24,20 @@ A watering schedule and other help for small and large farms. Not for 1.7.0; may
   feature-detected), and the hovered thing (`ShroudGetKindUnderMouse`, `ShroudGetNameUnderMouse`,
   `ShroudGetDescriptionUnderMouse`): a planted crop's tooltip might show its growth or water state (unchecked).
 
+### What the probe found (owner's client, 2026-12-01, `/toolbox farm probe`)
+
+- Plants are `deco` under the mouse; the tooltip (ShroudGetDescriptionUnderMouse; the name getter returns it too,
+  newlines and all) names the stage and the water: "Unused soil", "Growing sprout (Red Rose Bush) / Needs Water",
+  "Growing sprout (Red Rose Bush) / Watered / Next watering in: 7h 59m", "Growing plant (Royal Elderberry Plant) /
+  Growth Rate x0.1 / Needs Water", "Mature plant (Blue Rose Bush)" (ready). So the NEXT WATERING TIME is readable on
+  hover, to the minute.
+- A soil spot keeps its id when planted: "Unused soil" id -72014317 became "Growing sprout (Red Rose Bush)" with the
+  same id. Ids last a session only (different plants, different ids).
+- Planting is a crafting action: ShroudOnCraftingStateChanged fired open=true, station "Planter Box", busy=true; then
+  the seed left the bags (Red Rose Bush Seed 6 -> 5, itemClass "Seed") together with a Bucket of Water (5 -> 4,
+  itemClass "Water"), which came back 5 s later. Watering moved nothing in the bags. No decoration placement fired.
+- Where you stand is the same for every spot of one planter: positions can't tell a planter's spots apart.
+
 ### Ideas, in the suggested order
 
 1. **Probe first:** `/toolbox farm probe` prints what the game reports for the crop under the mouse (BUILT
