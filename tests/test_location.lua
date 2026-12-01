@@ -40,6 +40,32 @@ return function(t)
     t.ok(Toolbox.Location.ContentSize() > w1, "wider for a long name")
   end)
 
+  t.test("API 38: a needle before the facing line, turned by the game; none on an older client", function()
+    H.S.files["toolbox/skillmarks.png"] = true
+    H.boot()
+    H.chat("/tbx location on")
+    t.eq(strip():Find("loc_needle"), nil, "API 25: no needle")
+    H.apiVersion = 38
+    H.boot()
+    H.S.files["toolbox/skillmarks.png"] = true
+    H.chat("/tbx location on")
+    local needle = strip():Find("loc_needle")
+    t.ok(needle, "a needle")
+    t.eq(needle.following, true, "the game turns it")
+    t.eq(needle.texture ~= nil, true)
+    local _, h = Toolbox.Location.ContentSize()
+    H.chat("/tbx location facing off")
+    t.eq(strip():Find("loc_needle"), nil, "gone with the facing line")
+    local _, h2 = Toolbox.Location.ContentSize()
+    t.ok(h2 < h, "a line shorter")
+    H.chat("/tbx location facing on")
+    t.eq(strip():Find("loc_needle").following, true, "back, turning")
+    local _, h3 = Toolbox.Location.ContentSize()
+    t.eq(h3, h, "the line back")
+    H.S.files["toolbox/skillmarks.png"] = nil
+    H.apiVersion = nil
+  end)
+
   t.test("the hover follows a move inside one whole unit (review 21)", function()
     H.boot()
     H.S.pos = { 1.1, 2, 3 }

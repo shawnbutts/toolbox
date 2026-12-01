@@ -1006,7 +1006,8 @@ function C.MapSection()
         .. " you face. Hover it for the whole /loc line",
       onChange = function(_, v) loc.SetShow(v) end },
     UI.Toggle{ id = "loc_facing", text = "Which way you face", value = loc.GetFacing(),
-      tooltip = "The compass direction and degrees (0 north, 90 east)",
+      tooltip = "The compass direction and degrees (0 north, 90 east); on a newer game client an arrow too, turning"
+        .. " as you do",
       onChange = function(_, v) loc.SetFacing(v) end },
     UI.Toggle{ id = "loc_water", text = "Fishable water in this scene", value = loc.GetWater(),
       enabled = loc.HasWater(),

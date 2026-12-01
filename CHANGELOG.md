@@ -17,6 +17,8 @@ ones included).
   first. On a newer game client (Lua API 49), click one of your pet commands (Pet Speed, Pet Strength, Pet Taunting
   Training) to dismiss it, as the pet bar's right-click does. Only during combat, a background shade and a Position
   row too. Settings, Health bars, Pet (off at first); `/toolbox pet`.
+- The location strip's facing line has an arrow that turns as you do, pointing the way you face on a map with north up.
+  The game turns it, so it costs nothing while you play. Needs a newer game client (Lua API 38).
 
 ### Changed
 

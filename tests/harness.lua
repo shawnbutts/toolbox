@@ -1658,6 +1658,15 @@ function Element:SetColor(c) self.color = c end
 -- API 25 redraws a picture when SetUV changes it (before, only its first uv was drawn).
 function Element:SetUV(x, y, w, h) self.uv = { x, y, w, h } end
 function Element:SetTint(color) self.tint = color end
+-- API 38: the game turns the picture with the compass heading (true: a needle; a table: { offset, reverse }; false
+-- stops it). A client below 38 has no such method: calling it raises, as a missing method on a game object does.
+function Element:FollowHeading(on)
+  if (H.apiVersion or 25) < 38 then error("attempt to call a nil value (method 'FollowHeading')", 2) end
+  if self.kind ~= "Image" and self.kind ~= "IconButton" then
+    error("Shroud.UI: FollowHeading is for an Image or IconButton", 2)
+  end
+  self.following = on
+end
 -- The cooldown wedge (API 25, Image and IconButton): SetSweep(fraction | nil) sets it and stops a timer;
 -- SetSweepTimer(start, duration[, { warnBelow, warnColor }]) lets the game run it on ShroudTime's clock
 -- (it clears itself at the end); SetSweepTimer(nil) stops it. Checked like the game: a lone duration

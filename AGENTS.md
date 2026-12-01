@@ -353,7 +353,7 @@ into one if a new file is ever needed).
   module's own strip (a setting that changes its elements); a full `Hud.Build()` makes every strip's elements
   again at once, past the creation cap with a big strip (the buff block's 40 slots). At the end of the file,
   `Toolbox.Location` (LOC; owner, 2026-10-08): the location strip (scene, position rounded, compass heading from
-  `ShroudGetPlayerCompassHeading`; hover = `ShroudGetLocationText`), its own `LOC.TICK` periodic setting text only
+  `ShroudGetPlayerCompassHeading`, with API 38's needle before it, `LOC.HasNeedle`, owner 2026-12-01; hover = `ShroudGetLocationText`), its own `LOC.TICK` periodic setting text only
   on change, its width from the scene name's length (refit on a scene change); fishable water (API 32, `water`: a
   line naming the scene's kinds, "Fishable water: salt, fresh", hidden when none, `LOC.UpdateWater`; owner,
   2026-10-15: what a player who fishes can expect; the strip as wide as the line; read at a scene change, every
@@ -977,8 +977,8 @@ What each newer API added and what Toolbox does with it (all feature-detected):
   built `/toolbox recipe` prints the fields, `D.RecipeLines`). 38: `ShroudOnCalendarNowChanged()` (a date started /
   ended or the UTC day rolled; not on the first frame: core.lua -> `N.CalendarChanged`), Window `OnShow` / `OnHide`
   (and spec `onShow` / `onHide`; unused: the menu's open check is cheap), Image / IconButton `FollowHeading(on |
-  { offset, reverse })` (the game turns it with the compass heading; unused: an idea for a needle on the location
-  strip). `ShroudOnItemsGained` now documents dev report 24's fix: own-bag drags and pick-ups net zero, and the call
+  { offset, reverse })` (the game turns it with the compass heading; used from 2026-12-01 for the location strip's
+  needle, `LOC.HasNeedle`, skillmarks.png's arrow; harness `element.following`). `ShroudOnItemsGained` now documents dev report 24's fix: own-bag drags and pick-ups net zero, and the call
   waits while a bag item is on the cursor. `/toolbox api`: a "Recipe book (API 37)" group and an API 38 line told by
   `ShroudLuaApiVersion` (callbacks and element methods can't be probed). Seen in game 2026-10-14 (`/toolbox recipe
   plate chest armor`): every field as documented; the result's stats are base values ("weight 10, durability 220,

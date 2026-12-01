@@ -842,6 +842,9 @@ end
 -- The shown map overlay (owner, 2026-10-18; setting `overlay`): a line naming the overlay this scene's map shows, with
 -- arrows stepping through the scene's overlays (OV.Step); in a scene with none it says so, without the arrows (hidden,
 -- the owner looked for it in a town with none and thought it missing).
+-- The needle (owner, 2026-12-01; API 38): the skill strip's arrow (skillmarks.png) before the facing line, turned by
+-- the game with your compass heading (FollowHeading: nothing runs here each frame), pointing the way you face on a
+-- north-up map. Shown with the facing line; on an older client the line alone.
 -- Saved var "location": { show = bool (default false), facing = bool (default true), water = bool (default true),
 -- overlay = bool (default true), autoNew = bool (the auto map on by default in adventure areas; default true), x, y }.
 -- ---------------------------------------------------------------------------
@@ -945,6 +948,10 @@ local function locStyle()
     paddingRight = 0, whiteSpace = "nowrap" }
 end
 
+LOC.NEEDLE_API = 38
+function LOC.HasNeedle() return type(ShroudLuaApiVersion) == "number" and ShroudLuaApiVersion >= LOC.NEEDLE_API end
+local function needleShown() return locPrefs.facing ~= false and LOC.HasNeedle() end
+
 function LOC.Wanted() return locPrefs.show == true end
 function LOC.IsShown() return locPrefs.show == true end
 function LOC.Unbuilt() locEl, locLast = {}, {} end
@@ -959,7 +966,7 @@ local function pinShown() return locPrefs.pin ~= false end
 
 function LOC.ContentSize()
   local lines = 2 + (locPrefs.facing and 1 or 0) + (locWater.line and 1 or 0) + (locOv.line and 1 or 0)
-  local right = pinShown() and (pinSize() + LOC.PIN_GAP) or 0
+  local right = (pinShown() or needleShown()) and (pinSize() + LOC.PIN_GAP) or 0
   if locOv.line and locOv.line ~= LOC.NO_OVERLAYS then               -- the overlay line's arrows
     right = math.max(right, 2 * (pinSize() + LOC.PIN_GAP))
   end
@@ -999,6 +1006,23 @@ local function pinElement()
   return UI.Button{ id = "loc_pin", text = "+", tooltip = tip, onClick = click, style = style }
 end
 
+-- The needle: the arrow frame of skillmarks.png (the skill strip's, SK.MARK_UV: square, so it turns about its middle).
+local needleTex = -1
+local function needleElement()
+  if needleTex < 0 then
+    local ok, tex = pcall(ShroudLoadTexture, "toolbox/skillmarks.png")
+    if ok and type(tex) == "number" and tex >= 0 then needleTex = tex end
+  end
+  if needleTex < 0 then return nil end
+  local s = pinSize()
+  local uv = { 1 / 24, 0, 1 / 6, 1 }
+  return UI.Image{ id = "loc_needle", width = s, height = s, texture = needleTex, uv = uv, tint = T.Launcher.COLOR,
+    tooltip = "Which way you face, as on a map with north up",
+    style = { marginLeft = 0, marginRight = LOC.PIN_GAP, marginTop = 0, marginBottom = 0 } }
+end
+
+local function followHeading(el) el:FollowHeading(true) end
+
 function LOC.BuildContent()
   locScene = LOC.Read()
   local pad = Hud.STRIP_PAD
@@ -1016,6 +1040,14 @@ function LOC.BuildContent()
   built.ovRow = UI.Row{ id = "loc_ov_row", visible = false,
     style = { alignItems = "center", marginLeft = 0, marginRight = 0 },
     children = { built.ovPrev, built.ovNext, built.overlay } }   -- the arrows first: they stay put
+  built.facingRow = built.facing
+  local needle = needleShown() and needleElement() or nil
+  if needle then
+    pcall(followHeading, needle)       -- the game turns it from now on
+    built.needle = needle
+    built.facingRow = UI.Row{ id = "loc_facing_row", visible = locPrefs.facing == true,
+      style = { alignItems = "center", marginLeft = 0, marginRight = 0 }, children = { needle, built.facing } }
+  end
   local top = built.scene
   if pinShown() then
     top = UI.Row{ style = { alignItems = "center", marginLeft = 0, marginRight = 0 },
@@ -1025,7 +1057,7 @@ function LOC.BuildContent()
     style = { paddingLeft = pad, paddingRight = pad, paddingTop = pad, paddingBottom = pad,
               marginLeft = 0, marginRight = 0, marginTop = 0, marginBottom = 0, borderRadius = 3,
               backgroundColor = T.ShadeColor(T.ShadeOf(locPrefs.shade)) },
-    children = { top, built.coords, built.facing, built.water, built.ovRow } }
+    children = { top, built.coords, built.facingRow, built.water, built.ovRow } }
   locEl, locLast = built, {}
   locWater.line, locWater.scene = nil, nil
   locOv.line, locOv.key, locOv.chars = nil, nil, 0
@@ -1193,7 +1225,13 @@ function LOC.SetFacing(on)
   locPrefs.facing = on == true
   locSave()
   if locEl.facing then
+    if (locEl.needle ~= nil) ~= needleShown() then   -- the needle comes or goes: built with the strip
+      Hud.Rebuild("location")
+      LOC.Update()
+      return
+    end
     T.SetVisible(locEl.facing, locPrefs.facing)
+    if locEl.facingRow ~= locEl.facing then T.SetVisible(locEl.facingRow, locPrefs.facing) end
     locLast.hSet = nil
     Hud.Refresh()
     LOC.Update()

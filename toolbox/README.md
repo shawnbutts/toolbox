@@ -184,8 +184,8 @@ off to open windows from the settings as before.
 ## Location
 
 A small strip showing where you are: the scene, your position (as `/loc` gives it, in whole numbers) and
-which way you face, and on a newer game client the kinds of water you can fish in this scene ("Fishable water:
-salt, fresh"). Hover it for the whole `/loc` line. Off by default: switch it on with the menu's Location button, or under
+which way you face (on a newer game client with an arrow that turns as you do), and the kinds of water you can fish in this scene ("Fishable water:
+salt, fresh", also on a newer client). Hover it for the whole `/loc` line. Off by default: switch it on with the menu's Location button, or under
 **Map & location** in the settings.
 
 ## Map overlays

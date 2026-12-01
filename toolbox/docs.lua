@@ -357,7 +357,8 @@ D.SECTIONS = {
       .. "combat stats), all 60% at first." },
   { "Location strip",
     "A small strip showing where you are: the scene, your position (x, height, z, in whole numbers, as "
-      .. "/loc gives them) and which way you face (the compass direction and degrees, 0 north, 90 east). It "
+      .. "/loc gives them) and which way you face (the compass direction and degrees, 0 north, 90 east; on a "
+      .. "newer game client an arrow before it turns as you do, pointing your way on a map with north up). It "
       .. "follows you as you move. Hover it for the whole /loc line. On a newer game client it also names the "
       .. "kinds of water you can fish in this scene (Fishable water: salt, fresh), so you know what to expect "
       .. "on your line. It's off by default: switch it on with the menu's Location button or under Settings, "
