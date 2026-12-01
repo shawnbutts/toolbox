@@ -23,6 +23,9 @@ ones included).
   order, and keep them there: Settings, Skill activity, Show a skill on: The game's tracked skills. On the same page,
   type a skill's name and press Track to put it on the game's column, pinned, or Untrack to take it off (or
   `/toolbox skills track <name>`). Needs a newer game client (Lua API 27).
+- The Loot Tracker's Looted view adds up what you looted by kind ("By kind: 30 materials, 22 reagents, 1 armor";
+  hover it for every kind), from the game's item kinds, so it reads the same in every language; each run keeps it
+  too (hover a run). Needs a newer game client (Lua API 52).
 
 ### Changed
 

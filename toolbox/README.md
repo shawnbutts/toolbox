@@ -122,7 +122,8 @@ bar shows only on hover) or HUD strips.
 Gold picked up, kills, adventurer and producer XP, skill levels gained and deaths today (resets at local
 midnight). Rest the
 pointer on it and the **Loot Tracker** lists every item you gained today, as **Looted**, **Crafted** (with
-crafts per recipe, exceptional and failed, and materials used) or **Gathered** (nodes and harvests).
+crafts per recipe, exceptional and failed, and materials used) or **Gathered** (nodes and harvests). On a newer
+game client Looted also adds them up by kind ("By kind: 30 materials, 22 reagents, 1 armor").
 Its **Reset** button counts from now, for one hunt or run, with gold, kills and loot value per hour of play
 ("Since 14:32 (47m)"); the Today window keeps the whole day, and **Show all of today** brings it back. Finished
 runs are kept: the **Runs** view lists your last 10 with where, how long and gold and loot value per hour, to

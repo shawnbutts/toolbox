@@ -796,7 +796,7 @@ character" sentinel.
 | `target` | `{ shade = 0..90 (the Dark panel's %, default 60), show = bool (default false), glue = bool (default true), place = "top" (default) / "bottom", mirror = bool, effects = "all"/"debuffs"/"none", icons = 1..8 (unset: 8, or 5 mirrored), bars = bool (default true), numbers = bool (default false), bg = "None"/"Dark"/"Light", flash = bool (default false), flashBelow = 1..95, name = bool (the target's name above its bars; mirrored, a right-aligned line over the whole block, the Toolbelt's columns
 lowered by `TG.TopRoom` in `Hud.Refresh`; shown with the bars or numbers; default false;
 owner 2026-10-19, a player's request), x, y }` (a saved place "left", from beta 7, reads as mirror; bars and numbers both off = just the effect icons, refused with effects "none" too; hidePet = bool (default true): your pet as the target reads as no target, `TG.IsPet`) |
-| `loot_runs` | `{ v = 1, list = { { at = "HH:MM", date = "YYYY-MM-DD", scene, played = s, gold, kills, items, kinds, nodes, value = estimated gold or nil, spot = { scene, raw, x, y, z } or nil } } }`, newest first, at most `D.RUNS_KEEP` (10); stats: a reset keeps it |
+| `loot_runs` | `{ v = 1, list = { { at = "HH:MM", date = "YYYY-MM-DD", scene, played = s, gold, kills, items, kinds, nodes, value = estimated gold or nil, spot = { scene, raw, x, y, z } or nil, byKind = { [itemType] = n } or nil (API 52) } } }`, newest first, at most `D.RUNS_KEEP` (10); stats: a reset keeps it |
 | `location` | `{ shade = 0..90 (% black behind the HUD strip; default T.SHADE_DEFAULT, 60, every strip alike), show = bool (default false), facing = bool (default true), water = bool (default true; API 32), pin = bool (the Map overlays pin, default true), overlay = bool (the shown overlay's line, default true), autoNew = bool (the auto map on by default in adventure areas, default true), death = bool (your last death on the map, default true), x, y }` (the location strip, hud.lua) |
 | `launcher` | `{ show = bool (default true), vertical = bool (default true), size = 20..64 (default 32), color = an `LN.COLORS` token (default "@gold"; owner, 2026-10-16), shade = 0..90 (% black behind, default T.SHADE_DEFAULT, 60), combat = bool (hide during combat), hide = { [button key] = true } (never all), x, y }` (the menu, hud.lua; absent = never started: the chat line) |
 | `map_overlays` | the index: `{ v = 3, nextId, nextKey, scenes = { [scene id] = n }, ignore, death }` (below); each scene in its own key (owner, 2026-10-18) |
@@ -1064,7 +1064,9 @@ until the live client's `/toolbox api` reports more). Build against the live cli
   `Lua/AddonData/<AddonKey>/`, kept through update, reinstall, disable AND uninstall; names `^[A-Za-z0-9_-]{1,64}%.json$`,
   1 MB a file, 16 files, one write a file per 10 s, written whole or not at all; callbacks only. Check whether the
   game's loader has the saved vars' "/" and negative-number problems (Toolbox's escaping, `T.ForSaving`, would apply).
-- 52: item rows (inventory, equipment, `ShroudOnItemsGained`) gain `itemType` (weapon / armor / ... / food / potion /
+- 52 (also `itemType`: the Loot Tracker's "By kind" line, owner 2026-12-01: `day.types`, `D.ByKind` / `D.KindsText`
+  in the Looted view's `view_note` and its tooltip, no new element; a filed run's `byKind`): item rows (inventory,
+  equipment, `ShroudOnItemsGained`) gain `itemType` (weapon / armor / ... / food / potion /
   consumable / ..., the same in every language), `itemClass`, `isQuest`, `isTool`, `isArtifact`, `isLocked`, `isEquipped`.
   `isQuest` is used: quest items aren't looked up on SotANET (`P.NoteItems`).
 - 53: `ShroudOnDecoPlacementStarted(info)` and `ShroudSetPlacingDecoPose(rotation, scale)` (decorating; unused).

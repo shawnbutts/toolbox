@@ -301,6 +301,18 @@ function DD.RunTooltip(r)
     F(r.items) .. " items (" .. F(r.kinds) .. " kinds)" .. ((r.nodes or 0) > 0 and (", " .. F(r.nodes)
       .. " nodes gathered (" .. perHour(r.nodes, r.played) .. "/h)") or "") .. ".",
   }
+  if type(r.byKind) == "table" then
+    local list = {}
+    for kind, n in pairs(r.byKind) do
+      if type(kind) == "string" and type(n) == "number" then list[#list + 1] = { kind = kind, n = n } end
+    end
+    table.sort(list, function(x, y)
+      if x.n ~= y.n then return x.n > y.n end
+      return x.kind < y.kind
+    end)
+    local kinds = T.Daily.KindsText(list)
+    if kinds then lines[#lines + 1] = kinds .. "." end
+  end
   local p = DD.RunSpot(r)
   if p then
     lines[#lines + 1] = "Played most around " .. DD.LocText(p) .. (p.scene ~= "" and (" in " .. p.scene) or "")
@@ -476,6 +488,7 @@ local function fillRuns()
   local note = #list == 0 and ("Press Reset to start a run. It's kept here when you press Reset again or Show"
     .. " all of today, or at midnight (if it lasted a minute).") or "Hover a run for its numbers."
   T.SetText(el.view_note, note)
+  T.SetTooltip(el.view_note, "")
   T.SetVisible(el.view_note, true)
   T.SetVisible(el.value_summary, false)
   T.SetVisible(el.more, false)
@@ -796,10 +809,21 @@ local function viewNote(day, view)
       .. ". XP " .. F(g.xp) .. "."
       .. (g.dropped > 0 and (" (+" .. F(g.dropped) .. " harvests the game didn't list)") or "")
   end
+  local lines = {}
+  local kinds = T.Daily.KindsText(T.Daily.ByKind(shown, day.types), T.Daily.KINDS_SHOWN)   -- API 52's item kinds
+  if kinds then lines[#lines + 1] = kinds .. "." end
   if T.Daily.HasResults() and not prefs.include and (next(day.crafted) or next(day.gathered)) then
-    return "Crafted and gathered items are left out (see Crafted and Gathered)."
+    lines[#lines + 1] = "Crafted and gathered items are left out (see Crafted and Gathered)."
   end
-  return ""
+  return table.concat(lines, "\n")
+end
+
+-- The view note's tooltip: every kind (Looted, API 52), or nothing.
+local function viewNoteTip(day, view)
+  if view ~= "looted" then return "" end
+  local list = T.Daily.ByKind(shown, day.types)
+  if #list == 0 then return "" end
+  return T.Daily.KindsText(list) .. ".\nFrom the game's item kinds, the same in every language."
 end
 
 local SUMMARY = {
@@ -901,6 +925,7 @@ function DD.Refresh(force)
     or (words[1] .. T.FormatNumber(total) .. " (" .. kinds .. (kinds == 1 and " kind)" or " kinds)")))
   local note = viewNote(day, view)
   T.SetText(el.view_note, note)
+  T.SetTooltip(el.view_note, viewNoteTip(day, view))
   T.SetVisible(el.view_note, note ~= "")
 
   local notes = {}

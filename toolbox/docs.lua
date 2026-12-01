@@ -88,7 +88,9 @@ D.SECTIONS = {
       .. "(what the nodes you harvested held, the nodes, failed harvests and gathering XP). What you make is "
       .. "counted as it reaches your bags from a station and is named like a recipe you crafted; other things "
       .. "you take off a station (materials back, salvage returns) are listed apart. Crafted also lists the "
-      .. "materials your crafts used (from each recipe's ingredients; tools and optional ones left out).",
+      .. "materials your crafts used (from each recipe's ingredients; tools and optional ones left out). On a "
+      .. "newer game client Looted also says what kinds you looted (By kind: 30 materials, 22 reagents, 1 "
+      .. "armor; hover it for every kind), and a run keeps that too.",
     "Estimated values (optional): switch on Estimated values (SotANET) under Settings, XP & Loot, and "
       .. "switch Internet on for Toolbox in the add-on manager. The Loot Tracker then shows each item's count "
       .. "times its 90-day average sale price from shroudoftheavatar.net (player-uploaded receipts) and a "

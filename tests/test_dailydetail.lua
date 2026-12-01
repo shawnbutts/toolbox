@@ -383,6 +383,36 @@ return function(t)
     t.eq(H.detail():Find("items_summary").text, "Last 2 runs, newest first")
   end)
 
+  t.test("by kind (API 52): the Looted view's line, every kind in its tooltip, kept by a reload and runs",
+    function()
+    H.boot()
+    H.chat("/tbx loot")
+    H.chat("/tbx loot reset")
+    H.items({ { "Iron Ore", 30, { itemType = "material" } }, { "Black Pearl", 12, { itemType = "reagent" } },
+              { "Mandrake Root", 10, { itemType = "reagent" } }, { "Plate Helm", 1, { itemType = "armor" } },
+              { "Rusty Nail", 2 } })                     -- no kind (an older client): left out
+    H.advance(2)
+    local note = H.detail():Find("view_note")
+    t.ok(note.text:find("^By kind: 30 materials, 22 reagents, 1 armor%."), note.text)
+    t.ok(note.tooltip:find("By kind: 30 materials, 22 reagents, 1 armor"), note.tooltip)
+    for i = 1, 4 do H.items({ { "Thing " .. i, 1, { itemType = ({ "tool", "food", "book", "potion" })[i] } } }) end
+    H.advance(2)
+    t.ok(note.text:find("22 reagents, 1 armor, 1 book, %+3 more%."), note.text)
+    t.ok(note.tooltip:find("1 tool"), "every kind in the tooltip: " .. note.tooltip)
+    H.advance(Toolbox.flushSeconds)                      -- the day is stored with the flush
+    H.reload()
+    H.chat("/tbx loot")
+    H.advance(2)
+    t.ok(H.detail():Find("view_note").text:find("^By kind: 30 materials"), "kept")
+    H.advance(60)
+    H.chat("/tbx loot reset")                            -- files the run with its kinds
+    H.chat("/tbx loot view runs")
+    local tip = H.detail():Find("list").children[1].children[1].tooltip
+    t.ok(tip:find("By kind: 30 materials, 22 reagents"), tip)
+    t.eq(H.saved("loot_runs").list[1].byKind.reagent ~= nil, true)
+    t.eq(Toolbox.Daily.KindsText({}), nil)
+  end)
+
   t.test("runs: Show all of today and midnight file a run; under a minute isn't kept; at most 10; per character",
       function()
     H.boot()

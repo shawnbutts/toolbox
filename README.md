@@ -11,7 +11,8 @@ A Shroud of the Avatar Lua add-on. It needs Lua API 25 (`min_api_version` in the
   next level, and the last hour as a chart.
 - **Today**: gold picked up, kills, and XP gained since midnight. Hover it for the **Loot Tracker** (its
   **Reset** button counts one run from now, keeping the day underneath):
-  every item gained today, with counts and optional estimated values from shroudoftheavatar.net.
+  every item gained today, with counts and optional estimated values from shroudoftheavatar.net, and by kind
+  (Lua API 52).
 - **Buff bar**: your buffs and debuffs as their skill icons with a clock-style sweep, long-lasting
   buffs grouped into one slot, sound alerts and a red flash before a buff runs out, a sound when a
   debuff lands, an only-in-combat option, and (API 16) replacing the game's own buff bar and

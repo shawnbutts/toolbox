@@ -24,6 +24,8 @@
 --   recipes  = { [recipe] = { n = crafts, exc = n, fail = n } },   -- "Recipe: " removed from the name
 --   craft    = { n = crafts, exc = n, fail = n, salvaged = n, xp = n, dropped = results not delivered },
 --   gather   = { nodes = n, failed = n, xp = n, dropped = results not delivered },
+--   types    = { [name] = kind }, -- API 52: each item's itemType as gained ("reagent", "armor"...; the same in every
+--                                -- language), for the Loot Tracker's "By kind" line (owner, 2026-12-01)
 --   skills   = n,              -- skill levels gained today (D.SkillGains)
 --   deaths   = n,              -- times you died today (ShroudOnDeathChanged)
 --   since    = nil or a copy of the counts above when the player pressed the Loot Tracker's Reset, plus
@@ -120,6 +122,13 @@ function D.Upgrade(d)
     end
   end
   d.recipes = recipes
+  local types = {}
+  if type(d.types) == "table" then
+    for name, kind in pairs(d.types) do
+      if type(name) == "string" and type(kind) == "string" and kind ~= "" then types[name] = kind end
+    end
+  end
+  d.types = types
   d.skills = isCount(d.skills) and d.skills or 0
   d.deaths = isCount(d.deaths) and d.deaths or 0
   d.craft = totals(d.craft, { "n", "exc", "fail", "salvaged", "xp", "dropped" })
@@ -342,6 +351,8 @@ function D.AddItems(d, items, dropped, atStation)
     local name, qty = type(item) == "table" and item.name, type(item) == "table" and item.quantity
     if type(name) == "string" and name ~= "" and isCount(qty) and qty > 0 then
       addCount(d.items, name, qty)
+      local kind = item.itemType
+      if type(kind) == "string" and kind ~= "" and d.items[name] then d.types[name] = kind end   -- (not D.OTHER)
       if atStation then
         -- first what a craft result already counted (API 24), then the name rule for the rest
         local ahead = d.pending[name] or 0
@@ -360,6 +371,44 @@ function D.AddItems(d, items, dropped, atStation)
     changed = true
   end
   return changed
+end
+
+-- Items by kind (API 52's itemType; owner, 2026-12-01): { { kind, n }, ... } most first, from a name -> count table
+-- and the day's `types` (names without one left out). Pure.
+D.KIND_WORDS = { weapon = "weapons", armor = "armor", jewelry = "jewelry", tool = "tools", component = "components",
+                 reagent = "reagents", material = "materials", food = "food", potion = "potions",
+                 consumable = "consumables", decoration = "decorations", container = "containers", book = "books",
+                 recipe = "recipes", currency = "currency", other = "other" }
+D.KINDS_SHOWN = 4                 -- kinds on the line; the tooltip has every one
+function D.ByKind(byName, types)
+  local sums = {}
+  for name, n in pairs(byName or {}) do
+    local kind = types and types[name]
+    if kind then sums[kind] = (sums[kind] or 0) + n end
+  end
+  local list = {}
+  for kind, n in pairs(sums) do list[#list + 1] = { kind = kind, n = n } end
+  table.sort(list, function(x, y)
+    if x.n ~= y.n then return x.n > y.n end
+    return x.kind < y.kind
+  end)
+  return list
+end
+
+-- "By kind: 40 reagents, 12 materials, 3 armor, +2 more" (at most `max` kinds; all without), or nil when none.
+function D.KindsText(list, max)
+  if #list == 0 then return nil end
+  local parts = {}
+  for i, k in ipairs(list) do
+    if max and i > max then
+      parts[#parts + 1] = "+" .. (#list - max) .. " more"
+      break
+    end
+    local word = D.KIND_WORDS[k.kind] or k.kind
+    if k.n == 1 and word:sub(-1) == "s" then word = word:sub(1, -2) end       -- "1 book", "2 books"
+    parts[#parts + 1] = T.FormatNumber(k.n) .. " " .. word
+  end
+  return "By kind: " .. table.concat(parts, ", ")
 end
 
 -- Item names sorted by count (highest first), then name.
@@ -381,6 +430,7 @@ function D.Roll(d, key)
   d.items, d.dropped, d.la, d.lp = {}, 0, 0, 0
   d.crafted, d.gathered, d.recipes, d.craft, d.gather = {}, {}, {}, nil, nil
   d.station, d.used, d.products, d.pending, d.early = {}, {}, {}, {}, {}
+  d.types = {}
   d.skills, d.deaths = 0, 0
   d.since = nil                      -- a run doesn't outlast its day
   D.Upgrade(d)                       -- zeroed craft and gather totals
@@ -392,7 +442,8 @@ end
 -- now without losing the day. `since` is a copy of the counts at that moment; the tracker shows the day minus
 -- it, so the Today window keeps the whole day and "Show all of today" undoes it.
 -- ---------------------------------------------------------------------------
-D.RUN_KEEP = { v = true, key = true, last = true, la = true, lp = true, since = true, products = true }
+D.RUN_KEEP = { v = true, key = true, last = true, la = true, lp = true, since = true, products = true,
+               types = true }
 
 local function minus(cur, base)
   if type(cur) == "number" then
@@ -472,7 +523,8 @@ end
 -- Run history (owner, 2026-10-07): a run ending (Reset again, Show all of today, midnight) is filed with its
 -- numbers, the last D.RUNS_KEEP per character, newest first, for comparing farming spots. Saved var
 -- "loot_runs" = { v = 1, list = { { at = "HH:MM", date = "YYYY-MM-DD", scene, played = s, gold, kills, items,
--- kinds, nodes, value = estimated gold or nil, spot = { scene, raw, x, y, z } or nil (where it was played most) } } }.
+-- kinds, nodes, value = estimated gold or nil, spot = { scene, raw, x, y, z } or nil (where it was played most),
+-- byKind = { [itemType] = n } or nil (API 52: the looted items by kind) } } }.
 -- A run under D.RUN_MIN s of play isn't kept.
 -- ---------------------------------------------------------------------------
 D.RUNS_KEEP, D.RUN_MIN = 10, 60
@@ -525,6 +577,13 @@ function D.FileRun(d)
                   scene = mainScene(s), played = math.floor(s.played), gold = run.gold or 0, kills = run.kills or 0,
                   items = items, kinds = kinds, nodes = (run.gather and run.gather.nodes) or 0, value = value }
   entry.spot = D.MainSpot(s, entry.scene)
+  local DDv = DD and DD.Counts and DD.Counts(run, "looted", DD.GetInclude and DD.GetInclude()) or run.items
+  local byKind = nil
+  for _, k in ipairs(D.ByKind(DDv, d.types)) do
+    byKind = byKind or {}
+    byKind[k.kind] = k.n
+  end
+  entry.byKind = byKind
   local list = D.Runs()
   table.insert(list, 1, entry)
   while #list > D.RUNS_KEEP do list[#list] = nil end
@@ -925,9 +984,9 @@ function D.ItemLogLines()
   return lines
 end
 
--- ShroudOnItemsGained's list as plain rows { name, quantity, isQuest } (review 85: the list and its rows may be game
--- objects, read through T.List / T.Field once here for the log, the prices and the day's model).
-D.ITEM_FIELDS = { "name", "quantity", "isQuest" }
+-- ShroudOnItemsGained's list as plain rows { name, quantity, isQuest, itemType } (review 85: the list and its rows may
+-- be game objects, read through T.List / T.Field once here for the log, the prices and the day's model).
+D.ITEM_FIELDS = { "name", "quantity", "isQuest", "itemType" }
 function D.ReadItems(items)
   local rows = {}
   for _, it in ipairs(T.List(items)) do
