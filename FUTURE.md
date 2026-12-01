@@ -38,6 +38,18 @@ A watering schedule and other help for small and large farms. Not for 1.7.0; may
   itemClass "Water"), which came back 5 s later. Watering moved nothing in the bags. No decoration placement fired.
 - Where you stand is the same for every spot of one planter: positions can't tell a planter's spots apart.
 
+### Decided (owner, 2026-12-01): the farm tracker for 1.13.0
+
+- Account-wide (any character tends the same lot), its own Farm window (API 41's windows; the shared 8th below), a
+  menu button "Farm".
+- 1.13.0: planting caught automatically (a Planter Box craft + a "Seed"-class item leaving the bags), plants updated
+  from their tooltip on hover (stage, Needs Water / Watered, "Next watering in"), matched again after a relog by plant
+  and time left; a "Farming" notification source (water due a few minutes early, ready to harvest, a login summary);
+  the window (by place, then plant; Compass, Forget; a fixed row pool). Later: the location strip's farm line and
+  map flags per plot, harvest yields.
+- Calendar export asked (owner): add-ons can write only .json data files (API 51), not .ics; see the request
+  draft for a text-file write, and the JSON export meanwhile.
+
 ### Ideas, in the suggested order
 
 1. **Probe first:** `/toolbox farm probe` prints what the game reports for the crop under the mouse (BUILT
