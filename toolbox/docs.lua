@@ -108,10 +108,10 @@ D.SECTIONS = {
       .. "runs) adds the runs from before to it." },
   { "Farm",
     "Toolbox keeps track of your crops and tells you when they need water. There's nothing to set up: plant a "
-      .. "seed at a planter and Toolbox notes it (chat says \"Farm: planted Red Rose Bush\"). Rest the pointer "
-      .. "on a plant now and then: its tooltip says whether it needs water and, once watered, when it next "
-      .. "does (Next watering in: 7h 59m), and Toolbox reads that. Plants you planted before also count once "
-      .. "you hover them.",
+      .. "seed at a planter and Toolbox notes it (chat says \"Farm: planted Red Rose Bush\"). After you water a "
+      .. "plant, rest the pointer on it: its tooltip says when it next needs water (Next watering in: 7h 59m), "
+      .. "and Toolbox reads that and reminds you then (the game doesn't tell add-ons you watered). Plants you "
+      .. "planted before also count once you hover them.",
     "The Farm window (the menu's sprout button, or the button under Settings, Crafting) lists your plants by "
       .. "place, the most urgent first: need water, ready, or water in 2h 10m. Compass points your compass at a "
       .. "place's plants (in that scene); Forget (click twice) drops plants you dug up or don't tend. A plant "

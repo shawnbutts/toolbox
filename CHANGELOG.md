@@ -15,7 +15,8 @@ ones included).
   urgent first, with a Compass button for each place and Forget for plants you dug up. A Farm notification says when
   plants need water (when it's due or up to 30 minutes before: Settings, Crafting, Remind me), when one is ready to
   harvest, and as you log in what came due while you were away. Your crops are shared by every character on this
-  computer. `/toolbox farm`.
+  computer. After watering, rest the pointer on the plant: that starts its timer (the game doesn't tell add-ons you
+  watered). `/toolbox farm`.
 
 ## [1.12.0] - 2026-12-01
 

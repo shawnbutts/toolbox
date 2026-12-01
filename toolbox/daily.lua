@@ -3771,13 +3771,15 @@ function FA.OnSeeds()
     local gone = n - (after[name] or 0)
     for _ = 1, math.max(0, gone) do
       local r = faNew(FA.PlantOfSeed(name), now)
-      r.planted, r.water, r.due = now, "needs", now
+      -- needs water now, but you're there: no reminder for this first watering (owner, 2026-12-01)
+      r.planted, r.water, r.due, r.told = now, "needs", now, now
       local raw = r.raw
       if faSoil and faSoil.raw == raw and now - faSoil.at <= FA.SOIL_LINK and not faSess[faSoil.sid] then
         faLink(faSoil.sid, r)                          -- the soil hovered just before
         faSoil = nil
       end
-      T.Print("Farm: planted " .. r.plant .. (r.scene ~= "" and (" (" .. r.scene .. ")") or "") .. ".")
+      T.Print("Farm: planted " .. r.plant .. (r.scene ~= "" and (" (" .. r.scene .. ")") or "") .. ". Water it, then"
+        .. " rest the pointer on it to start its timer.")
     end
   end
   faPlanting.seeds = after

@@ -129,7 +129,10 @@ return function(t)
     lot()
     hover(100, "Unused soil")
     plant("Red Rose Bush Seed", 5)
-    t.ok(H.logged("^Farm: planted Red Rose Bush %(Brittany Lot%)%.$"), H.lastLog())
+    t.ok(H.logged("^Farm: planted Red Rose Bush %(Brittany Lot%)%. Water it, then rest the pointer on it to start its"
+      .. " timer%.$"), H.lastLog())
+    H.advance(Toolbox.Farm.CHECK_EVERY + 1)
+    t.eq(FA().NotesCheck(0), nil, "no reminder for the first watering: you're there")
     local r = FA().Plants()[1]
     t.eq(#FA().Plants(), 1)
     t.eq(r.planted, T0)
