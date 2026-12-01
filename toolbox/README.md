@@ -129,7 +129,7 @@ Its **Reset** button counts from now, for one hunt or run, with gold, kills and 
 runs are kept: the **Runs** view lists your last 10 with where, how long and gold and loot value per hour, to
 compare farming spots. A run's **Compass** button points your compass at where you played most, and on a newer game client
 each run shows as a flag on your map. On the newest game client (Lua API 51) every run is also kept in a file in
-Toolbox's data folder (up to 500): the Runs view then lists your last 30 with a line of totals for them all (play time,
+Toolbox's data folder (up to 500): the Runs view then lists your last 20 with a line of totals for them all (play time,
 gold, items and loot value per hour), and the file opens in a spreadsheet.
 
 **Estimated values (optional, uses the internet):** turn on **Estimated values (SotANET)** in the

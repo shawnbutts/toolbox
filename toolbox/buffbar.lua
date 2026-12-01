@@ -3088,7 +3088,8 @@ end
 
 MB.FRAME_ID = "toolbox_buffblock"
 MB.HOME = { 40, 520 }
-MB.SLOTS = 30            -- (60 in 1.2.0, 40 to 1.9.1: lowered for the element budget; owner 2026-10-03, review 66)
+MB.SLOTS = 24            -- (60 in 1.2.0, 40 to 1.9.1, 30 to 1.11.0: lowered for the element budget; owner 2026-10-03,
+                         -- review 66, 2026-12-01)
 MB.WIDTH_MIN, MB.WIDTH_MAX, MB.WIDTH_DEFAULT = 1, 30, 10
 MB.PLACEHOLDER = "Buff block"
 

@@ -27,7 +27,7 @@ ones included).
   hover it for every kind), from the game's item kinds, so it reads the same in every language; each run keeps it
   too (hover a run). Needs a newer game client (Lua API 52).
 - A longer loot run history: every run is also kept in your runs file in Toolbox's data folder (up to 500), so the
-  Loot Tracker's Runs view lists your last 30 instead of 10, under a line of totals for all of them: play time, gold,
+  Loot Tracker's Runs view lists your last 20 instead of 10, under a line of totals for all of them: play time, gold,
   items and loot value per hour. The chart and the map flags stay the last 10. Needs the newest game client (Lua
   API 51); Save runs to a file now adds the runs from before.
 - `/toolbox farm probe`, for a farming helper being planned: for a minute, chat shows what the game says about
@@ -35,6 +35,10 @@ ones included).
 
 ### Changed
 
+- To leave room for what comes next (the game limits how many interface elements an add-on has): the Loot Tracker
+  lists 20 items (the rest are summed in its last line), XP Detailed's last-hour chart has 20 three-minute columns a
+  track (as wide as before), the buff block shows up to 24 effects (the buff bar still shows them all), and the skill
+  activity strip's level number has a lighter outline.
 - HUD strips keep the room for the game's drag grip only while the HUD is unlocked: it opens on a strip's left as
   you unlock and closes as you lock, and what's on the strip stays where it is (nothing slides, and a strip at the
   screen's right edge stays on screen). A strip against the screen's left edge sits flush against it while locked.

@@ -273,7 +273,7 @@ return function(t)
     H.chat("/tbx xpdetailed")
     H.advance(200)
     H.gain(3000, 0)
-    H.advance(130)
+    H.advance(190)                                       -- the next 3-minute slice
     H.gain(1000, 500)
     H.advance(2)
     local chart = H.window():Find("a_chart")
@@ -288,7 +288,7 @@ return function(t)
     t.eq(#chart.children, W.CHART_COLS, "one element per column; empty ones keep their place")
     t.eq(shown, 2, "two slices with XP")
     t.eq(tallest, Toolbox.Window.CHART_H, "the busiest fills the chart")
-    t.ok(H.text("a_chart_note"):find("^Last hour, 2%-min columns; best 90,000/h$"), H.text("a_chart_note"))
+    t.ok(H.text("a_chart_note"):find("^Last hour, 3%-min columns; best 60,000/h$"), H.text("a_chart_note"))
     local pshown = 0
     for _, col in ipairs(H.window():Find("p_chart").children) do
       if col.style.backgroundColor ~= W.CHART_EMPTY then pshown = pshown + 1 end

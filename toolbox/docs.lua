@@ -62,7 +62,7 @@ D.SECTIONS = {
       .. "top of the text, so it looks like a strip but can be resized and faded like any window (right-click "
       .. "it for opacity). Unlike a HUD strip it doesn't use up one of the game's HUD strips." },
   { "XP over the last hour",
-    "XP Detailed shows the last hour under each track as columns: XP gained in each 2-minute slice, "
+    "XP Detailed shows the last hour under each track as columns: XP gained in each 3-minute slice, "
       .. "tallest for your best stretch, with that best rate per hour beneath." },
   { "Today and the Loot Tracker",
     "Today (the menu's Today button): gold picked up, kills by you or your pet, adventurer and producer "
@@ -103,7 +103,7 @@ D.SECTIONS = {
       .. "run also shows as a gold flag on your map and minimap in its scene (hover it for what the run brought "
       .. "in); switch that off with Show runs on the map (Settings, Map & location).",
     "On the newest game client every run is also kept in a file in Toolbox's data folder (up to 500; it opens "
-      .. "in a spreadsheet too): Runs then lists your last 30, with a line of totals for all of them (play time, "
+      .. "in a spreadsheet too): Runs then lists your last 20, with a line of totals for all of them (play time, "
       .. "gold, items, loot value per hour); the chart and flags stay the last 10. Save runs to a file (under the "
       .. "runs) adds the runs from before to it." },
   { "Crafting planner",

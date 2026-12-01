@@ -192,7 +192,7 @@ into one if a new file is ever needed).
   play time, newest first, at most `DD.EXPORT_MAX`; owner 2026-12-01: also written as each run is filed,
   `DD.SaveHistory` from `D.FileRun`, a refusal retried by `DD.HistoryTick` after `DD.HISTORY_RETRY` s; `DD.RunsList` =
   the file read once a character, merged with the kept runs as they're filed (`DD.MergeRuns`), feeds the Runs view's
-  rows (30, `DD.MAX_ROWS`) and its totals in `more`, `DD.TotalsText`; the chart and flags stay `T.Daily.Runs()`). Harness:
+  rows (20, `DD.MAX_ROWS`) and its totals in `more`, `DD.TotalsText`; the chart and flags stay `T.Daily.Runs()`). Harness:
   from `H.apiVersion` 51, `H.S.dataFiles[name] = { data, time }` (kept by `H.restart`), `H.S.dataRefuse`,
   `H.S.folderOpened`; the rate and file limits as documented. `T.DOCS_API` = the API the docs describe (equal to
   build.py's `CLIENT_API_VERSION`; the build checks). `/toolbox api` probes newer functions and the result
@@ -345,7 +345,7 @@ into one if a new file is ever needed).
   "a window or a view the creation cap stops"). RULE: whatever makes elements and adds them (`:Add(`, a
   `UI.Window{...}`) runs inside `T.BuildOrDrop`, never a bare `pcall`. The harness doesn't count an element the cap refused, nor a frame or window refused for room. Element
   budget (review 66, `test_stress.lua`'s worst case at 25 frames with a 12-member party: 1,454 of the 1,500, 1,549 at
-  a page switch): the Loot Tracker shows `DD.MAX_ROWS` 30 item rows, Combat Detailed `CD.SKILL_ROWS` 6 skills,
+  a page switch; 2026-12-01, with the pet and location strips and the owner's trims: 1,417, 1,507 at the peak): the Loot Tracker shows `DD.MAX_ROWS` 20 item rows (30 to 1.11.0), Combat Detailed `CD.SKILL_ROWS` 6 skills,
   `CD.HISTORY_ROWS` 6 fights and a timeline of `C.SLICE` 3 s columns (20). `Hud.TextStrip` is the HUD form of the XP and Today windows. `Hud.Tick` saves a strip's position only
   while it is on screen (`IsVisible`) and a character is in the world (`T.CharacterName`): a hidden or never-shown
   strip, or one at the login screen, can report the top-left corner (owner, 2026-10-05). A logout (`T.loggedOut`)
@@ -450,7 +450,7 @@ into one if a new file is ever needed).
   `Toolbox.BuffBlock` (MB, end of the file; owner, 2026-10-03).
   - Buff block: its own strip (never in the Toolbelt), every effect sorted by expiry (`BB.Tick` collects them
     when `MB.Collecting()`, `MB.Fill`), no group slot, debuffs outlined (`fill`'s `outline`), a fixed pool of
-    `MB.SLOTS` (30; 60 in 1.2.0, 40 to 1.9.1, lowered for the element budget) in rows of `MB.GetWidth()` (a width change rebuilds only its strip: `Hud.Rebuild`), its own
+    `MB.SLOTS` (24; 60 in 1.2.0, 40 to 1.9.1, 30 to 1.11.0, lowered for the element budget) in rows of `MB.GetWidth()` (a width change rebuilds only its strip: `Hud.Rebuild`), its own
     size (in place) and combat-only. Short tooltips (`fill`'s `short`: name, debuff, `BB.CoarseLeft` to the
     minute), not the game's full ones: 60 full ones beside the buff bar's would break the text budget.
     No option for full ones either (owner, 2026-10-08, review 18 declined): 40 measured 55,068 characters at the
@@ -564,7 +564,7 @@ into one if a new file is ever needed).
   Then `Toolbox.Pet` (PE, end of the file; owner, 2026-11-22; request 36, API 49): the pet strip, its own strip (Hud
   key `pet`, `toolbox_pet`, before target; off at first): the pet's name (`PE.Name`: the first line, no owner),
   a health bar and percent from `ShroudGetPetInfo` (every `PE.POLL` s), and `PE.SLOTS` (6: the element budget, the
-  stress test at 1,498 of 1,500 with it) effects from `ShroudGetPetBuff` (every `PE.BUFF_EVERY` s, through
+  stress test at 1,498 of 1,500 with it, 1,417 after the 2026-12-01 trims) effects from `ShroudGetPetBuff` (every `PE.BUFF_EVERY` s, through
   `BB.ReadRunes`; `PE.Collect`, pure: a rune's longest effect, debuffs first, then the soonest, lasting ones last),
   icons by `ShroudGetSkillIcon(RuneName)` (kept per name), the red outline and the game's wedge (`BB.WedgeCarrier`,
   `BB.SetTimer`), a short tooltip (`PE.Tooltip`). From API 49 (`PE.CanDismiss`) a click (`PE.Click`, a gesture)

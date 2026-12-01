@@ -33,7 +33,7 @@ return function(t)
     H.advance(1)
   end
   -- a slot: Column{ frame Row{ icon, the level's outline x4, the level[, training click areas] }, progress Bar }
-  local function number(slot) return slot.children[1].children[#Toolbox.BuffBar.COUNT_OUTLINE + 2] end
+  local function number(slot) return slot.children[1].children[#Toolbox.SkillBar.OUTLINE + 2] end
   local function slotText(slot) return number(slot).text end
   local function bar(slot) return slot.children[2] end
   local function slotTip(slot) return slot.children[1].children[1].tooltip or "" end
@@ -147,7 +147,7 @@ return function(t)
     t.eq(slotText(slots[1]), "31")
     t.eq(number(slots[1]).style.color, "@gold", "a new level in gold")
     t.eq(number(slots[1]).style.marginLeft, -Toolbox.SkillBar.GetSize(), "over the icon")
-    t.eq(#slots[1].children[1].children, 1 + #Toolbox.BuffBar.COUNT_OUTLINE + 1 + 1,
+    t.eq(#slots[1].children[1].children, 1 + #Toolbox.SkillBar.OUTLINE + 1 + 1,
       "outlined like the buff count (then the training click areas)")
     t.eq(bar(slots[1]).value, 0.4, "progress to the next")
     t.eq(bar(slots[1]).color, "@green", "it went up: green")
@@ -238,7 +238,7 @@ return function(t)
     H.chat("/tbx config")
     H.change("toolbox_config", "skills_number", false)
     local kids = slot.children[1].children
-    for i = 2, #Toolbox.BuffBar.COUNT_OUTLINE + 2 do
+    for i = 2, #Toolbox.SkillBar.OUTLINE + 2 do
       t.eq(kids[i].visible, false, "the level and its outline hidden")
     end
     t.eq(H.skillSlots()[1], slot, "not rebuilt")
@@ -575,14 +575,14 @@ return function(t)
   t.test("markers: the level shrinks and moves left, clear of them; back without them", function()
     marksOn()
     local s = SK().GetSize()
-    local level = H.skillSlots()[1].children[1].children[#Toolbox.BuffBar.COUNT_OUTLINE + 2]
+    local level = H.skillSlots()[1].children[1].children[#Toolbox.SkillBar.OUTLINE + 2]
     t.eq(level.style.textAlign, "left")
     t.eq(level.style.fontSize, math.max(9, math.floor(Toolbox.BuffBar.CountFont(s) * 0.8)), "80% of its size")
     t.ok(level.style.paddingLeft >= 1 and level.style.paddingLeft < s / 4, "a little in from the left")
     H.chat("/tbx config")
     H.change("toolbox_config", "skills_marks", false)
     H.advance(1)
-    level = H.skillSlots()[1].children[1].children[#Toolbox.BuffBar.COUNT_OUTLINE + 2]
+    level = H.skillSlots()[1].children[1].children[#Toolbox.SkillBar.OUTLINE + 2]
     t.eq(level.style.textAlign, "center", "no markers: centred, full size")
     t.eq(level.style.fontSize, Toolbox.BuffBar.CountFont(s))
   end)

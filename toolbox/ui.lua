@@ -76,8 +76,10 @@ end
 
 -- The last hour as a column chart under each track: W.CHART_COLS columns of XP gained, bottom
 -- aligned (the same layout as Combat Detailed's timeline, which works in game).
-W.CHART_COLS, W.CHART_SPAN = 30, 3600       -- 2-minute columns over the last hour
-W.CHART_COL_W, W.CHART_GAP, W.CHART_H = 5, 1, 24
+-- 3-minute columns over the last hour (30 two-minute ones to 1.11.0: the element budget, owner 2026-12-01), as wide
+-- in all as before
+W.CHART_COLS, W.CHART_SPAN = 20, 3600
+W.CHART_COL_W, W.CHART_GAP, W.CHART_H = 8, 1, 24
 W.CHART_COLORS = { a = "@gold", p = "@green" }
 local chartCols = {}                          -- track key -> the column blocks
 local chartShown = {}                         -- track key -> the height each column shows

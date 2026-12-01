@@ -488,15 +488,17 @@ local function slotStyles(s)
          { width = s, height = BAR_H, minHeight = BAR_H, maxHeight = BAR_H, marginTop = 1 }
 end
 
--- The level over the icon: the buff bar's count style (BB.CountStyle), a dark copy nudged each way
--- (BB.COUNT_OUTLINE) under the bright one, so it reads on any icon. Index #outline + 1 is the bright one,
+-- The level over the icon: the buff bar's count style (BB.CountStyle), a dark copy nudged each diagonal way
+-- (SK.OUTLINE: two, not the buff bar's four, owner 2026-12-01: the element budget) under the bright one, so it reads
+-- on any icon. Index #SK.OUTLINE + 1 is the bright one,
 -- whose colour Fill sets (gold when new); `sizeOnly` leaves the outline's colour out too (a resize).
 -- With the training markers on the right half, the level is SK.MARKED_FONT of its size and left-aligned,
 -- SK.MARKED_INSET of the icon in, so three digits stay clear of the markers (owner, 2026-10-03).
 SK.MARKED_FONT, SK.MARKED_INSET = 0.8, 0.06
+SK.OUTLINE = { { 1, 1 }, { -1, -1 } }   -- (dx, dy) px of the dark copies
 local function numberStyle(s, i, sizeOnly)
   local BB = T.BuffBar
-  local d = BB.COUNT_OUTLINE[i] or { 0, 0 }
+  local d = SK.OUTLINE[i] or { 0, 0 }
   local marked = SK.ShowMarks()
   local f = BB.CountFont(s)
   if marked then f = math.max(9, math.floor(f * SK.MARKED_FONT)) end
@@ -506,7 +508,7 @@ local function numberStyle(s, i, sizeOnly)
     style.paddingLeft = math.max(1, math.floor(s * SK.MARKED_INSET)) + 1 + d[1]
     style.paddingRight = 0
   end
-  if BB.COUNT_OUTLINE[i] and not sizeOnly then style.color = BB.OUTLINE_COLOR end
+  if SK.OUTLINE[i] and not sizeOnly then style.color = BB.OUTLINE_COLOR end
   return style
 end
 
@@ -634,7 +636,7 @@ function SK.BuildContent()
   for i = 1, slotCount() do
     local icon = UI.Image{ width = s, height = s, onClick = openSkills }   -- a click handler: its tooltip shows
     local kids, numbers = { icon }, {}
-    for j = 1, #T.BuffBar.COUNT_OUTLINE + 1 do                            -- the outline, then the bright one
+    for j = 1, #SK.OUTLINE + 1 do                                         -- the outline, then the bright one
       numbers[j] = UI.Label{ text = "", class = "bright", visible = numberShown(), style = numberStyle(s, j) }
       kids[#kids + 1] = numbers[j]
     end

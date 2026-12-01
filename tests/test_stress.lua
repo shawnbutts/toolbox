@@ -292,7 +292,10 @@ return function(t)
   -- characters at first, so the Loot Tracker shows 30 item rows (60), Combat Detailed 6 skills and 6 fights (8, 10)
   -- in 20 timeline columns (30): 1,495 and 44,099; with the buff block's 30 slots (40), 1,454. A full 16-member
   -- party with 6 effects each is test_party's. 2026-11-01: with the aggro meter's six rows on its own strip (more than
-  -- its Toolbelt line), 1,475 and 43,871 (1,577 elements at the peak).
+  -- its Toolbelt line), 1,475 and 43,871 (1,577 elements at the peak). 2026-12-01: with the pet strip and the location
+  -- strip (left out until then, 1,513 with its needle), trimmed (owner): the Loot Tracker's 20 rows, XP Detailed's 20
+  -- columns a track, the buff block's 24 slots, the skill level's two outline copies: 1,417 (1,507 at the peak).
+  -- STRESS_PRINT=1 lists the elements a frame or window holds; STRESS_DEEP=<id> (STRESS_DEPTH=n) breaks one down.
   LIMITS.text = 48000
   t.test("on-screen text at its worst stays well inside the game's 65,536 characters", function()
     local frames = H.MAX_HUD_FRAMES
@@ -331,6 +334,9 @@ return function(t)
     -- the aggro meter (its own strip: more than the Toolbelt's line), the game's six with long names
     H.chat("/tbx aggro on")
     H.chat("/tbx aggro toolbelt off")
+    -- the location strip with its needle (API 38) and the shown overlay's line
+    H.S.files["toolbox/skillmarks.png"], H.S.files["toolbox/launcher.png"] = true, true
+    H.chat("/tbx location on")
     -- the pet strip, every icon slot taken
     H.chat("/tbx pet on")
     local petBuffs = {}
@@ -405,6 +411,29 @@ return function(t)
     if os.getenv("STRESS_PRINT") then
       print(string.format("  text: %d characters with everything open, %d at the peak (limit %d); %d elements, %d at"
         .. " the peak", base, H.S.textPeak, LIMITS.text, H.S.live, H.S.livePeak))
+      local function count(e)
+        local n = 1
+        for _, c in ipairs(e.children or {}) do n = n + count(c) end
+        return n
+      end
+      local parts = {}
+      for id, f in pairs(H.S.frames) do parts[#parts + 1] = { id, count(f) } end
+      for id, w in pairs(H.S.windows) do parts[#parts + 1] = { id, count(w) } end
+      table.sort(parts, function(a, b) return a[2] > b[2] end)
+      for _, p in ipairs(parts) do print(string.format("    %-28s %d", p[1], p[2])) end
+      local deep = os.getenv("STRESS_DEEP")
+      if deep then
+        local root = H.S.frames[deep] or H.S.windows[deep]
+        local function walk(e, depth)
+          if depth > tonumber(os.getenv("STRESS_DEPTH") or 4) then return end
+          for _, c in ipairs(e.children or {}) do
+            local n = count(c)
+            if n >= 3 then print(string.rep("  ", depth + 2) .. tostring(c.id or c.kind) .. " " .. n) end
+            walk(c, depth + 1)
+          end
+        end
+        if root then walk(root, 0) end
+      end
     end
     t.ok(H.S.textPeak <= LIMITS.text, string.format("at most %d characters of text on screen: %d",
       LIMITS.text, H.S.textPeak))
