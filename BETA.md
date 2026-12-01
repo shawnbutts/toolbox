@@ -4,10 +4,11 @@ Toolbox beta: testing guide
 Thanks for testing Toolbox! It's a Shroud of the Avatar add-on. Its headline is the Toolbelt: your
 buffs and debuffs, health, focus and Vigor, food and potions, gear needing repair and your target in one
 strip you can put anywhere. Around it: XP windows, today's loot, crafting and gathering, a combat stats HUD and
-notifications. New in 1.11.0: your target's aggro in the Toolbelt, what your skills spent in XP Detailed, and map
-overlays, setups and loot runs saved as files to share. This is a beta: please tell us what breaks.
+notifications. New in 1.12.0: a pet strip, your pet's damage in Combat Detailed, the game's tracked skills on the
+skill strip, loot by kind, a longer loot run history and a compass arrow on the location strip. This is a beta:
+please tell us what breaks.
 
-1.11.0's new parts need a newer game client (Lua API 51 to 54; /tbx api prints yours), as 1.10.0's party features
+1.12.0's new parts need a newer game client (Lua API 27 to 58; /tbx api prints yours), as 1.10.0's party features
 need Lua API 55. On an older one the rest of Toolbox works as before: the parts it can't use are grayed out or
 left out.
 
@@ -59,6 +60,19 @@ while its window is open. Change it or switch it off under Menu, setups, backup 
 --------------
 
 Anything you like, but especially what's new in this version (/tbx version lists it all):
+In 1.12.0:
+  * The pet strip (Settings, Health bars, Pet). With a pet out: its name, health and effects as big icons.
+    Click Pet Speed, Pet Strength or Pet Taunting Training: is it dismissed? Others should say they can't.
+  * Combat Detailed: fight with a pet. Is "Your pet" one bar among your skills, its skills on hover?
+  * The skill strip (Settings, Skill activity): Show a skill on, The game's tracked skills. Does it follow
+    the game's skill column as you close a row or the game adds one? Track and Untrack a skill there.
+  * The Loot Tracker's Looted view: loot a few things. Under Items looted, does "By kind" add them up?
+  * Loot runs: end a few runs (Reset). The Runs view lists up to 20 with a totals line under them.
+  * The location strip: an arrow before the facing line, turning as you do (it can be hidden on the
+    Map & location page).
+  * Lock and unlock the HUD (Lock HUD Positions): the strips' grip room opens and closes, and nothing
+    on a strip slides.
+  * /tbx farm probe over your crops, for a farming helper to come: tell us what it shows.
 In 1.11.0 (Lua API 51 to 54):
   * Aggro (Settings, Toolbelt: Aggro, In Toolbelt or Own strip). In a group fight: does the line say who
     the target is on and who is next ("On you; next phil 82%")? Hover it for the whole list. Pull aggro

@@ -7,6 +7,8 @@ ones included).
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-01
+
 ### Added
 
 - Combat Detailed shows your pet's damage as its own "Your pet" bar among your skills, with its share of your damage,

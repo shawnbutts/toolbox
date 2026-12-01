@@ -840,7 +840,13 @@ you read back and fall back to defaults.
 
 ## Releasing
 
-**Last release: 1.11.0** (2026-11-15, the owner's go after checking every new part in game): aggro (API 54: the
+**Last release: 1.12.0** (2026-12-01, the owner's go after checking the pet strip, the tracked skills, the arrow,
+the By kind line and the farm probe in game): the pet strip and Combat Detailed's pet bar (API 49), the HUD lock's
+grip room (API 58), the location strip's arrow (38), the skill strip's tracked skills (27), loot by kind (52), the run
+history in the runs file (51), `/toolbox farm probe`, the element trims (owner's four), the "Your own buff sounds"
+guide topic. `min_api_version` stays 25.
+
+**1.11.0** (2026-11-15, the owner's go after checking every new part in game): aggro (API 54: the
 Toolbelt line, the meter, alerts, the Party Toolbelt's marker), XP Detailed's Spent, files in Toolbox's data folder
 (API 51: overlays to share, setups to another computer, loot runs), quest items not priced (API 52), prices kept 3
 days, `/toolbox perf`'s steady-rate line, Maintain dropped (the game retired it; a minor release all the same, owner:
