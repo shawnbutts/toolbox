@@ -1375,6 +1375,8 @@ Rules learned the hard way; keep to them.
   ("quest", not priced); the data files (an overlay exported and imported, a setup file imported on an alt, loot runs
   saved twice, "0 new"; values with "/" and negative numbers read back; a write's cost in `/toolbox perf`); the two
   skill markers and an old Maintain pause resuming; `/toolbox perf`'s steady-rate line at a 30 fps cap.
+- **The pet strip** (confirmed 2026-12-01, the owner in game: "pet strip works well"): `Toolbox.Pet`'s name, health,
+  effect icons and click to dismiss (API 49).
 - **1.10.0's party work** (confirmed 2026-10-30, the owner in game on an API 56 client, every `/toolbox api` group
   present): "party features look good".
 - **Louder sounds** (confirmed 2026-10-07): the +7.5 dB .ogg files, the halved saved volume and the per-sound
