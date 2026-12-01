@@ -26,6 +26,8 @@ ones included).
   Needs a newer game client (Lua API 58); older ones keep the room always. `/toolbox api` tells the HUD lock.
 - Where to unlock the HUD to see a strip's grip now gives the game's current name for it: Lock HUD Positions, in
   Options, Interface, or on your portrait's menu.
+- The guide (Docs) has a step-by-step topic, Your own buff sounds: recording your voice saying a buff's name and
+  hearing it, instead of the usual chime, when that buff is about to run out.
 
 ## [1.11.0] - 2026-11-15
 

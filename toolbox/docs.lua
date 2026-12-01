@@ -237,16 +237,31 @@ D.SECTIONS = {
       .. "sound for the same effect within (off at first; try 2 minutes) keeps an effect quiet while it keeps "
       .. "coming: each alert starts the time again, so a debuff that lands all fight sounds once (the expiry "
       .. "and debuff sounds are counted apart).",
-    "Your own sound for an effect, when you get it and / or when it's about to run out: record yourself "
-      .. "saying its name, say, and you'll know which one it is. Put the file (.ogg, .wav or .mp3) in your Lua "
-      .. "folder or a folder in it, such as Lua/toolbox_sounds (not the toolbox folder: updates replace it). "
-      .. "Settings, Buffs: pick the effect in Muted effects' list, choose when, then Choose a file... and pick "
-      .. "it from the game's list (a newer game client), or paste the file's path (toolbox_sounds/atos.ogg; a "
-      .. "full path is cut to the part after Lua; give each file a name of its own) and press Set; the list "
-      .. "below it has Test and Remove (the Sounds page has a button to get there). It replaces the usual "
-      .. "debuff or expiry sound, at that sound's volume once you set one, and plays even with those alerts "
-      .. "off (muting still "
-      .. "silences it); a file that can't be opened (chat says so) plays the usual sound." },
+    "A buff or debuff can also have a sound of its own, such as your voice saying its name: see the next "
+      .. "topic, Your own buff sounds." },
+  { "Your own buff sounds",
+    "Hear which buff is running out: give it a sound of your own, such as a recording of you saying \"Atos "
+      .. "is running out\". It plays instead of the usual chime, for that effect only. Debuffs can have one "
+      .. "too, and either can have one for when you get it.",
+    "1. Record a short clip (a second or two) and save it as .ogg, .wav or .mp3, one file for each effect, "
+      .. "each with a name of its own (atos.ogg, strength.ogg).",
+    "2. Put it in the game's Lua folder, the one holding the toolbox folder: a folder beside it such as "
+      .. "Lua/toolbox_sounds is a good place. Not inside the toolbox folder: every update replaces it.",
+    "3. Have the effect on you (cast it), or let it alert once: the list offers what's on you, recent "
+      .. "alerts and anything you've cast.",
+    "4. Open Settings, Buffs, and scroll down to Muted effects (or the Sounds page's Go to effect sounds). "
+      .. "Pick the effect in the first list there. Don't press Mute.",
+    "5. In the list below it, pick When it's about to run out (or When you get it).",
+    "6. Press Choose a file... and pick your file (a newer game client), or type its path in the box, "
+      .. "such as toolbox_sounds/atos.ogg, and press Set. A full path is fine: Toolbox keeps the part after "
+      .. "Lua. A line below says what was set.",
+    "7. Pick it in the list under the path and press Test to hear it. Remove goes back to the usual sound.",
+    "Good to know: Seconds before it runs out (higher on the Buffs page) sets how early it warns. Your "
+      .. "sound plays even with Sound when a buff is about to run out off, so you can hear only the ones you "
+      .. "recorded. Muting the effect or Don't repeat a sound quiets it too. It plays at the expiry (or "
+      .. "debuff) sound's level on the Sounds page once you set one. Up to 40 effects. A file that can't be "
+      .. "opened plays the usual sound and chat says so: check it's in the Lua folder, not inside toolbox, "
+      .. "and is .ogg, .wav or .mp3." },
   { "Buff block",
     "The buff block (Settings, Buffs, Show the buff block): every buff and debuff on a strip of its own, "
       .. "soonest to run out first, row after row, nothing grouped. Not part of the Toolbelt. Choose how many "
