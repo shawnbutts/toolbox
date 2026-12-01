@@ -294,7 +294,8 @@ return function(t)
   -- party with 6 effects each is test_party's. 2026-11-01: with the aggro meter's six rows on its own strip (more than
   -- its Toolbelt line), 1,475 and 43,871 (1,577 elements at the peak). 2026-12-01: with the pet strip and the location
   -- strip (left out until then, 1,513 with its needle), trimmed (owner): the Loot Tracker's 20 rows, XP Detailed's 20
-  -- columns a track, the buff block's 24 slots, the skill level's two outline copies: 1,417 (1,507 at the peak).
+  -- columns a track, the buff block's 24 slots, the skill level's two outline copies: 1,417 (1,507 at the peak); with
+  -- the Farm window open (1.13.0, 12 rows), 1,472.
   -- STRESS_PRINT=1 lists the elements a frame or window holds; STRESS_DEEP=<id> (STRESS_DEPTH=n) breaks one down.
   LIMITS.text = 48000
   t.test("on-screen text at its worst stays well inside the game's 65,536 characters", function()

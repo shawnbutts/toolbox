@@ -247,6 +247,18 @@ into one if a new file is ever needed).
   `ShroudOnInventoryChanged`, `FA.BagChanges`), `ShroudOnDecoPlacementStarted` (API 53, defined in core for it), each
   with where you stood, and on API 51 writes them to farm-probe.json; harness `H.S.underMouse = { kind, name, text,
   id }`, `H.S.inventory` (`ShroudGetInventoryItems`' rows).
+  And the farm tracker (owner, 2026-12-01, for 1.13.0; header comment above `FA.KEY`): ACCOUNT-wide plants (saved var
+  `farm`), a planting from a planter's crafting window (`FA.OnCraftingState` from `D.OnCraftingState`, the seeds read
+  only then, `FA.Seeds`; `FA.OnSeeds` from core's `ShroudOnInventoryChanged`), hovering (`FA.Watch`, its own
+  `toolbox_farm` periodic every `FA.WATCH` s, only in a scene with plants or a player town / basement: `faWatching`
+  reads `ShroudGetSceneInfo` itself, not `OV.SceneKind`, whose once-a-scene cache a too-early read would fix; the
+  tooltip by `FA.Parse`, English words), relog matching by time left (`FA.Match`), the "farm" notification source
+  (docs.lua; `FA.Check` every `FA.CHECK_EVERY` s from `FA.ViewTick` in `T.ViewsTick`: `FA.DueGroups`, a login
+  summary once a character), the Farm window (`FA.Open`, its own from API 41, else `T.TakeSharedWindow("farm")`;
+  `FA.ROWS` 12 rows, `FA.Lines`, Compass / Forget twice), saved every `FA.SAVE_EVERY` s when dirty and from
+  `T.SavePrefs` (`FA.SaveNow`); measured with the account file (`B.MeasureFiles`). Settings at the end of the Crafting
+  page (`fa_on`, `fa_lead`, `fa_open`); the menu's "farm" button (launcher.png's sprout). Harness: `H.S.clock` set
+  AFTER `H.boot` (it starts afresh), `H.craftingState{ open, station }`, `H.S.inventory`, `H.S.underMouse`.
   At the end, `Toolbox.Planner` (PL; owner, 2026-10-15,
   the 1.9.0 feature; header comment): the crafting planner, `/toolbox plan [recipe]`, the shared 8th window's fourth
   user (`T.TakeSharedWindow("planner")`). Pure model: `PL.Expand(rootId, crafts, ctx)` (rows, shopping list, build
@@ -347,7 +359,8 @@ into one if a new file is ever needed).
   "a window or a view the creation cap stops"). RULE: whatever makes elements and adds them (`:Add(`, a
   `UI.Window{...}`) runs inside `T.BuildOrDrop`, never a bare `pcall`. The harness doesn't count an element the cap refused, nor a frame or window refused for room. Element
   budget (review 66, `test_stress.lua`'s worst case at 25 frames with a 12-member party: 1,454 of the 1,500, 1,549 at
-  a page switch; 2026-12-01, with the pet and location strips and the owner's trims: 1,417, 1,507 at the peak): the Loot Tracker shows `DD.MAX_ROWS` 20 item rows (30 to 1.11.0), Combat Detailed `CD.SKILL_ROWS` 6 skills,
+  a page switch; 2026-12-01, with the pet and location strips and the owner's trims: 1,417, 1,507 at the peak; with
+  the Farm window open, 1,472): the Loot Tracker shows `DD.MAX_ROWS` 20 item rows (30 to 1.11.0), Combat Detailed `CD.SKILL_ROWS` 6 skills,
   `CD.HISTORY_ROWS` 6 fights and a timeline of `C.SLICE` 3 s columns (20). `Hud.TextStrip` is the HUD form of the XP and Today windows. `Hud.Tick` saves a strip's position only
   while it is on screen (`IsVisible`) and a character is in the world (`T.CharacterName`): a hidden or never-shown
   strip, or one at the login screen, can report the top-left corner (owner, 2026-10-05). A logout (`T.loggedOut`)
@@ -694,7 +707,7 @@ into one if a new file is ever needed).
   arpeggio into a ringing chord, and skill_down, sinking "wah wah" notes, and skill_train /
   skill_unlearn, two quick notes up and down, belong to skills.lua; block, parry and
   dodge, a thud, a clash and a whoosh, to combat.lua's shout), `launcher.py` (-> `toolbox/launcher.png`: the
-  menu's ten button pictures (in `LN.BUTTONS` order), white line art with a dark edge, tinted in game). Re-encoding changes the bytes even when the audio is the same:
+  menu's eleven button pictures (in `LN.BUTTONS` order; 92 px frames: the package's 1,024 px a side), white line art with a dark edge, tinted in game). Re-encoding changes the bytes even when the audio is the same:
   `git checkout` an .ogg you didn't mean to change. A player's own `Lua/toolbox_<name>` sounds win.
   Effect sounds (owner, 2026-10-08): a player's file per buff / debuff, for when you get it ("get": a debuff's
   landing, or a buff appearing outside the settling, `timers` empty) and / or when it's about to run out ("end": the
@@ -820,6 +833,7 @@ owner 2026-10-19, a player's request), x, y }` (a saved place "left", from beta 
 | `notify` | `{ v = 1, compact = bool (the window), font = 9..32 (the window; unset: the theme's), sources = { [key] = { on = bool, seen = last value delivered, via = "window"/"hud"/"chat", sound = bool, soundKey = one of N.SOUNDS (default "notify") } } }`; durability's `seen` is `{ [item key] = "low"/"broken" }`, events' `{ [occurrence] = start (UTC seconds, as text) }`; friends / guild don't keep `seen`; the older `guild_motd` `{ show, seen }` is read once to take over |
 | `notify_hud` | `{ shade = 0..90 (% black behind the HUD strip; default T.SHADE_DEFAULT, 60, every strip alike), hideAfter = seconds (0 never, 5..60), font = 9..32, spacing = 0..12 (each unset: the XP windows'), x, y }` |
 | `notify_history` | `{ v = 1, list = { { when = "HH:MM", title, text } } }`, newest first, at most 20 (which are new, `fresh`, is kept in memory only) |
+| `farm` (ACCOUNT scope) | `{ v = 1, on = bool (default true), lead = minutes (`FA.LEADS`, default 5), x, y (the Farm window), nextId, plants = { { id, plant, raw, scene, x, y, z (where you stood), planted = clock or nil, found = true (first seen by hovering), stage = "sprout"/"plant"/"mature", stageText, water = "needs"/"watered"/nil, due = clock of the next watering or nil, rate, seen = clock, by = character, told = the due last told, toldReady } } }`, at most `FA.MAX` (150) plants; kept by a reset (data, not a setting) |
 | `prices` (ACCOUNT scope) | `{ v = 1, items = { [lower item name] = { avg = n or false (no sales), sold, last, day, at, quest = true (a quest item, API 52's `isQuest` on `ShroudOnItemsGained`: never looked up, kept by a refresh, cleared by a gain saying false) } } }`, at most `P.MAX_KEEP` (600, about 70 KB; 2,000 before 1.8.0, cut at start by `P.KeepSize`) |
 | `welcomed` (ACCOUNT scope) | set after the first-run welcome |
 | `version_seen` (ACCOUNT scope) | the last `T.version` started on this install: another one opens the version window once (`T.WhatsNew`, after the welcome's delay; a new install only notes it; absent = 1.7.0 or before) |

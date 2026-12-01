@@ -38,7 +38,8 @@ A watering schedule and other help for small and large farms. Not for 1.7.0; may
   itemClass "Water"), which came back 5 s later. Watering moved nothing in the bags. No decoration placement fired.
 - Where you stand is the same for every spot of one planter: positions can't tell a planter's spots apart.
 
-### Decided (owner, 2026-12-01): the farm tracker for 1.13.0
+### Decided (owner, 2026-12-01): the farm tracker for 1.13.0 (BUILT on the farm-tracker branch: `Toolbox.Farm`, end
+of daily.lua; still to check in game)
 
 - Account-wide (any character tends the same lot), its own Farm window (API 41's windows; the shared 8th below), a
   menu button "Farm".
