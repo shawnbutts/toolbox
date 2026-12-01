@@ -47,8 +47,9 @@ A watering schedule and other help for small and large farms. Not for 1.7.0; may
   and time left; a "Farming" notification source (water due a few minutes early, ready to harvest, a login summary);
   the window (by place, then plant; Compass, Forget; a fixed row pool). Later: the location strip's farm line and
   map flags per plot, harvest yields.
-- Calendar export asked (owner): add-ons can write only .json data files (API 51), not .ics; see the request
-  draft for a text-file write, and the JSON export meanwhile.
+- Calendar export (.ics) asked, then skipped for now (owner, 2026-12-01): add-ons can write only .json data files
+  (API 51). If wanted later: ask the developers for a text-file write (.ics / .txt / .csv, request 38 not sent), or
+  a JSON schedule with a converter page. Reminders stay in game.
 
 ### Ideas, in the suggested order
 
