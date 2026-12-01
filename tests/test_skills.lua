@@ -948,4 +948,77 @@ return function(t)
     t.ok(H.logged("4 skills changed since %(or gone%): left as they are"), H.lastLog())
     t.eq(SK().IsPaused(), false)
   end)
+
+  -- the game's tracked column (API 27) ----------------------------------------------
+
+  t.test("tracked: the strip shows the game's tracked skills in its order and keeps them", function()
+    on()
+    H.S.tracked = { 4, 2 }                               -- Archery, then Healing
+    H.chat("/tbx skills tracked")
+    t.eq(SK().GetTrigger(), "tracked")
+    H.advance(3)
+    local slots = H.skillSlots()
+    t.eq(#slots, 2, "the column's two")
+    t.ok(slotTip(slots[1]):find("^Archery"), slotTip(slots[1]))
+    t.ok(slotTip(slots[2]):find("^Healing"), slotTip(slots[2]))
+    t.eq(slotText(slots[1]), "10")
+    H.advance(600)                                       -- far past Keep it for
+    t.eq(#H.skillSlots(), 2, "kept")
+    H.setSkills(sheet(levels{ Healing = 31 }))           -- a level: its number moves, the order stays the column's
+    H.advance(1)
+    slots = H.skillSlots()
+    t.eq(slotText(slots[2]), "31")
+    t.ok(slotTip(slots[1]):find("^Archery"))
+    H.S.tracked = { 4, 2, 1 }                            -- the game's Auto-Track adds one: no callback, read again
+    H.advance(SK().TRACK_EVERY + 1)
+    t.eq(#H.skillSlots(), 3)
+    local reads = H.S.trackReads
+    H.chat("/tbx skills levels")                         -- back: changes only, the column no longer read
+    H.advance(10)
+    t.eq(H.S.trackReads, reads, "not read for the other choices")
+  end)
+
+  t.test("track / untrack: on the game's column, pinned; full column, pin limit, names", function()
+    on()
+    H.chat("/tbx skills track arch")
+    t.ok(H.logged("Archery is on the game's skill column, pinned"), H.lastLog())
+    t.eq(H.S.tracked[1], 4)
+    t.eq(H.S.pinned[4], true)
+    H.chat("/tbx skills track ing")                      -- Healing, Blacksmithing
+    t.ok(H.logged("Which one: Blacksmithing, Healing%?"), H.lastLog())
+    H.chat("/tbx skills track nothing like it")
+    t.ok(H.logged("No skill of yours is named like"), H.lastLog())
+    H.S.pinned = { [10] = true, [11] = true, [12] = true, [13] = true, [14] = true, [15] = true }
+    H.chat("/tbx skills track Dodge")
+    t.ok(H.logged("Dodge is on the game's skill column, not pinned: six skills are pinned already"), H.lastLog())
+    H.S.pinned = { [4] = true }
+    H.S.tracked = { 4, 5, 20, 21, 22, 23, 24 }           -- full: the oldest unpinned (Dodge) makes room
+    H.chat("/tbx skills track Fireball")
+    t.ok(H.logged("Fireball goes on the game's skill column"), H.lastLog())
+    t.eq(H.S.pinned[1], nil, "not pinned yet")
+    H.advance(1)
+    t.eq(H.S.pinned[1], true, "pinned once on it")
+    H.chat("/tbx skills untrack Fireball")
+    t.ok(H.logged("Fireball is off the game's skill column"), H.lastLog())
+    H.chat("/tbx skills track")
+    t.ok(H.logged("On the game's skill column: Archery %(pinned%)"), H.lastLog())
+  end)
+
+  t.test("tracked: the settings page tracks and lists; an older client hasn't the choice", function()
+    on()
+    H.chat("/tbx config")
+    local cfg = H.config()
+    H.submit("toolbox_config", "skills_track_field", "Healing")
+    t.eq(H.S.tracked[1], 2)
+    t.ok(cfg:Find("skills_track").text:find("Healing %(pinned%)"), cfg:Find("skills_track").text)
+    H.change("toolbox_config", "skills_trigger", "The game's tracked skills")
+    t.eq(SK().GetTrigger(), "tracked")
+    t.eq(cfg:Find("skills_stay").enabled, false, "Keep it for doesn't apply")
+    H.S.noApi16 = true                                   -- (the harness's older client: no API 16 or 27)
+    H.reload()
+    t.eq(SK().HasTracking(), false)
+    t.eq(SK().GetTrigger(), "levels", "a saved choice reads as level changes")
+    H.chat("/tbx skills tracked")
+    t.ok(H.logged("needs Lua API 27"), H.lastLog())
+  end)
 end

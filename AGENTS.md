@@ -629,6 +629,12 @@ into one if a new file is ever needed).
   a gone one would refuse the whole list), keeping every group the game didn't confirm (any reason, or an error; review 30). Harness: lists in `ShroudSetSkillMode`
   (`H.S.modeLists`), three actions a gesture (`gestureSpent`), the Maintaining words setting NotLearning and a
   stored "Maintaining" read as NotLearning (`H.S.oldModes`: as stored), `H.S.modeRefuse`, `H.S.modeThrow`, `H.S.modeObjects`, `H.chat` is a gesture, `H.skillPause()`, `H.clickSkillPause()`.
+  Tracked (owner, 2026-12-01; API 27's column, `SK.HasTracking`): trigger "tracked" shows the game's column in its
+  order (`SK.ReadTracked` every `SK.TRACK_EVERY` s while chosen, no callback exists; `SK.TrackedEntries`, pure:
+  each skill's `active` entry or a still one from `st.last`), kept (no stay); `SK.Track` / `SK.Untrack` (`SK.FindSkill`:
+  exact name, else the only part match) set it pinned, unpinned at the pin limit, the pin asked again after
+  "queued" (`SK.RetryPins`); the page's `skills_track` name list (`h.nameList` with `opts`), `/toolbox skills
+  track|untrack <name>`, `tracked`. Harness `H.S.tracked` (ids), `H.S.pinned`, `H.S.trackReads`, `H.S.trackCalls`.
   Pure model: `SK.Read` / `SK.Update` (baseline first, a level / mode change, or experience
   with trigger "xp", puts a skill on top; one slot per skill) / `SK.Expire` / `SK.ChangesText`. Reads are throttled
   (an event only marks them; `SK.QUIET_EVERY` / `SK.XP_EVERY`). Its sounds (skill_up / skill_down,
@@ -807,7 +813,7 @@ owner 2026-10-19, a player's request), x, y }` (a saved place "left", from beta 
 | `prices` (ACCOUNT scope) | `{ v = 1, items = { [lower item name] = { avg = n or false (no sales), sold, last, day, at, quest = true (a quest item, API 52's `isQuest` on `ShroudOnItemsGained`: never looked up, kept by a refresh, cleared by a gain saying false) } } }`, at most `P.MAX_KEEP` (600, about 70 KB; 2,000 before 1.8.0, cut at start by `P.KeepSize`) |
 | `welcomed` (ACCOUNT scope) | set after the first-run welcome |
 | `version_seen` (ACCOUNT scope) | the last `T.version` started on this install: another one opens the version window once (`T.WhatsNew`, after the welcome's delay; a new install only notes it; absent = 1.7.0 or before) |
-| `skills` | `{ show = bool (default false), vertical = bool (default true), slots = 1..12, stay = seconds (SK.STAY_CHOICES; 0 = always), trigger = "levels"/"xp", size = 20..64, number = bool (the level on the icon, default true), marks = bool (the API 27 training controls, default true), soundUp = bool, soundDown = bool (both default true), pause = bool (the Pause skills tile, default true), x, y }` (skills.lua; a `pauseHow` from before 2026-11-14 is dropped) |
+| `skills` | `{ show = bool (default false), vertical = bool (default true), slots = 1..12, stay = seconds (SK.STAY_CHOICES; 0 = always), trigger = "levels"/"xp"/"tracked" (API 27), size = 20..64, number = bool (the level on the icon, default true), marks = bool (the API 27 training controls, default true), soundUp = bool, soundDown = bool (both default true), pause = bool (the Pause skills tile, default true), x, y }` (skills.lua; a `pauseHow` from before 2026-11-14 is dropped) |
 | `ceiling_due` | `{ v = 1, ceiling, by }`: a learned account ceiling (`recovery_index`) not yet in the account file (core.lua, review 42); dropped once it is |
 | `save_mark` | the number of the recovery copy last written (core.lua, `B.KeepRecovery`); a file without it while its copy exists is put back at start (`B.Recover`) |
 | `recovery:<lower name>` (ACCOUNT scope) | `{ v = 1, n, when = "YYYY-MM-DD HH:MM", keys = { [a B.RecoverList() key] = its saved table } }`: settings (`B.KEYS`), `loot_runs`, `skill_levels`, `buff_durations`, written at the flush after one changed |
@@ -942,7 +948,7 @@ What each newer API added and what Toolbox does with it (all feature-detected):
   window's "Run" checkbox is now "Enabled". The reference still doesn't mention `SetSweepTimer`'s one-day
   limit (dev report item 16).
 - **API 27**: skill training modes (`ShroudSetSkillMode`, `ShroudCanSetSkillMode`; used by skills.lua's markers),
-  skill tracking (`ShroudGetTrackedSkills`, `ShroudSetSkillTracked`; unused). The reference (read 2026-11-14): modes
+  skill tracking (`ShroudGetTrackedSkills`, `ShroudSetSkillTracked`; used from 2026-12-01 by the skill strip). The reference (read 2026-11-14): modes
   are "NotLearning", "Learning" or "Unlearning"; Maintaining is retired (as Not training since skill decay on death
   went; stored ones set to Not training at load; its words still accepted, meaning Not training); `notSpecialized`
   and `belowFloor` now stop training instead. Toolbox dropped Maintain the same day (owner).

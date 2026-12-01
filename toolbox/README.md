@@ -167,7 +167,9 @@ level on the icon, a bar of the progress to the next (green rising, red falling)
 the frame's colour. On newer game clients the right half of each icon sets the skill to train or
 unlearn with one click, and a Pause skills tile at the start of the strip sets every skill to Off
 at once, so your experience pool keeps what you earn while farming; click it
-again to put each skill back as it was. Vertical or horizontal; click
+again to put each skill back as it was. It can also show the skills on the game's own skill column (Track
+Advancement on HUD) and keep them there, and put a skill on that column or take it off (newer game clients).
+Vertical or horizontal; click
 one to open the Skills window. A short celebration plays when a skill gains a level and a sad one when it
 loses one (each can be switched off; your own `toolbox_skill_up.ogg` / `toolbox_skill_down.ogg` in the Lua
 folder replaces them). Skill level changes (gained or lost) can also be listed on the notification HUD (Settings, Notifications: Skill level changes). Its options are

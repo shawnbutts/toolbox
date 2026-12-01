@@ -458,6 +458,7 @@ local function install_api()
   -- released on reload (see H.reload); dismissing needs a gesture (H.clickSlot).
   if S.noApi16 then
     ShroudSetBuffBarVisible, ShroudIsBuffBarVisible, ShroudCanDismissBuff, ShroudDismissBuff = nil, nil, nil, nil
+    ShroudGetTrackedSkills, ShroudSetSkillTracked = nil, nil
   else
     ShroudSetBuffBarVisible = function(v)
       S.stockCalls = (S.stockCalls or 0) + 1
@@ -544,6 +545,56 @@ local function install_api()
       local ok, reason, now, sk = modeAnswer(skill, mode)
       if ok and sk then sk.mode = now end
       return ok, reason, now
+    end
+    -- Docs (API 27): the HUD's skill advancement column, top to bottom (S.tracked = { skill ids }, S.pinned = { [id] =
+    -- true }); at most 7, 6 pinned. A full column takes the newest in place of its oldest unpinned ("queued", the pin
+    -- not kept). No gesture. S.trackReads / S.trackCalls count. The skill tables carry tracked / pinned too.
+    ShroudGetTrackedSkills = function()
+      S.trackReads = (S.trackReads or 0) + 1
+      local out = {}
+      if not S.char.present then return out end
+      for _, id in ipairs(S.tracked or {}) do
+        local sk = findSkill(id)
+        if sk then
+          out[#out + 1] = { id = sk.id, key = sk.key, name = sk.name, pinned = (S.pinned or {})[id] == true }
+        end
+      end
+      return out
+    end
+    ShroudSetSkillTracked = function(skill, tracked, pinned)
+      S.trackCalls = (S.trackCalls or 0) + 1
+      if not S.char.present then return false, "notNow" end
+      local sk = findSkill(skill)
+      if not sk then return false, "unknownSkill" end
+      S.tracked, S.pinned = S.tracked or {}, S.pinned or {}
+      local at = nil
+      for i, id in ipairs(S.tracked) do if id == sk.id then at = i end end
+      if tracked == false then
+        if at then table.remove(S.tracked, at) end
+        S.pinned[sk.id] = nil
+        return true, "ok"
+      end
+      local reason = "ok"
+      if not at then
+        if #S.tracked >= 7 then
+          for i, id in ipairs(S.tracked) do
+            if not S.pinned[id] then table.remove(S.tracked, i); break end
+          end
+          reason = "queued"
+        end
+        S.tracked[#S.tracked + 1] = sk.id
+      end
+      if reason == "ok" and pinned ~= nil then
+        if pinned then
+          local n = 0
+          for _ in pairs(S.pinned) do n = n + 1 end
+          if not S.pinned[sk.id] and n >= 6 then return false, "pinLimit" end
+          S.pinned[sk.id] = true
+        else
+          S.pinned[sk.id] = nil
+        end
+      end
+      return true, reason
     end
     -- Docs (API 14): the game's own windows, opened or closed only on a player gesture.
     ShroudToggleWindow = function(name, open)

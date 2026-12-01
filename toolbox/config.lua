@@ -149,7 +149,9 @@ end
 -- A name list the player edits: the current names (label `listId`, set by Sync), a text field and
 -- Add / Remove buttons; the result goes in a line under it. `add(text)` / `remove(text)` return
 -- ok, message (as the matching chat commands do). Ids: listId, listId_field, _add, _remove, _msg.
-function C.NameList(listId, tip, add, remove)
+-- `opts` (optional): { fieldTip, placeholder, add = button text, remove = button text } for a list of other names.
+function C.NameList(listId, tip, add, remove, opts)
+  opts = opts or {}
   local fieldId, msgId = listId .. "_field", listId .. "_msg"
   local function act(fn, typed)
     local field = el[fieldId]
@@ -162,12 +164,13 @@ function C.NameList(listId, tip, add, remove)
   return UI.Column{ style = { marginTop = 4 }, children = {
     UI.Label{ id = listId, text = "", class = "text", style = { whiteSpace = "wrap" }, tooltip = tip },
     UI.Row{ style = { alignItems = "center", marginTop = 2 }, children = {
-      UI.TextField{ id = fieldId, text = "", placeholder = "a name, or part of one", maxLength = 40,
-        style = { flexGrow = 1, flexShrink = 1 },
-        tooltip = "Matched in the buff's name or its displayed name, any case",
+      UI.TextField{ id = fieldId, text = "", placeholder = opts.placeholder or "a name, or part of one",
+        maxLength = 40, style = { flexGrow = 1, flexShrink = 1 },
+        tooltip = opts.fieldTip or "Matched in the buff's name or its displayed name, any case",
         onSubmit = function(_, text) act(add, text) end },
-      UI.Button{ id = listId .. "_add", text = "Add", style = { marginLeft = 4 }, onClick = function() act(add) end },
-      UI.Button{ id = listId .. "_remove", text = "Remove", style = { marginLeft = 2 },
+      UI.Button{ id = listId .. "_add", text = opts.add or "Add", style = { marginLeft = 4 },
+        onClick = function() act(add) end },
+      UI.Button{ id = listId .. "_remove", text = opts.remove or "Remove", style = { marginLeft = 2 },
         onClick = function() act(remove) end },
     } },
     UI.Label{ id = msgId, text = "", class = "dim", style = { whiteSpace = "wrap" } },

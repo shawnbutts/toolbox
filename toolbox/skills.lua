@@ -41,13 +41,20 @@
 -- art/marks.py, tests/test_skills.lua and its line in tests/run.lua, and the "Skill activity"
 -- parts of both READMEs, CHANGELOG and AGENTS.md. The guarded lines elsewhere can stay.
 --
+-- The game's tracked skills (owner, 2026-12-01; API 27's ShroudGetTrackedSkills / ShroudSetSkillTracked): a third
+-- "Show a skill on" choice, "tracked": the strip shows the skills on the game's skill advancement column, in its
+-- order, and keeps them (Keep it for doesn't apply), as Toolbox's icons with their levels, bars and markers. No
+-- callback says when the column changes (a row closed, the game's Auto-Track adding one): read every SK.TRACK_EVERY
+-- s while that choice shows. And a skill can be put on the column or taken off from Toolbox (Settings, the page's
+-- Track / Untrack; /toolbox skills track|untrack <name>), pinned there when the game allows (six pins).
+--
 -- Sounds (owner, 2026-10-02): a short celebration when a skill gains a level (skill_up) and a sad one when it
 -- loses one (skill_down), each optional, played with the strip on (with it off, only the notification's own
 -- "+ sound"), at most one of each per SK.SOUND_GAP s (early levels come in bursts). They are Toolbox.Sounds
 -- definitions, so a player's own file works as for the other alerts.
 --
 -- Saved var "skills": { show = bool (default false), vertical = bool (default true), slots = 1..12,
--- stay = seconds (SK.STAY_CHOICES; 0 = always), trigger = "levels" | "xp", size = 20..64, number = bool
+-- stay = seconds (SK.STAY_CHOICES; 0 = always), trigger = "levels" | "xp" | "tracked", size = 20..64, number = bool
 -- (the level on the icon, default true), marks = bool (the training markers, default true), soundUp = bool
 -- (default true), soundDown = bool (default true), pause = bool (the Pause skills tile, default true), x, y }.
 
@@ -75,8 +82,19 @@ SK.NUMBER_COLOR = "@text-bright"
 SK.STAY_DEFAULT = 30
 SK.NEW_FOR = 10                       -- seconds a new level shows in gold
 SK.GAP = 3
-SK.TRIGGERS = { "levels", "xp" }
-SK.TRIGGER_LABELS = { levels = "Level ups and mode changes", xp = "Any experience" }
+SK.TRIGGERS = { "levels", "xp", "tracked" }
+SK.TRIGGER_LABELS = { levels = "Level ups and mode changes", xp = "Any experience",
+                      tracked = "The game's tracked skills" }
+SK.TRACK_EVERY = 2                    -- seconds between reads of the game's tracked column (no callback for it)
+SK.TRACK_REASONS = {
+  pinLimit = "six skills are pinned already",
+  unknownSkill = "not a skill you have",
+  notNow = "not right now (no skill column: loading, or no character)",
+}
+-- API 27: the game's skill advancement column.
+function SK.HasTracking()
+  return type(ShroudGetTrackedSkills) == "function" and type(ShroudSetSkillTracked) == "function"
+end
 -- A skill's mode, as its frame's colour and in words (the game's triangle; ShroudGetSkills `mode`). The game's
 -- retired "Maintaining" (2026-11-14) reads as NotLearning: SK.Mode.
 SK.MODES = {
@@ -139,6 +157,9 @@ local wasInUse = false                -- read last tick: off and on again takes 
 local paused = { list = {} }          -- the pause's record (SK.PAUSE_KEY): { how, when, list = { { key, from, to } } }
 local pauseTile = nil                 -- { col, frame, pic, sig }
 local shownPause = nil                -- whether the tile showed when the strip was last fitted
+local tracked = { ids = {}, pinned = {}, sig = "", at = -math.huge }   -- the game's column, last read
+local trackedShown = {}               -- the strip's entries with "tracked" (SK.TrackedEntries)
+local pendingPin = {}                 -- [skill id] = true: a pin to ask again (the column was full: "queued")
 
 -- ---------------------------------------------------------------------------
 -- Model (pure): what changed between two readings, and the skills on the strip
@@ -153,7 +174,7 @@ local shownPause = nil                -- whether the tile showed when the strip 
 SK.EXPECT_FOR = 10
 function SK.NewState(changes)
   return { prev = {}, active = {}, based = false, changes = changes or { n = 0, list = {} }, ups = 0, downs = 0,
-           expect = {} }
+           expect = {}, last = {} }
 end
 
 -- Marks `modes` ({ [key or name] = mode }) as set by Toolbox at `now`: SK.Update doesn't pop them up. Pure.
@@ -208,6 +229,7 @@ end
 function SK.Update(st, readings, now, trigger, keep)
   local changed = false
   for _, r in ipairs(readings) do
+    st.last[r.id] = r                          -- the newest reading of every skill (the tracked view's)
     local p = st.prev[r.id]
     if p then
       -- Levels are the TRAINED level: `level` is the tile's, capped in some scenes, and a capped scene would
@@ -256,6 +278,49 @@ function SK.Update(st, readings, now, trigger, keep)
   end
   st.based = true
   return changed
+end
+
+-- The strip's entries for the game's tracked column (`ids`, top to bottom): each skill's entry on `active` when it
+-- has one (its flash and the way it moved), else a still one from its newest reading; a skill not read yet is left
+-- out. Fills and returns `out`. Pure.
+function SK.TrackedEntries(st, ids, out)
+  for i = #out, 1, -1 do out[i] = nil end
+  for _, id in ipairs(ids) do
+    local entry = nil
+    for _, e in ipairs(st.active) do
+      if e.id == id then entry = e end
+    end
+    local r = st.last and st.last[id]
+    if entry then
+      out[#out + 1] = entry
+    elseif r then
+      out[#out + 1] = { id = id, at = -math.huge, levelAt = -math.huge, data = r }
+    end
+  end
+  return out
+end
+
+-- The skill a typed name means among `readings` (SK.Read): the one named so (any case), else the only one whose
+-- name holds it. Returns the reading, or nil and why. Pure.
+function SK.FindSkill(readings, text)
+  local want = T.Trim(type(text) == "string" and text or ""):lower()
+  if want == "" then return nil, "Type a skill's name." end
+  local hits = {}
+  for _, r in ipairs(readings) do
+    local l = r.name:lower()
+    if l == want then return r end
+    if l:find(want, 1, true) then hits[#hits + 1] = r.name end
+  end
+  if #hits == 1 then
+    for _, r in ipairs(readings) do
+      if r.name == hits[1] then return r end
+    end
+  end
+  if #hits == 0 then return nil, "No skill of yours is named like '" .. T.Trim(text) .. "'." end
+  table.sort(hits)
+  local shown = {}
+  for i = 1, math.min(#hits, 6) do shown[i] = hits[i] end
+  return nil, "Which one: " .. table.concat(shown, ", ") .. (#hits > 6 and ", ..." or "") .. "?"
 end
 
 -- Drops the skills quiet for longer than `stay` seconds (0: none ever). True when any went. Pure.
@@ -370,7 +435,17 @@ end
 local function size() return prefs.size or SK.SIZE_DEFAULT end
 local function slotCount() return prefs.slots or SK.SLOTS_DEFAULT end
 local function stay() return prefs.stay or SK.STAY_DEFAULT end
-local function trigger() return prefs.trigger or "levels" end
+-- "tracked" needs API 27's column: on an older client it reads as "levels".
+local function trigger()
+  local t = prefs.trigger or "levels"
+  if t == "tracked" and not SK.HasTracking() then return "levels" end
+  return t
+end
+-- The entries the strip shows from: the game's tracked column, or the skills that changed.
+local function shownList()
+  if trigger() == "tracked" then return trackedShown end
+  return state and state.active or {}
+end
 local function font(s) return math.max(9, math.min(32, math.floor(s * 0.36 + 0.5))) end
 local function numberShown() return prefs.number ~= false end
 local BAR_H = 3
@@ -378,7 +453,7 @@ local function slotH(s) return s + 1 + BAR_H end
 
 -- How many skills the strip shows now.
 local function showing()
-  return math.min(#(state and state.active or {}), slotCount())
+  return math.min(#shownList(), slotCount())
 end
 
 function SK.Wanted() return prefs.show == true end
@@ -624,9 +699,10 @@ function SK.Fill()
   if not content then return end
   local now = T.Now()
   local n = showing()
+  local list = shownList()
   local flashing = false
   for i, slot in ipairs(slots) do
-    local e = i <= n and state.active[i] or nil
+    local e = i <= n and list[i] or nil
     if e then
       local r = e.data
       if r.icon ~= slot.tex then
@@ -745,11 +821,18 @@ local function readNow(now)
   local who = T.PlayerName()
   if who ~= readFor then                            -- another character: a new baseline AND a new sequence:
     readFor, state = who, SK.NewState()             -- the notification's memory is per character too
+    tracked.sig, tracked.at, pendingPin = "", -math.huge, {}
+    for i = #trackedShown, 1, -1 do trackedShown[i] = nil end
     SK.Fill()
   end
   lastRead, needRead, xpDirty = now, false, false
   local before, upsBefore, downsBefore = state.changes.n, state.ups, state.downs
-  if SK.Update(state, SK.Read(list), now, trigger(), SK.SLOTS_MAX) then SK.Fill() end
+  local changed = SK.Update(state, SK.Read(list), now, trigger(), SK.SLOTS_MAX)
+  if trigger() == "tracked" then
+    SK.TrackedEntries(state, tracked.ids, trackedShown)
+    changed = true                                  -- a tracked skill's bar moves without being "active"
+  end
+  if changed then SK.Fill() end
   if state.changes.n ~= before then
     -- The strip's own sounds belong to the strip: with it off, only the notification's "+ sound" plays
     -- (review, 2026-10-02); and with that on, the notification's sound alone, not both.
@@ -783,13 +866,121 @@ function SK.Tick()
   local now = T.Now()
   local every = SK.QUIET_EVERY
   if trigger() == "xp" then every = SK.XP_EVERY end
+  if trigger() == "tracked" and prefs.show == true and now - tracked.at >= SK.TRACK_EVERY then
+    if SK.ReadTracked(now) then
+      SK.TrackedEntries(state, tracked.ids, trackedShown)
+      SK.Fill()
+    end
+  end
+  if next(pendingPin) ~= nil and SK.HasTracking() then SK.RetryPins() end
   if needRead or (xpDirty and now - lastRead >= every) then readNow(now) end
   local fading = false                                -- a new level's gold due to fade
+  local list = shownList()
   for i = 1, showing() do
-    local age = now - state.active[i].levelAt
+    local age = now - list[i].levelAt
     if age >= SK.NEW_FOR and age < SK.NEW_FOR + 2 * SK.TICK then fading = true end
   end
   if SK.Expire(state, now, stay()) or fading then SK.Fill() end
+end
+
+-- ---------------------------------------------------------------------------
+-- The game's tracked skills (API 27)
+-- ---------------------------------------------------------------------------
+
+-- Reads the game's column into `tracked`. True when the skills on it (or their order, or pins) changed.
+function SK.ReadTracked(now)
+  tracked.at = now
+  local ok, list = pcall(ShroudGetTrackedSkills)
+  if not ok then return false end
+  local ids, pins, parts = {}, {}, {}
+  for _, row in ipairs(T.List(list)) do
+    local id = T.Field(row, "id")
+    if id ~= nil then
+      ids[#ids + 1] = id
+      local pin = T.Field(row, "pinned") == true
+      pins[id] = pin
+      local name = T.Field(row, "name")
+      parts[#parts + 1] = tostring(id) .. (pin and "*" or "") .. "=" .. tostring(name)
+    end
+  end
+  local sig = table.concat(parts, "|")
+  if sig == tracked.sig then return false end
+  tracked.ids, tracked.pinned, tracked.sig = ids, pins, sig
+  tracked.names = {}
+  for _, row in ipairs(T.List(list)) do
+    local id, name = T.Field(row, "id"), T.Field(row, "name")
+    if id ~= nil then tracked.names[#tracked.names + 1] = type(name) == "string" and name or tostring(id) end
+  end
+  return true
+end
+
+-- "Fireball (pinned), Archery", or "none", from the last read.
+function SK.TrackedText()
+  if not SK.HasTracking() then return "Needs a newer game client (Lua API 27)." end
+  SK.ReadTracked(T.Now())
+  local parts = {}
+  for i, id in ipairs(tracked.ids) do
+    parts[i] = (tracked.names and tracked.names[i] or tostring(id)) .. (tracked.pinned[id] and " (pinned)" or "")
+  end
+  return "On the game's skill column: " .. (#parts > 0 and table.concat(parts, ", ") or "none") .. "."
+end
+
+local function readAll()
+  local ok, list = pcall(ShroudGetSkills)
+  return ok and SK.Read(list) or {}
+end
+
+local function trackedChanged()
+  tracked.sig, tracked.at = "", -math.huge          -- read again at the next tick
+  if T.Config.Sync then T.Config.Sync() end
+end
+
+-- Puts a skill on the game's column, pinned when the game allows. Returns ok, a message.
+function SK.Track(text)
+  if not SK.HasTracking() then return false, "This game client can't do that (needs Lua API 27)." end
+  local r, why = SK.FindSkill(readAll(), text)
+  if not r then return false, why end
+  local ok, a, reason = pcall(ShroudSetSkillTracked, r.id, true, true)
+  if not ok then return false, r.name .. ": " .. tostring(a) end
+  local msg = nil
+  if a and reason == "queued" then                     -- the column was full: the pin is asked again soon
+    pendingPin[r.id] = true
+    msg = r.name .. " goes on the game's skill column (its oldest unpinned skill makes room), pinned."
+  elseif a then
+    msg = r.name .. " is on the game's skill column, pinned."
+  elseif reason == "pinLimit" then                     -- tracked, not pinned
+    local ok2, a2, reason2 = pcall(ShroudSetSkillTracked, r.id, true)
+    if ok2 and a2 then
+      msg = r.name .. " is on the game's skill column, not pinned: " .. SK.TRACK_REASONS.pinLimit .. "."
+    else
+      return false, r.name .. ": " .. tostring(SK.TRACK_REASONS[reason2] or reason2 or a2)
+    end
+  else
+    return false, r.name .. ": " .. tostring(SK.TRACK_REASONS[reason] or reason)
+  end
+  trackedChanged()
+  return true, msg
+end
+
+-- Takes a skill off the game's column. Returns ok, a message.
+function SK.Untrack(text)
+  if not SK.HasTracking() then return false, "This game client can't do that (needs Lua API 27)." end
+  local r, why = SK.FindSkill(readAll(), text)
+  if not r then return false, why end
+  pendingPin[r.id] = nil
+  local ok, a, reason = pcall(ShroudSetSkillTracked, r.id, false)
+  if not ok then return false, r.name .. ": " .. tostring(a) end
+  if not a then return false, r.name .. ": " .. tostring(SK.TRACK_REASONS[reason] or reason) end
+  trackedChanged()
+  return true, r.name .. " is off the game's skill column."
+end
+
+-- A pin asked while the column was full ("queued"): asked again once the skill is on it.
+function SK.RetryPins()
+  for id in pairs(pendingPin) do
+    local ok, a, reason = pcall(ShroudSetSkillTracked, id, true, true)
+    if not ok or a or reason ~= "queued" then pendingPin[id] = nil end
+  end
 end
 
 -- ---------------------------------------------------------------------------
@@ -1055,9 +1246,26 @@ end
 function SK.GetTrigger() return trigger() end
 function SK.SetTrigger(which)
   if not SK.TRIGGER_LABELS[which] then return false end
+  if which == "tracked" and not SK.HasTracking() then return false end
   prefs.trigger = which
   save()
+  tracked.sig, tracked.at = "", -math.huge          -- the column read at the next tick
+  if which == "tracked" then
+    SK.ReadTracked(T.Now())
+    SK.TrackedEntries(state, tracked.ids, trackedShown)
+    needRead = true
+  end
+  SK.Fill()
   return true
+end
+
+-- The "Show a skill on" choices this client has.
+function SK.Triggers()
+  local out = {}
+  for _, key in ipairs(SK.TRIGGERS) do
+    if key ~= "tracked" or SK.HasTracking() then out[#out + 1] = key end
+  end
+  return out
 end
 
 function SK.Init()
@@ -1084,6 +1292,7 @@ function SK.Init()
   end
   paused = readPaused()
   state, readFor, wasInUse = SK.NewState(), nil, false
+  tracked, trackedShown, pendingPin = { ids = {}, pinned = {}, sig = "", at = -math.huge }, {}, {}
   needRead, xpDirty, lastRead = true, false, -math.huge
   T.Hud.Register("skills", SK)
   T.RegisterPeriodic(PERIODIC, SK.Tick, SK.TICK, true)
@@ -1097,6 +1306,7 @@ function SK.DebugLines()
   lines[1] = string.format("Skills read: %d; on the strip: %d; setting %s, %s, %s; %s", #readings,
     #(state and state.active or {}), prefs.show and "on" or "off", SK.GetVertical() and "vertical" or "horizontal",
     trigger(), T.Hud.Debug("skills"))
+  if SK.HasTracking() then lines[#lines + 1] = SK.TrackedText() end
   lines[#lines + 1] = string.format("Pause skills: %s, tile %s", SK.IsPaused() and ("paused, " ..
     SK.Count(#paused.list)) or "not paused", SK.GetPauseTile() and "on" or "off")
   for i, e in ipairs(paused.list) do
@@ -1115,13 +1325,24 @@ end
 -- The settings page (config.lua builds it with its helpers `h`): the controls' ids in CONFIG_IDS.
 SK.CONFIG_IDS = { "skills_show", "skills_vertical", "skills_trigger", "skills_stay", "skills_slots",
                   "skills_slots_value", "skills_size", "skills_size_value", "skills_number", "skills_sound_up",
-                  "skills_sound_down", "skills_marks", "skills_pause" }
+                  "skills_sound_down", "skills_marks", "skills_pause", "skills_track", "skills_track_field",
+                  "skills_track_add", "skills_track_remove", "skills_track_msg" }
 
 function SK.ConfigSection(h)
   local ui = h.UI                      -- config's: the settings search reads the page through it
   local stays, triggers = {}, {}
   for i, c in ipairs(SK.STAY_CHOICES) do stays[i] = c[2] end
-  for i, key in ipairs(SK.TRIGGERS) do triggers[i] = SK.TRIGGER_LABELS[key] end
+  for i, key in ipairs(SK.Triggers()) do triggers[i] = SK.TRIGGER_LABELS[key] end
+  local track = nil
+  if SK.HasTracking() then
+    track = h.nameList("skills_track", "The skills on the game's skill advancement column (Track Advancement on"
+      .. " HUD), top to bottom", SK.Track, SK.Untrack, { add = "Track", remove = "Untrack",
+      placeholder = "a skill's name, or part of one",
+      fieldTip = "Track puts it on the game's skill column, pinned (six pins at most); Untrack takes it off" })
+  else
+    track = ui.Label{ id = "skills_track", text = "Tracking skills needs a newer game client (Lua API 27).",
+      class = "dim", style = { whiteSpace = "wrap" } }
+  end
   return ui.Column{ children = {
     h.heading(SK.PAGE, true),
     ui.Label{ text = "Your skills' icons pop up on a strip of their own as they level, with the level on the"
@@ -1135,7 +1356,8 @@ function SK.ConfigSection(h)
       onChange = function(_, v) SK.SetVertical(v) end },
     h.dropdownRow("Show a skill on", { id = "skills_trigger", choices = triggers,
       value = SK.TRIGGER_LABELS[trigger()],
-      tooltip = "Level ups and mode changes (quieter), or any experience it gains (everything you're training)",
+      tooltip = "Level ups and mode changes (quieter), any experience it gains (everything you're training), or"
+        .. " the skills on the game's skill column (kept there; newer clients)",
       onChange = function(_, label)
         for key, l in pairs(SK.TRIGGER_LABELS) do if l == label then SK.SetTrigger(key) end end
       end }),
@@ -1172,6 +1394,9 @@ function SK.ConfigSection(h)
     ui.Toggle{ id = "skills_sound_down", text = "Sound when a skill loses a level", value = SK.GetSoundDown(),
       tooltip = "A sad one, for unlearning or decay, while the strip is on. Pick your own file on the Sounds page",
       onChange = function(_, v) SK.SetSoundDown(v) end },
+    ui.Label{ text = "The game's skill column: put a skill on it or take it off (it shows on this strip with \"The"
+      .. " game's tracked skills\" above).", class = "dim", style = { whiteSpace = "wrap", marginTop = 6 } },
+    track,
     ui.Label{ text = "A \"Skill level changes\" notification (Notifications page) can list them on the"
       .. " notification HUD too. Move the strip under HUD layout, or by its grip.", class = "dim",
       style = { whiteSpace = "wrap", marginTop = 6 } },
@@ -1196,6 +1421,8 @@ function SK.ConfigSync(h)
                         "skills_number" }) do
     h.setEnabled(id, prefs.show == true)
   end
+  h.setEnabled("skills_stay", prefs.show == true and trigger() ~= "tracked")   -- the column's stay
+  if SK.HasTracking() then h.setText("skills_track", SK.TrackedText()) end
 end
 
 -- ---------------------------------------------------------------------------
@@ -1254,6 +1481,10 @@ do
       .. "one you changed yourself meanwhile stays as you set it. Settings, Skill activity: the tile can be "
       .. "hidden (it still shows while paused). The pause is remembered over a "
       .. "restart, per character.",
+    "The game's tracked skills (newer clients): with Show a skill on set to The game's tracked skills, the "
+      .. "strip shows the skills on the game's own skill column (Track Advancement on HUD), in its order, and "
+      .. "keeps them. On the same page type a skill's name and press Track to put it on that column (pinned, "
+      .. "while fewer than six are) or Untrack to take it off.",
     "Settings, Skill activity: vertical or horizontal, what shows a skill, how long it stays, how many show, "
       .. "the icon size and whether the level shows on it. Notifications has \"Skill level changes\" for the "
       .. "notification HUD (off by default): levels gained and lost.",
@@ -1269,8 +1500,8 @@ do
 end
 
 -- /toolbox skills
-T.AddCommand("skills", "the skill activity strip (on|off; vertical|horizontal; xp|levels; sound on|off; pause|resume; "
-  .. "move [x y]; debug)",
+T.AddCommand("skills", "the skill activity strip (on|off; vertical|horizontal; xp|levels|tracked; sound on|off; "
+  .. "track|untrack <name>; pause|resume; move [x y]; debug)",
   function(rest)
     local word, args = T.ParseArgs(rest)
     word = word:lower()
@@ -1280,8 +1511,21 @@ T.AddCommand("skills", "the skill activity strip (on|off; vertical|horizontal; x
       SK.SetShow(word == "on")
     elseif word == "vertical" or word == "horizontal" then
       SK.SetVertical(word == "vertical")
-    elseif word == "xp" or word == "levels" then
-      SK.SetTrigger(word)
+    elseif word == "xp" or word == "levels" or word == "tracked" then
+      if not SK.SetTrigger(word) then
+        T.Print("This game client can't show the game's tracked skills (needs Lua API 27).")
+        return
+      end
+    elseif word == "track" or word == "untrack" then
+      if args == "" then
+        T.Print(SK.TrackedText())
+        T.Print("/" .. T.commands[1] .. " skills track <name> puts a skill on it (pinned), untrack <name> takes it"
+          .. " off; /" .. T.commands[1] .. " skills tracked shows those skills on the strip.")
+        return
+      end
+      local _, msg = (word == "track" and SK.Track or SK.Untrack)(args)
+      T.Print(msg)
+      return
     elseif word == "sound" then
       local a = args:lower()
       if a ~= "on" and a ~= "off" then
@@ -1300,8 +1544,8 @@ T.AddCommand("skills", "the skill activity strip (on|off; vertical|horizontal; x
       for _, line in ipairs(SK.DebugLines()) do T.Print(line) end
       return
     else
-      T.Print("Use /" .. T.commands[1] .. " skills [on|off], vertical|horizontal, xp|levels, sound on|off, "
-        .. "pause|resume, move [x y] or debug.")
+      T.Print("Use /" .. T.commands[1] .. " skills [on|off], vertical|horizontal, xp|levels|tracked, sound on|off, "
+        .. "track|untrack <name>, pause|resume, move [x y] or debug.")
       return
     end
     T.Print(SK.PAGE .. ": " .. (prefs.show and "on" or "off") .. ", " .. (SK.GetVertical() and "vertical" or
