@@ -683,15 +683,16 @@ return function(t)
       H.items({ { "Iron Ore", 4 } })
       H.goldChange(25)
       H.advance(90)
-      H.chat("/tbx loot reset")                     -- the run is filed
+      H.chat("/tbx loot reset")                     -- the run is filed, and saved to the file at once (the history)
       H.advance(2)
       t.eq(w:Find("dd_export").visible, true)
-      H.click("toolbox_daily_detail", "dd_export")
-      t.ok(H.logged("^Saved as loot%-runs%-tester%.json in Toolbox's data folder.*: 1 run in it, 1 new%."), H.lastLog())
       local f = H.S.dataFiles["loot-runs-tester.json"].data
       t.eq(f.toolbox, "loot_runs")
       t.eq(#f.runs, 1)
       t.eq(f.runs[1].gold, 25)
+      H.advance(11)
+      H.click("toolbox_daily_detail", "dd_export")
+      t.ok(H.logged("^Saved as loot%-runs%-tester%.json in Toolbox's data folder.*: 1 run in it, 0 new%."), H.lastLog())
       H.advance(11)
       H.chat("/tbx loot export")
       t.ok(H.logged(": 1 run in it, 0 new%."), "the same run isn't added twice: " .. H.lastLog())
@@ -704,5 +705,52 @@ return function(t)
     end)
     H.apiVersion = nil
     if not ok then error(err, 0) end
+  end)
+
+  t.test("run history (API 51): the Runs view lists 30 of the file's runs, with totals of them all; a refused write"
+    .. " is tried again", function()
+    H.apiVersion = 51
+    local ok, err = pcall(function()
+      H.boot()
+      local runs = {}
+      for i = 1, 40 do                               -- an older history in the file
+        runs[i] = { date = string.format("2025-10-%02d", 41 - i > 31 and 1 or 41 - i), at = string.format("%02d:00",
+          i % 24), scene = "Place " .. i, played = 3600, gold = 1000, kills = 5, items = 10, kinds = 2, nodes = 0,
+          value = i <= 20 and 2000 or nil }
+      end
+      H.S.dataFiles["loot-runs-tester.json"] = { data = { toolbox = "loot_runs", v = 1, character = "tester",
+        runs = runs }, time = 0 }
+      H.chat("/tbx dd")
+      H.chat("/tbx dd view runs")
+      H.advance(2)
+      local w = H.detail()
+      t.eq(#w:Find("list").children, Toolbox.DailyDetail.MAX_ROWS, "30 rows")
+      t.eq(w:Find("items_summary").text, "Last 30 of 40 runs, newest first")
+      local more = w:Find("more")
+      t.ok(more.visible ~= false and more.text:find("^All 40 runs since 2025%-10%-01: 40h 0m of play, gold 40,000"
+        .. " %(1,000/h%), 400 items, loot value 40,000g? %(2,000g?/h over the 20 priced%)%."), more.text)
+      H.S.dataRefuse = "rate"                        -- the next write refused once
+      H.chat("/tbx loot reset")
+      H.goldChange(50)
+      H.advance(90)
+      H.chat("/tbx loot reset")                      -- filed: the write is refused
+      H.advance(1)
+      t.eq(#H.S.dataFiles["loot-runs-tester.json"].data.runs, 40, "not written yet")
+      t.eq(w:Find("items_summary").text, "Last 30 of 41 runs, newest first", "listed at once")
+      H.S.dataRefuse = nil
+      H.advance(Toolbox.DailyDetail.HISTORY_RETRY + 1)
+      t.eq(#H.S.dataFiles["loot-runs-tester.json"].data.runs, 41, "written on the retry")
+      t.eq(H.S.dataFiles["loot-runs-tester.json"].data.runs[1].gold, 50, "newest first")
+    end)
+    H.apiVersion = nil
+    if not ok then error(err, 0) end
+  end)
+
+  t.test("run totals: one run, none priced; an older client lists the kept runs only", function()
+    H.boot()
+    t.eq(Toolbox.DailyDetail.TotalsText({}), "")
+    local one = { date = "2026-11-01", at = "10:00", scene = "X", played = 1800, gold = 300, kills = 1, items = 4 }
+    t.eq(Toolbox.DailyDetail.TotalsText({ one }), "Your run since 2026-11-01: 30m of play, gold 300 (600/h), 4 items.")
+    t.eq(Toolbox.DailyDetail.RunsList(), Toolbox.Daily.Runs(), "no data files: the kept runs")
   end)
 end

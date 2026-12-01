@@ -26,6 +26,10 @@ ones included).
 - The Loot Tracker's Looted view adds up what you looted by kind ("By kind: 30 materials, 22 reagents, 1 armor";
   hover it for every kind), from the game's item kinds, so it reads the same in every language; each run keeps it
   too (hover a run). Needs a newer game client (Lua API 52).
+- A longer loot run history: every run is also kept in your runs file in Toolbox's data folder (up to 500), so the
+  Loot Tracker's Runs view lists your last 30 instead of 10, under a line of totals for all of them: play time, gold,
+  items and loot value per hour. The chart and the map flags stay the last 10. Needs the newest game client (Lua
+  API 51); Save runs to a file now adds the runs from before.
 
 ### Changed
 

@@ -589,6 +589,7 @@ function D.FileRun(d)
   while #list > D.RUNS_KEEP do list[#list] = nil end
   T.Save("loot_runs", { v = 1, list = list })
   D.runsVersion = D.runsVersion + 1
+  if DD and DD.SaveHistory then pcall(DD.SaveHistory) end   -- the longer history in a data file (API 51)
   return true
 end
 

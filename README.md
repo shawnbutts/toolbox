@@ -281,8 +281,10 @@ the day's gold and kills and a list of every item gained today with its count, h
   the `/beacon` marker; it replaces yours, so only on a click), while you're in that run's scene. On Lua
   API 30 each run is also a gold flag on the region map and minimap in its scene, its note what the run brought in
   (Settings, Map & location, **Show runs on the map**; on by default). The flags don't reach the compass: Compass does.
-  On Lua API 51, **Save runs to a file** (or `/toolbox loot export`) adds them to `loot-runs-<character>.json` in
-  Toolbox's data folder (`Lua/AddonData`), which keeps every run saved there (up to 500), for a spreadsheet.
+  On Lua API 51 every run filed is also added to `loot-runs-<character>.json` in Toolbox's data folder
+  (`Lua/AddonData`), which keeps up to 500: the Runs view lists the last 30 of them, under a line of totals for every
+  one (play time, gold, items, loot value per hour); **Save runs to a file** (or `/toolbox loot export`) adds the
+  runs kept in the game, for runs from before. The chart and the map flags stay the last 10.
 
 ## Buff bar
 

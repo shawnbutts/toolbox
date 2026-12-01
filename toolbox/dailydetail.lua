@@ -173,7 +173,7 @@ DD.MARK_TIP = "Point your compass at where this run was played most (it's the ga
   .. " beacon you set). Works in that run's scene."
 
 function DD.MarkRun(i)
-  local r = T.Daily.Runs()[i]
+  local r = DD.RunsList()[i]
   local p = DD.RunSpot(r)
   if not p then
     T.Print("That run has no spot recorded.")
@@ -415,49 +415,137 @@ end
 -- character's kept runs to the ones the file has (the same date, start, scene and play time are one run), at most
 -- DD.EXPORT_MAX: a history longer than the D.RUNS_KEEP kept in the game, for a spreadsheet.
 DD.EXPORT_MAX = 500
+-- The run history (owner, 2026-12-01; API 51): every run filed is added to that file too (DD.SaveHistory, from
+-- Toolbox.Daily.FileRun), so the Runs view lists the last DD.MAX_ROWS of up to DD.EXPORT_MAX (DD.RunsList: the file
+-- read once a character, the kept runs merged in as they're filed), and a totals line sums them all
+-- (DD.TotalsText). The chart and the map flags stay the D.RUNS_KEEP kept in the game. A write the game refuses (one a
+-- file per 10 s) is tried again after DD.HISTORY_RETRY s (DD.HistoryTick, from T.Tick). Without data files: the kept
+-- runs only, as before.
+DD.HISTORY_RETRY = 11
+local history = { who = nil, list = nil, version = nil, unsaved = false, retryAt = -math.huge }
+
+local function runId(r)
+  return tostring(r.date) .. "|" .. tostring(r.at) .. "|" .. tostring(r.scene) .. "|" .. tostring(r.played)
+end
+local function runOrder(a, b)
+  local ka, kb = tostring(a.date) .. " " .. tostring(a.at), tostring(b.date) .. " " .. tostring(b.at)
+  return ka > kb
+end
+
+-- `kept` and `older` merged (the same date, start, scene and play time are one run), newest first, at most
+-- DD.EXPORT_MAX; and how many of `kept` weren't in `older`. Pure.
+function DD.MergeRuns(kept, older)
+  local list, seen, had, added = {}, {}, {}, 0
+  for _, r in ipairs(older) do
+    if T.Daily.IsRun(r) then had[runId(r)] = true end
+  end
+  for _, r in ipairs(kept) do
+    local id = runId(r)
+    if not seen[id] then
+      seen[id] = true
+      list[#list + 1] = r
+      if not had[id] then added = added + 1 end
+    end
+  end
+  for _, r in ipairs(older) do
+    if T.Daily.IsRun(r) and not seen[runId(r)] then
+      seen[runId(r)] = true
+      list[#list + 1] = r
+    end
+  end
+  table.sort(list, runOrder)
+  while #list > DD.EXPORT_MAX do list[#list] = nil end
+  return list, added
+end
+
+-- The runs a file holds (another player's file is checked run by run: T.Daily.IsRun), or an empty list.
+local function readRunsFile(file)
+  local old = T.Data.Read(file)                  -- (none yet: notFound)
+  if type(old) == "table" and old.toolbox == "loot_runs" and type(old.runs) == "table" then return old.runs end
+  return {}
+end
+
+-- Every run this character has: the file's and the kept ones, newest first (the kept ones alone without data files).
+function DD.RunsList()
+  local kept = T.Daily.Runs()
+  if not T.Data.Has() then return kept end
+  local who = T.PlayerName()
+  if not who then return kept end
+  if history.who ~= who or history.list == nil then
+    history.who, history.unsaved, history.retryAt = who, false, -math.huge
+    history.list = DD.MergeRuns(kept, readRunsFile(T.Data.FileName("loot-runs", who)))
+    history.version = T.Daily.runsVersion
+  elseif history.version ~= T.Daily.runsVersion then   -- a run filed since: merged in
+    history.list = DD.MergeRuns(kept, history.list)
+    history.version = T.Daily.runsVersion
+  end
+  return history.list
+end
+
+local function writeRuns(who, list)
+  local _, today = T.Today()
+  return T.Data.Write(T.Data.FileName("loot-runs", who), { toolbox = "loot_runs", v = 1, character = who,
+    exported = type(today) == "string" and today or "", runs = list })
+end
+
+-- A run was filed (Toolbox.Daily.FileRun): the history file gets it.
+function DD.SaveHistory()
+  if not T.Data.Has() then return false end
+  local who = T.PlayerName()
+  if not who then return false end
+  local list = DD.RunsList()
+  local ok = writeRuns(who, list)
+  history.unsaved = not ok
+  history.retryAt = ok and -math.huge or (T.Now() + DD.HISTORY_RETRY)
+  return ok
+end
+
+-- From T.Tick: a refused history write tried again.
+function DD.HistoryTick()
+  if history.unsaved and T.Now() >= history.retryAt and history.who == T.PlayerName() then DD.SaveHistory() end
+end
+
+-- "Save runs to a file": the kept runs added to the file's (the history keeps it so already; this says how many
+-- were new to it).
 function DD.ExportRuns()
   if not T.Data.Has() then return nil, T.Data.Why("missing") end
   local who = T.PlayerName()
   if not who then return nil, "no character is in the world" end
   local file = T.Data.FileName("loot-runs", who)
-  local function id(r)
-    return tostring(r.date) .. "|" .. tostring(r.at) .. "|" .. tostring(r.scene) .. "|" .. tostring(r.played)
-  end
-  local list, seen, added = {}, {}, 0
-  for _, r in ipairs(T.Daily.Runs()) do
-    if not seen[id(r)] then
-      seen[id(r)] = true
-      list[#list + 1] = r
-    end
-  end
-  local old = T.Data.Read(file)                  -- (none yet: notFound)
-  local oldRuns = type(old) == "table" and old.toolbox == "loot_runs" and type(old.runs) == "table" and old.runs or {}
-  local had = {}
-  for _, r in ipairs(oldRuns) do
-    if T.Daily.IsRun(r) then had[id(r)] = true end
-  end
-  for _, r in ipairs(list) do
-    if not had[id(r)] then added = added + 1 end
-  end
-  for _, r in ipairs(oldRuns) do
-    if T.Daily.IsRun(r) and not seen[id(r)] then
-      seen[id(r)] = true
-      list[#list + 1] = r
-    end
-  end
-  local function key(r) return tostring(r.date) .. " " .. tostring(r.at) end
-  table.sort(list, function(a, b) return key(a) > key(b) end)
-  while #list > DD.EXPORT_MAX do list[#list] = nil end
-  local _, today = T.Today()
-  local ok, why = T.Data.Write(file, { toolbox = "loot_runs", v = 1, character = who,
-                                       exported = type(today) == "string" and today or "", runs = list })
+  local older = readRunsFile(file)
+  local list, added = DD.MergeRuns(DD.RunsList(), older)
+  local ok, why = writeRuns(who, list)
   if not ok then return nil, T.Data.Why(why) end
+  history.list, history.unsaved = list, false
   return file, #list, added
+end
+
+-- The totals of every run listed (owner, 2026-12-01): "All 57 runs since 2026-10-07: 31h 20m of play, gold 120,000
+-- (3,800/h), 4,000 items, loot value 500,000 (16,000/h over the 40 priced)". Pure; "" for none.
+function DD.TotalsText(list)
+  if #list == 0 then return "" end
+  local F = T.FormatNumber
+  local played, gold, items, value, valuedPlay, priced, first = 0, 0, 0, 0, 0, 0, nil
+  for _, r in ipairs(list) do
+    played, gold, items = played + r.played, gold + r.gold, items + (tonumber(r.items) or 0)
+    if type(r.value) == "number" then
+      value, valuedPlay, priced = value + r.value, valuedPlay + r.played, priced + 1
+    end
+    if type(r.date) == "string" and r.date ~= "" and (first == nil or r.date < first) then first = r.date end
+  end
+  local line = (#list == 1 and "Your run" or ("All " .. #list .. " runs")) .. (first and (" since " .. first) or "")
+    .. ": " .. T.Daily.Duration(played) .. " of play, gold " .. F(gold) .. " (" .. perHour(gold, played) .. "/h), "
+    .. F(items) .. " items"
+  if priced > 0 then
+    line = line .. ", loot value " .. P.Format(value) .. " (" .. P.Format(T.Daily.PerHour(value, valuedPlay) or 0)
+      .. "/h" .. (priced < #list and (" over the " .. priced .. " priced") or "") .. ")"
+  end
+  return line .. "."
 end
 
 -- The rows of the Runs view (made by rebuildList; text set here).
 local function fillRuns()
-  local list = T.Daily.Runs()
+  local list = DD.RunsList()
   local values, longest = {}, 3
   for i, r in ipairs(list) do
     local v = "--"
@@ -479,19 +567,25 @@ local function fillRuns()
       T.SetVisible(row.mark, DD.RunSpot(r) ~= nil)
     end
   end
-  local chartNote = fillRunsChart(list)
+  local chartNote = fillRunsChart(T.Daily.Runs())       -- the chart: the last D.RUNS_KEEP
   T.SetVisible(el.runs_chart, #list > 0)
   T.SetText(el.runs_chart_note, chartNote)
   T.SetVisible(el.runs_chart_note, chartNote ~= "")
+  local listed = math.min(#list, DD.MAX_ROWS)
   T.SetText(el.items_summary, #list == 0 and "No runs yet"
-    or ("Last " .. #list .. (#list == 1 and " run" or " runs") .. ", newest first"))
+    or ("Last " .. listed .. (listed < #list and (" of " .. #list) or "") .. (#list == 1 and " run" or " runs")
+      .. ", newest first"))
   local note = #list == 0 and ("Press Reset to start a run. It's kept here when you press Reset again or Show"
     .. " all of today, or at midnight (if it lasted a minute).") or "Hover a run for its numbers."
   T.SetText(el.view_note, note)
   T.SetTooltip(el.view_note, "")
   T.SetVisible(el.view_note, true)
   T.SetVisible(el.value_summary, false)
-  T.SetVisible(el.more, false)
+  local totals = DD.TotalsText(list)                   -- every run listed, past the rows too
+  T.SetText(el.more, totals)
+  T.SetTooltip(el.more, T.Data.Has() and ("Every run kept in Toolbox's data folder (up to " .. DD.EXPORT_MAX
+    .. ", loot-runs-<character>.json)") or ("The last " .. T.Daily.RUNS_KEEP .. " runs"))
+  T.SetVisible(el.more, totals ~= "")
 end
 
 -- The view in use: the saved one, or Looted where the client has no crafting results.
@@ -534,7 +628,7 @@ local function rebuildList()
   if not day then return end
   shown = DD.Counts(day, DD.View(), prefs.include)
   if DD.View() == "runs" then
-    for i, r in ipairs(T.Daily.Runs()) do
+    for i, r in ipairs(DD.RunsList()) do
       if not addRow("run" .. i, DD.RunLabel(r), i) then break end
     end
     return
@@ -558,8 +652,8 @@ end
 local function exportButton()
   if not T.Data.Has() then return UI.Label{ id = "dd_export", text = "", visible = false } end
   return UI.Button{ id = "dd_export", text = "Save runs to a file", visible = false, style = { marginTop = 2 },
-    tooltip = "Add these runs to a file in Toolbox's data folder (Lua/AddonData), which keeps every run saved there:"
-      .. " for a spreadsheet, or a longer history than the last " .. T.Daily.RUNS_KEEP,
+    tooltip = "Add the runs kept in the game to your runs file in Toolbox's data folder (Lua/AddonData). Each run"
+      .. " goes there as it ends anyway; this adds ones from before",
     onClick = function()
       local file, n, added = DD.ExportRuns()
       local said = file and (T.Data.WrittenNote(file) .. ": " .. n .. (n == 1 and " run" or " runs") .. " in it, "
@@ -935,6 +1029,7 @@ function DD.Refresh(force)
   end
   if prefs.values and hidden > 0 then notes[#notes + 1] = "the value includes them" end
   T.SetText(el.more, table.concat(notes, "; "))
+  T.SetTooltip(el.more, "")
   T.SetVisible(el.more, #notes > 0)
 end
 

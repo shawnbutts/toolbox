@@ -3395,6 +3395,7 @@ end
 function T.ViewsTick()
   T.FollowCharacter()
   T.DailyDetail.SyncMarkers()         -- Loot Tracker runs on the map (API 30), on a change only
+  T.DailyDetail.HistoryTick()         -- a refused run history write, tried again (API 51)
   T.Overlays.DeathTick()              -- your last death clears itself (back there, or old and elsewhere)
   T.Overlays.Sync()                   -- the shown map overlay's places (API 30), on a change only
   T.Overlays.SyncTitle()              -- the map's title line naming them (API 40), on a change only

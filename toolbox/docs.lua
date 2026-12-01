@@ -73,15 +73,7 @@ D.SECTIONS = {
       .. "crafts and gathering); the Today window keeps the whole day, and Show all of today brings it back. A "
       .. "run ends at midnight. During a run, gold, kills and the estimated value show their rate per hour of "
       .. "play (the time you were logged in since the reset, after its first minute), and the top line says "
-      .. "how long it has been: Since 14:32 (47m). Each run is kept when it ends (Reset again, Show all of "
-      .. "today, or midnight): Show, Runs lists your last 10 with where, how long, and gold and loot value per "
-      .. "hour, to compare farming spots, under a bar chart of them (the best bar green); hover a run or a bar "
-      .. "for its numbers. A run also keeps where you played most in it: its Compass button points your "
-      .. "compass at that spot (it's the game's beacon, so it replaces yours) when you're in that run's scene. "
-      .. "On a newer game client each run also shows as a gold flag on your map and minimap in its scene "
-      .. "(hover it for what the run brought in); switch that off with Show runs on the map (Settings, Map & "
-      .. "location). On the newest client, Save runs to a file (under the runs) adds them to a file in Toolbox's "
-      .. "data folder that keeps every run saved there (up to 500), for a spreadsheet.",
+      .. "how long it has been: Since 14:32 (47m). Each run is kept when it ends: see Loot runs.",
     "Loot Tracker's Show dropdown: Looted (what you picked up; what you crafted or gathered is left out "
       .. "unless you tick Include crafted and gathered items in settings), Crafted (the items you took off "
       .. "crafting stations, your crafts per recipe with exceptional and failed, and crafting XP) and Gathered "
@@ -102,6 +94,18 @@ D.SECTIONS = {
     "All price estimates come from receipt data retrieved from shroudoftheavatar.net. Submit your "
       .. "receipts today.",
     "Like XP, it can be a compact window or a HUD strip: Settings, XP & Loot, Today window." },
+  { "Loot runs",
+    "Each run is kept when it ends (Reset again, Show all of today, or midnight): the Loot Tracker's Show, "
+      .. "Runs lists your last 10 with where, how long, and gold and loot value per hour, to compare farming "
+      .. "spots, under a bar chart of them (the best bar green); hover a run or a bar for its numbers.",
+    "A run also keeps where you played most in it: its Compass button points your compass at that spot (it's "
+      .. "the game's beacon, so it replaces yours) when you're in that run's scene. On a newer game client each "
+      .. "run also shows as a gold flag on your map and minimap in its scene (hover it for what the run brought "
+      .. "in); switch that off with Show runs on the map (Settings, Map & location).",
+    "On the newest game client every run is also kept in a file in Toolbox's data folder (up to 500; it opens "
+      .. "in a spreadsheet too): Runs then lists your last 30, with a line of totals for all of them (play time, "
+      .. "gold, items, loot value per hour); the chart and flags stay the last 10. Save runs to a file (under the "
+      .. "runs) adds the runs from before to it." },
   { "Crafting planner",
     "Plan a craft from the recipes you know: the menu's hammer button (Crafting planner) opens the "
       .. "planner, or the button under Settings, Crafting. Type part of a recipe's name: the Recipe list fills "

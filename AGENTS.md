@@ -189,7 +189,10 @@ into one if a new file is ever needed).
   `B.ReadSetupFile` keeps only `B.KEYS`' keys, never `setup_share`; config's `setup_file` / `setup_folder`), loot runs
   (`DD.ExportRuns`, the Runs view's `dd_export` and `/toolbox loot export`: "loot-runs-<character>.json" = { toolbox =
   "loot_runs", v = 1, character, exported, runs }, the kept runs merged into the file's by date, start, scene and
-  play time, newest first, at most `DD.EXPORT_MAX`). Harness:
+  play time, newest first, at most `DD.EXPORT_MAX`; owner 2026-12-01: also written as each run is filed,
+  `DD.SaveHistory` from `D.FileRun`, a refusal retried by `DD.HistoryTick` after `DD.HISTORY_RETRY` s; `DD.RunsList` =
+  the file read once a character, merged with the kept runs as they're filed (`DD.MergeRuns`), feeds the Runs view's
+  rows (30, `DD.MAX_ROWS`) and its totals in `more`, `DD.TotalsText`; the chart and flags stay `T.Daily.Runs()`). Harness:
   from `H.apiVersion` 51, `H.S.dataFiles[name] = { data, time }` (kept by `H.restart`), `H.S.dataRefuse`,
   `H.S.folderOpened`; the rate and file limits as documented. `T.DOCS_API` = the API the docs describe (equal to
   build.py's `CLIENT_API_VERSION`; the build checks). `/toolbox api` probes newer functions and the result
