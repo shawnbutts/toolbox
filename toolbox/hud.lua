@@ -950,7 +950,7 @@ end
 
 LOC.NEEDLE_API = 38
 function LOC.HasNeedle() return type(ShroudLuaApiVersion) == "number" and ShroudLuaApiVersion >= LOC.NEEDLE_API end
-local function needleShown() return locPrefs.facing ~= false and LOC.HasNeedle() end
+local function needleShown() return locPrefs.facing ~= false and locPrefs.needle ~= false and LOC.HasNeedle() end
 
 function LOC.Wanted() return locPrefs.show == true end
 function LOC.IsShown() return locPrefs.show == true end
@@ -1220,10 +1220,23 @@ function LOC.SetShow(on)
   LOC.Update()
 end
 
+-- The arrow before the facing line (API 38; owner, 2026-12-01: optional, on by default). Built with the strip.
+function LOC.GetNeedle() return locPrefs.needle ~= false end
+function LOC.SetNeedle(on)
+  locPrefs.needle = on == true
+  locSave()
+  if locEl.column and (locEl.needle ~= nil) ~= needleShown() then
+    Hud.Rebuild("location")
+    LOC.Update()
+  end
+  if T.Config.Sync then T.Config.Sync() end
+end
+
 function LOC.GetFacing() return locPrefs.facing ~= false end
 function LOC.SetFacing(on)
   locPrefs.facing = on == true
   locSave()
+  if T.Config.Sync then T.Config.Sync() end          -- the arrow's toggle follows it
   if locEl.facing then
     if (locEl.needle ~= nil) ~= needleShown() then   -- the needle comes or goes: built with the strip
       Hud.Rebuild("location")
@@ -1276,11 +1289,13 @@ LOC.GetPosition, LOC.MoveTo, LOC.Nudge, LOC.ResetPosition = locMover.Get, locMov
 -- Re-runnable (another character's settings): before Toolbox.Hud.Init builds the strips.
 function LOC.Init()
   local saved = T.ReadSaved("location")
-  locPrefs = { show = false, facing = true, water = true, pin = true, death = true, overlay = true, autoNew = true }
+  locPrefs = { show = false, facing = true, water = true, pin = true, death = true, overlay = true, autoNew = true,
+               needle = true }
   if type(saved) == "table" then
     locPrefs.death = saved.death ~= false
     locPrefs.show = saved.show == true
     locPrefs.facing = saved.facing ~= false
+    locPrefs.needle = saved.needle ~= false
     locPrefs.water = saved.water ~= false
     if type(saved.shade) == "number" then locPrefs.shade = T.ShadeOf(saved.shade) end
     locPrefs.pin = saved.pin ~= false
@@ -1300,8 +1315,8 @@ T.Backup.KEYS[#T.Backup.KEYS + 1] = "location"
 
 -- /toolbox location
 T.AddCommand("location", "the location strip: your scene, position, facing and its fishable water (on|off;"
-  .. " facing on|off; water on|off; pin on|off: its Map overlays button; overlay on|off: the shown map overlay's"
-  .. " line; move [x y])",
+  .. " facing on|off; arrow on|off: the facing line's arrow; water on|off; pin on|off: its Map overlays button;"
+  .. " overlay on|off: the shown map overlay's line; move [x y])",
   function(rest)
     local word, args = T.ParseArgs(rest)
     word = word:lower()
@@ -1311,6 +1326,8 @@ T.AddCommand("location", "the location strip: your scene, position, facing and i
       LOC.SetShow(word == "on")
     elseif word == "facing" and (args:lower() == "on" or args:lower() == "off") then
       LOC.SetFacing(args:lower() == "on")
+    elseif word == "arrow" and (args:lower() == "on" or args:lower() == "off") then
+      LOC.SetNeedle(args:lower() == "on")
     elseif word == "water" and (args:lower() == "on" or args:lower() == "off") then
       LOC.SetWater(args:lower() == "on")
     elseif word == "pin" and (args:lower() == "on" or args:lower() == "off") then
@@ -1321,12 +1338,13 @@ T.AddCommand("location", "the location strip: your scene, position, facing and i
       T.MoveCommand(LOC, "location", "The location strip", args)
       return
     else
-      T.Print("Use /" .. T.commands[1] .. " location [on|off], facing on|off, water on|off, pin on|off, overlay"
-        .. " on|off or move [x y].")
+      T.Print("Use /" .. T.commands[1] .. " location [on|off], facing on|off, arrow on|off, water on|off, pin on|off,"
+        .. " overlay on|off or move [x y].")
       return
     end
     T.Print("Location strip: " .. (locPrefs.show and "on" or "off") .. "; facing "
-      .. (LOC.GetFacing() and "shown" or "hidden") .. ".")
+      .. (LOC.GetFacing() and "shown" or "hidden") .. (LOC.HasNeedle() and ("; arrow " .. (LOC.GetNeedle() and "shown"
+      or "hidden")) or "") .. ".")
   end)
 
 -- ---------------------------------------------------------------------------

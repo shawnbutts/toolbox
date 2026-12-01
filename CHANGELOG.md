@@ -18,7 +18,8 @@ ones included).
   Training) to dismiss it, as the pet bar's right-click does. Only during combat, a background shade and a Position
   row too. Settings, Health bars, Pet (off at first); `/toolbox pet`.
 - The location strip's facing line has an arrow that turns as you do, pointing the way you face on a map with north up.
-  The game turns it, so it costs nothing while you play. Needs a newer game client (Lua API 38).
+  The game turns it, so it costs nothing while you play. Settings, Map & location: An arrow turning as you do (on at
+  first). Needs a newer game client (Lua API 38).
 - The skill activity strip can show the skills on the game's own skill column (Track Advancement on HUD), in its
   order, and keep them there: Settings, Skill activity, Show a skill on: The game's tracked skills. On the same page,
   type a skill's name and press Track to put it on the game's column, pinned, or Untrack to take it off (or

@@ -1009,9 +1009,13 @@ function C.MapSection()
         .. " you face. Hover it for the whole /loc line",
       onChange = function(_, v) loc.SetShow(v) end },
     UI.Toggle{ id = "loc_facing", text = "Which way you face", value = loc.GetFacing(),
-      tooltip = "The compass direction and degrees (0 north, 90 east); on a newer game client an arrow too, turning"
-        .. " as you do",
+      tooltip = "The compass direction and degrees (0 north, 90 east)",
       onChange = function(_, v) loc.SetFacing(v) end },
+    UI.Toggle{ id = "loc_needle", text = "An arrow turning as you do", value = loc.GetNeedle(),
+      enabled = loc.HasNeedle(),
+      tooltip = loc.HasNeedle() and "Before the facing line: points the way you face, as on a map with north up"
+        or "Needs a newer game client (Lua API 38)",
+      onChange = function(_, v) loc.SetNeedle(v) end },
     UI.Toggle{ id = "loc_water", text = "Fishable water in this scene", value = loc.GetWater(),
       enabled = loc.HasWater(),
       tooltip = loc.HasWater() and "The kinds of water you can fish in here (salt, fresh...): what to expect"
@@ -1745,7 +1749,8 @@ local function category(keyOrLabel)
 end
 
 -- Every control id Sync and the handlers look up (found in whichever categories are built).
-local ALL_IDS = { "loc_show", "loc_facing", "loc_water", "loc_pin", "loc_overlay", "ov_window", "ov_death",
+local ALL_IDS = { "loc_show", "loc_facing", "loc_needle",
+  "loc_water", "loc_pin", "loc_overlay", "ov_window", "ov_death",
   "ov_auto_new",
   "pl_open", "pl_prices", "pl_hud_close",
   "pl_hud_show", "pl_hud_start",
@@ -2596,6 +2601,8 @@ function C.Sync()
   end
   setValue("loc_show", T.Location.GetShow())
   setValue("loc_facing", T.Location.GetFacing())
+  setValue("loc_needle", T.Location.GetNeedle())
+  setEnabled("loc_needle", T.Location.HasNeedle() and T.Location.GetShow() and T.Location.GetFacing())
   setEnabled("loc_facing", T.Location.GetShow())
   setValue("loc_water", T.Location.GetWater())
   setValue("loc_pin", T.Location.GetPin())

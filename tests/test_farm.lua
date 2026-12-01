@@ -13,6 +13,12 @@ return function(t)
     H.clearLogs()
     H.advance(3)
     t.no(H.logged("Under the mouse"), "the same reading isn't repeated")
+    H.S.underMouse = { kind = "deco", name = "Growing plant (Royal Elderberry Plant)\nGrowth Rate x0.1\nNeeds Water",
+                       text = "Growing plant (Royal Elderberry Plant)\nGrowth Rate x0.1\nNeeds Water", id = 805302915 }
+    H.advance(1)                                         -- the game sends the tooltip as the name too (2026-12-01)
+    t.ok(H.logged("^Under the mouse: deco 'Growing plant %(Royal Elderberry Plant%)' %(id 805302915%): Growing plant"
+      .. " %(Royal Elderberry Plant%) / Growth Rate x0%.1 / Needs Water$"), H.lastLog())
+    H.clearLogs()
     H.S.underMouse = { kind = "ui", name = "Backpack", text = "", id = -1 }
     H.advance(1)
     t.no(H.logged("Under the mouse"), "the UI is left out")
@@ -20,7 +26,7 @@ return function(t)
     H.advance(1)
     t.ok(H.logged("Garlic Plant' %(id 13%): x+%.%.%.$"), "a long text cut in chat")
     H.advance(20)
-    t.ok(H.logged("^Farm probe: stopped %(2 readings%)"), H.lastLog())
+    t.ok(H.logged("^Farm probe: stopped %(3 readings%)"), H.lastLog())
     t.no(Toolbox.Farm.IsProbing())
   end)
 

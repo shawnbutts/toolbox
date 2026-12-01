@@ -965,8 +965,10 @@ D.itemLog = {}
 function D.NoteItems(items, dropped)
   local parts = {}
   for _, item in ipairs(T.List(items)) do
-    local name, qty = T.Field(item, "name"), T.Field(item, "quantity")
-    if type(name) == "string" then parts[#parts + 1] = name .. " x" .. tostring(qty) end
+    local name, qty, kind = T.Field(item, "name"), T.Field(item, "quantity"), T.Field(item, "itemType")
+    if type(name) == "string" then                   -- the kind as sent (API 52; "no kind" before)
+      parts[#parts + 1] = name .. " x" .. tostring(qty) .. " [" .. (type(kind) == "string" and kind or "no kind") .. "]"
+    end
   end
   if type(dropped) == "number" and dropped > 0 then parts[#parts + 1] = "(" .. dropped .. " more kinds)" end
   if #parts == 0 then parts[1] = "(empty)" end
@@ -3384,10 +3386,12 @@ function FA.Read()
 end
 
 -- A reading as one chat line (pure): "object 'Carrot Plant' (id 12): Carrot Plant / Needs water / 18h left".
+-- The game can send a crop's whole tooltip as its name too (seen 2026-12-01): one line each, the name's first only.
 function FA.Line(r)
   local text = r.text:gsub("\r", ""):gsub("\n", " / ")
   if #text > FA.CHAT_MAX then text = text:sub(1, FA.CHAT_MAX) .. "..." end
-  return r.kind .. " '" .. r.name .. "'" .. (r.id ~= -1 and (" (id " .. math.floor(r.id) .. ")") or "") .. ": " .. text
+  local name = r.name:match("^[^\r\n]*") or ""
+  return r.kind .. " '" .. name .. "'" .. (r.id ~= -1 and (" (id " .. math.floor(r.id) .. ")") or "") .. ": " .. text
 end
 
 local function writeFile()
