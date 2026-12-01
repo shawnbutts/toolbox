@@ -1137,7 +1137,10 @@ counts timed slower than recipe reads on QA, 2026-10-27: not used), 45-49 for 1.
 caches, 52 for the consumables bar's and Loot Tracker's kinds on other-language clients. Still not in it: 34 (the Skills
 window at a skill) and the game settings API.
 
-**Waiting on the developers:** **33** (submitted by 2026-10-20; `tmp/client-issues.md`): files an add-on
+**Waiting on the developers:** **38** (submitted 2026-12-01, ticket #19358; `tmp/client-issues.md`): the player's
+crops read without hovering (`ShroudGetCrops()`: stable id, plant key, stage, needs water, next watering...; and
+`ShroudOnCropsChanged()`), or at least a stable `ShroudGetIdUnderMouse` across sessions; until then the farm tracker
+reads tooltips on hover (English only) and matches plants after a relog by their time left. **33** (submitted by 2026-10-20; `tmp/client-issues.md`): files an add-on
 writes itself (`ShroudWriteDataFile` / `ReadDataFile` / `DeleteDataFile` / `ListDataFiles`, JSON), in a folder beside the
 package (an update installs only the manifest's files), kept through updates, confined, written safely; for exports
 (runs, overlays, setups) and data past the 256 KB saved files (a recipe cache, long history). Until then there is no
