@@ -30,6 +30,8 @@ ones included).
   Loot Tracker's Runs view lists your last 30 instead of 10, under a line of totals for all of them: play time, gold,
   items and loot value per hour. The chart and the map flags stay the last 10. Needs the newest game client (Lua
   API 51); Save runs to a file now adds the runs from before.
+- `/toolbox farm probe`, for a farming helper being planned: for a minute, chat shows what the game says about
+  whatever is under your mouse. Hover your crops (planted, watered or not) and tell us what it shows.
 
 ### Changed
 

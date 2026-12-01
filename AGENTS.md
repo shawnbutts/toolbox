@@ -241,6 +241,10 @@ into one if a new file is ever needed).
   documented: a refresh at a station still reads every plan recipe in one go).
   Harness: `H.apiVersion >= 50` / `55` installs them (`H.S.makingCalls`, `H.S.countCalls`, `H.S.recipeCalls`,
   `H.S.owned[key] = { carried, bank, bankKnown }`, for the timing).
+  At the very end, `Toolbox.Farm` (FA; owner, 2026-12-01, FUTURE.md's farmer's helper step 1): `/toolbox farm probe
+  [seconds|stop]` reads the four `Shroud...UnderMouse` getters every `FA.EVERY` s for `FA.SECONDS` (a periodic only
+  while probing), prints each new reading (`FA.Line`), and on API 51 writes them to farm-probe.json; harness
+  `H.S.underMouse = { kind, name, text, id }`.
   At the end, `Toolbox.Planner` (PL; owner, 2026-10-15,
   the 1.9.0 feature; header comment): the crafting planner, `/toolbox plan [recipe]`, the shared 8th window's fourth
   user (`T.TakeSharedWindow("planner")`). Pure model: `PL.Expand(rootId, crafts, ctx)` (rows, shopping list, build

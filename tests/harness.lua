@@ -596,6 +596,11 @@ local function install_api()
       end
       return true, reason
     end
+    -- What's under the mouse (base API): S.underMouse = { kind, name, text, id } or nil (nothing: "none").
+    ShroudGetKindUnderMouse = function() return S.underMouse and S.underMouse.kind or "none" end
+    ShroudGetNameUnderMouse = function() return S.underMouse and S.underMouse.name or "" end
+    ShroudGetDescriptionUnderMouse = function() return S.underMouse and S.underMouse.text or "" end
+    ShroudGetIdUnderMouse = function() return S.underMouse and S.underMouse.id or -1 end
     -- Docs (API 14): the game's own windows, opened or closed only on a player gesture.
     ShroudToggleWindow = function(name, open)
       local known = { skills = true, map = true, bags = true, character = true, journal = true }

@@ -26,7 +26,8 @@ A watering schedule and other help for small and large farms. Not for 1.7.0; may
 
 ### Ideas, in the suggested order
 
-1. **Probe first:** `/toolbox farm probe` prints what the game reports for the crop under the mouse. If its tooltip
+1. **Probe first:** `/toolbox farm probe` prints what the game reports for the crop under the mouse (BUILT
+   2026-12-01: `Toolbox.Farm`, end of daily.lua; every new reading for a minute, and farm-probe.json on API 51). If its tooltip
    shows growth or water state, the tracker can fill itself in on hover instead of by clicks.
 2. **Watering tracker:** record a planting (seed, count, greenhouse / inside / outside; scene, spot and time taken
    automatically); show each batch's current window, when it opens and closes, and harvest time; one click marks a

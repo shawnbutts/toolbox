@@ -3349,3 +3349,115 @@ function PL.Init()
 end
 
 T.Backup.OTHER_KEYS[#T.Backup.OTHER_KEYS + 1] = PL.KEY
+
+-- ---------------------------------------------------------------------------
+-- The farming probe (Toolbox.Farm, FA; owner, 2026-12-01, FUTURE.md's farmer's helper, step 1): /toolbox farm probe
+-- reads what the game says is under the mouse (ShroudGetKindUnderMouse / NameUnderMouse / DescriptionUnderMouse /
+-- IdUnderMouse) every FA.EVERY s for FA.SECONDS s (or as asked, at most FA.MAX_SECONDS) and prints each new reading
+-- in chat: hover your crops one after another. If a planted crop's tooltip names its growth or water, a watering
+-- tracker can fill itself in on hover. On API 51 the readings also go to farm-probe.json in the data folder, whole,
+-- for the owner to send. Nothing is saved otherwise; no element is built.
+-- ---------------------------------------------------------------------------
+local FA = {}
+Toolbox.Farm = FA
+FA.EVERY, FA.SECONDS, FA.MAX_SECONDS = 0.5, 60, 600
+FA.CHAT_MAX = 300                      -- characters of a description in chat (the file has it whole)
+FA.KEEP = 100                          -- readings kept for the file
+local FA_PERIODIC = "toolbox_farm_probe"
+local probe = nil                      -- { untilAt, last = signature, list = { readings } } while probing
+
+local function under(fn)
+  if type(fn) ~= "function" then return nil end
+  local ok, v = pcall(fn)
+  if ok then return v end
+  return nil
+end
+
+-- What's under the mouse now: { kind, name, text, id }, or nil when nothing (or only the UI) is.
+function FA.Read()
+  local kind = under(ShroudGetKindUnderMouse)
+  if type(kind) ~= "string" or kind == "none" or kind == "ui" then return nil end
+  local name, text, id = under(ShroudGetNameUnderMouse), under(ShroudGetDescriptionUnderMouse),
+    under(ShroudGetIdUnderMouse)
+  return { kind = kind, name = type(name) == "string" and name or "", text = type(text) == "string" and text or "",
+           id = type(id) == "number" and id or -1 }
+end
+
+-- A reading as one chat line (pure): "object 'Carrot Plant' (id 12): Carrot Plant / Needs water / 18h left".
+function FA.Line(r)
+  local text = r.text:gsub("\r", ""):gsub("\n", " / ")
+  if #text > FA.CHAT_MAX then text = text:sub(1, FA.CHAT_MAX) .. "..." end
+  return r.kind .. " '" .. r.name .. "'" .. (r.id ~= -1 and (" (id " .. math.floor(r.id) .. ")") or "") .. ": " .. text
+end
+
+local function writeFile()
+  if not (probe and #probe.list > 0 and T.Data.Has()) then return end
+  local scene = T.SceneName()
+  local _, date = T.Today()
+  local ok, why = T.Data.Write("farm-probe.json", { toolbox = "farm_probe", v = 1, date = date, scene = scene,
+    readings = probe.list })
+  if ok then
+    T.Print(T.Data.WrittenNote("farm-probe.json") .. ": " .. #probe.list .. " readings.")
+  else
+    T.Print("Couldn't save the readings: " .. T.Data.Why(why) .. ".")
+  end
+end
+
+function FA.Stop(quiet)
+  if not probe then return false end
+  T.RemovePeriodic(FA_PERIODIC)
+  writeFile()
+  if not quiet then T.Print("Farm probe: stopped (" .. #probe.list .. " readings).") end
+  probe = nil
+  return true
+end
+
+function FA.Tick()
+  if not probe then return end
+  if T.Now() >= probe.untilAt then
+    FA.Stop()
+    return
+  end
+  local r = FA.Read()
+  if not r then return end
+  local sig = r.kind .. "|" .. r.id .. "|" .. r.name .. "|" .. r.text
+  if sig == probe.last then return end
+  probe.last = sig
+  T.Print("Under the mouse: " .. FA.Line(r))
+  if #probe.list < FA.KEEP then
+    r.at = T.ClockText()
+    probe.list[#probe.list + 1] = r
+  end
+end
+
+function FA.Start(seconds)
+  if type(ShroudGetKindUnderMouse) ~= "function" then
+    T.Print("This game client can't read what's under the mouse.")
+    return false
+  end
+  if probe then FA.Stop(true) end
+  local s = math.max(5, math.min(FA.MAX_SECONDS, math.floor(seconds or FA.SECONDS)))
+  probe = { untilAt = T.Now() + s, last = nil, list = {} }
+  T.RegisterPeriodic(FA_PERIODIC, FA.Tick, FA.EVERY, true)
+  T.Print("Farm probe: for " .. s .. " seconds, chat shows what the game says about whatever is under your mouse."
+    .. " Hover your crops, planted and watered or not, one at a time. /" .. T.commands[1] .. " farm probe stop ends"
+    .. " it" .. (T.Data.Has() and "; the readings are then saved to farm-probe.json in Toolbox's data folder." or "."))
+  return true
+end
+
+function FA.IsProbing() return probe ~= nil end
+
+T.AddCommand("farm", "farm probe [seconds|stop]: shows what the game says about what's under your mouse (your crops),"
+  .. " for the farming helper to come", function(rest)
+  local word, args = T.ParseArgs(rest)
+  word = word:lower()
+  if word ~= "probe" then
+    T.Print("Use /" .. T.commands[1] .. " farm probe [seconds] (or farm probe stop).")
+    return
+  end
+  if args:lower() == "stop" then
+    if not FA.Stop() then T.Print("Farm probe: not running.") end
+    return
+  end
+  FA.Start(tonumber(args))
+end)
