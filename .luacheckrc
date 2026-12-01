@@ -139,6 +139,7 @@ local api_callbacks = {
   "ShroudOnCalendarNowChanged",                             -- API 38
   "ShroudOnBeforeLogOut",                                   -- API 43
   "ShroudOnHudLockChanged",                                 -- API 58
+  "ShroudOnDecoPlacementStarted",                           -- API 53
 }
 
 -- The early global `Shroud` (read-only userdata) and its documented fields.

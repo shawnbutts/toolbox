@@ -3359,14 +3359,18 @@ T.Backup.OTHER_KEYS[#T.Backup.OTHER_KEYS + 1] = PL.KEY
 -- in chat: hover your crops one after another. If a planted crop's tooltip names its growth or water, a watering
 -- tracker can fill itself in on hover. On API 51 the readings also go to farm-probe.json in the data folder, whole,
 -- for the owner to send. Nothing is saved otherwise; no element is built.
+-- Planting (owner, 2026-12-01: the API has no planting event): while probing, the bags are read at each
+-- ShroudOnInventoryChanged and every count that moved is printed with its itemClass / itemType (API 52: does a seed say
+-- "Seed"?), and ShroudOnDecoPlacementStarted (API 53) is printed (does planting count as placing?). Every reading
+-- carries where you stood (the API gives no plant's position).
 -- ---------------------------------------------------------------------------
 local FA = {}
 Toolbox.Farm = FA
-FA.EVERY, FA.SECONDS, FA.MAX_SECONDS = 0.5, 60, 600
+FA.EVERY, FA.SECONDS, FA.MAX_SECONDS = 0.5, 120, 600
 FA.CHAT_MAX = 300                      -- characters of a description in chat (the file has it whole)
 FA.KEEP = 100                          -- readings kept for the file
 local FA_PERIODIC = "toolbox_farm_probe"
-local probe = nil                      -- { untilAt, last = signature, list = { readings } } while probing
+local probe = nil                      -- while probing: { untilAt, last = signature, list = readings, bags = counts }
 
 local function under(fn)
   if type(fn) ~= "function" then return nil end
@@ -3387,6 +3391,75 @@ end
 
 -- A reading as one chat line (pure): "object 'Carrot Plant' (id 12): Carrot Plant / Needs water / 18h left".
 -- The game can send a crop's whole tooltip as its name too (seen 2026-12-01): one line each, the name's first only.
+-- Where you stand, whole metres ("(2014, 30, -3016)"), or "".
+local function here()
+  local x, y, z = ShroudPlayerX, ShroudPlayerY, ShroudPlayerZ
+  if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then return "" end
+  return string.format("(%d, %d, %d)", math.floor(x + 0.5), math.floor(y + 0.5), math.floor(z + 0.5))
+end
+
+local function keep(r)
+  if #probe.list < FA.KEEP then
+    r.at, r.where = T.ClockText(), here()
+    probe.list[#probe.list + 1] = r
+  end
+end
+
+-- The bags: name -> { n, class, type } (API 52's itemClass / itemType when given).
+function FA.ReadBags()
+  local out = {}
+  local ok, list = pcall(ShroudGetInventoryItems)
+  if not ok then return out end
+  for _, it in ipairs(T.List(list)) do
+    local name, n = T.Field(it, "name"), T.Field(it, "quantity")
+    if type(name) == "string" and type(n) == "number" then
+      local e = out[name] or { n = 0, class = T.Field(it, "itemClass"), type = T.Field(it, "itemType") }
+      e.n = e.n + n
+      out[name] = e
+    end
+  end
+  return out
+end
+
+-- The counts that moved between two reads (pure): { { name, from, to, class, type } }, by name.
+function FA.BagChanges(before, after)
+  local out = {}
+  for name, a in pairs(after) do
+    local b = before[name]
+    if not b or b.n ~= a.n then out[#out + 1] = { name = name, from = b and b.n or 0, to = a.n, class = a.class,
+                                                type = a.type } end
+  end
+  for name, b in pairs(before) do
+    if not after[name] then out[#out + 1] = { name = name, from = b.n, to = 0, class = b.class, type = b.type } end
+  end
+  table.sort(out, function(x, y) return x.name < y.name end)
+  return out
+end
+
+FA.BAG_LINES = 6                       -- bag changes printed at once (the rest counted)
+function FA.OnInventory()
+  if not probe then return end
+  local now = FA.ReadBags()
+  local changes = FA.BagChanges(probe.bags or now, now)
+  probe.bags = now
+  for i, c in ipairs(changes) do
+    if i > FA.BAG_LINES then
+      T.Print("Bags: and " .. (#changes - FA.BAG_LINES) .. " more.")
+      break
+    end
+    T.Print("Bags: " .. c.name .. " " .. math.floor(c.from) .. " -> " .. math.floor(c.to) .. " [class "
+      .. tostring(c.class or "none") .. ", kind " .. tostring(c.type or "none") .. "] at " .. here())
+    keep({ kind = "bags", name = c.name, from = c.from, to = c.to, class = c.class, type = c.type })
+  end
+end
+
+function FA.OnDecoPlacement(info)
+  if not probe then return end
+  local name, key = T.Field(info, "name"), T.Field(info, "key")
+  T.Print("Placing a decoration: " .. tostring(name) .. " (" .. tostring(key) .. ") at " .. here())
+  keep({ kind = "placing", name = type(name) == "string" and name or "", key = type(key) == "string" and key or "" })
+end
+
 function FA.Line(r)
   local text = r.text:gsub("\r", ""):gsub("\n", " / ")
   if #text > FA.CHAT_MAX then text = text:sub(1, FA.CHAT_MAX) .. "..." end
@@ -3427,11 +3500,8 @@ function FA.Tick()
   local sig = r.kind .. "|" .. r.id .. "|" .. r.name .. "|" .. r.text
   if sig == probe.last then return end
   probe.last = sig
-  T.Print("Under the mouse: " .. FA.Line(r))
-  if #probe.list < FA.KEEP then
-    r.at = T.ClockText()
-    probe.list[#probe.list + 1] = r
-  end
+  T.Print("Under the mouse: " .. FA.Line(r) .. " (you at " .. here() .. ")")
+  keep(r)
 end
 
 function FA.Start(seconds)
@@ -3442,9 +3512,11 @@ function FA.Start(seconds)
   if probe then FA.Stop(true) end
   local s = math.max(5, math.min(FA.MAX_SECONDS, math.floor(seconds or FA.SECONDS)))
   probe = { untilAt = T.Now() + s, last = nil, list = {} }
+  probe.bags = FA.ReadBags()                         -- the baseline: what's in the bags now
   T.RegisterPeriodic(FA_PERIODIC, FA.Tick, FA.EVERY, true)
   T.Print("Farm probe: for " .. s .. " seconds, chat shows what the game says about whatever is under your mouse."
-    .. " Hover your crops, planted and watered or not, one at a time. /" .. T.commands[1] .. " farm probe stop ends"
+    .. " Hover your crops, planted and watered or not, one at a time; plant a seed and water it: chat shows what"
+    .. " leaves your bags. /" .. T.commands[1] .. " farm probe stop ends"
     .. " it" .. (T.Data.Has() and "; the readings are then saved to farm-probe.json in Toolbox's data folder." or "."))
   return true
 end

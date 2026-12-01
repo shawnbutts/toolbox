@@ -1139,6 +1139,13 @@ end
 function ShroudOnInventoryChanged()
   T.Ran("inventory")
   T.Planner.Changed()
+  if T.Farm.IsProbing() then T.Farm.OnInventory() end   -- /toolbox farm probe: what left or reached the bags
+end
+
+-- API 53: a decoration picked up to be placed. Only the farm probe listens (does planting a seed count?).
+function ShroudOnDecoPlacementStarted(info)
+  T.Ran("deco")
+  if T.Farm.IsProbing() then T.Farm.OnDecoPlacement(info) end
 end
 
 add("plan", "the crafting planner: a recipe's materials, what to get and what to craft (plan [recipe]; plan hud"

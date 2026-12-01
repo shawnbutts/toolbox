@@ -243,8 +243,10 @@ into one if a new file is ever needed).
   `H.S.owned[key] = { carried, bank, bankKnown }`, for the timing).
   At the very end, `Toolbox.Farm` (FA; owner, 2026-12-01, FUTURE.md's farmer's helper step 1): `/toolbox farm probe
   [seconds|stop]` reads the four `Shroud...UnderMouse` getters every `FA.EVERY` s for `FA.SECONDS` (a periodic only
-  while probing), prints each new reading (`FA.Line`), and on API 51 writes them to farm-probe.json; harness
-  `H.S.underMouse = { kind, name, text, id }`.
+  while probing), prints each new reading (`FA.Line`), the bags' moved counts with itemClass / itemType (`FA.OnInventory` from core's
+  `ShroudOnInventoryChanged`, `FA.BagChanges`), `ShroudOnDecoPlacementStarted` (API 53, defined in core for it), each
+  with where you stood, and on API 51 writes them to farm-probe.json; harness `H.S.underMouse = { kind, name, text,
+  id }`, `H.S.inventory` (`ShroudGetInventoryItems`' rows).
   At the end, `Toolbox.Planner` (PL; owner, 2026-10-15,
   the 1.9.0 feature; header comment): the crafting planner, `/toolbox plan [recipe]`, the shared 8th window's fourth
   user (`T.TakeSharedWindow("planner")`). Pure model: `PL.Expand(rootId, crafts, ctx)` (rows, shopping list, build

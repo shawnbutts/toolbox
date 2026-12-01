@@ -596,6 +596,11 @@ local function install_api()
       end
       return true, reason
     end
+    -- The bags as rows (base API; API 52's itemClass / itemType as given): S.inventory = { { name, quantity, ... } }.
+    ShroudGetInventoryItems = function()
+      if not S.char.present then return nil end
+      return copy(S.inventory or {})
+    end
     -- What's under the mouse (base API): S.underMouse = { kind, name, text, id } or nil (nothing: "none").
     ShroudGetKindUnderMouse = function() return S.underMouse and S.underMouse.kind or "none" end
     ShroudGetNameUnderMouse = function() return S.underMouse and S.underMouse.name or "" end
