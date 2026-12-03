@@ -2430,11 +2430,12 @@ function H.skillMarks(n)
   if not overlay or overlay.kind ~= "Row" then return nil end
   return overlay.children[1], overlay.children[2].children
 end
-function H.clickSkillPart(n, part)          -- part: "open", "train" or "unlearn"
+function H.clickSkillPart(n, part)          -- part: "open", "train", "stop" or "unlearn"
   local open, marks = H.skillMarks(n)
   assert(open, "no training click areas on skill slot " .. n)
   local target = open
-  if part == "train" then target = marks[1] elseif part == "unlearn" then target = marks[2]
+  if part == "train" then target = marks[1] elseif part == "stop" then target = marks[2]
+  elseif part == "unlearn" then target = marks[#marks]
   elseif part ~= "open" then error("no such skill marker: " .. tostring(part), 2) end
   S.gesture = true
   local ok, err = pcall(H.call, target.onClick, target)

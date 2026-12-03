@@ -632,15 +632,16 @@ into one if a new file is ever needed).
   not read as levels lost; the tooltip names the cap). The change sequence and baseline are per character
   (the notification's `seen` is too), and its Check delivers nothing until a reading for the current character.
   Training markers (built 2026-10-03, API 27, `SK.HasModes`; setting `marks`): each icon's left half opens the
-  Skills window, its right half has two click areas, a band each (`SK.MARKS`: train @green arrow, unlearn @red
-  arrow turned 180; toolbox/skillmarks.png from art/marks.py, the arrow frame's middle by `SK.MARK_UV`), laid over
-  the icon after the level labels. Maintain (a @gold square, its skill_maintain sound and the pause's Maintain
-  choice) went 2026-11-14 (owner): the game retired the Maintaining mode (it worked as Not training; the reference:
+  Skills window, its right half has three click areas, a band each (`SK.MARKS`: train @green arrow, not training
+  @gold square, unlearn @red arrow turned 180; toolbox/skillmarks.png from art/marks.py, frames 0 and 1), laid over
+  the icon after the level labels. The square is NotLearning (owner, 2026-12-03: brought back in Maintain's place,
+  "keep it here" being neither train nor unlearn; its sound skill_stop, Maintain's old notes). Maintain (that square, its skill_maintain
+  sound and the pause's Maintain choice) went 2026-11-14 (owner): the game retired the Maintaining mode (it worked as Not training; the reference:
   skills stored as Maintaining are set to Not training as the character loads, the Maintaining words set Not
   training); `SK.Mode` reads a lingering "Maintaining" as NotLearning. A click calls `ShroudSetSkillMode` (the
-  gesture) for that mode, plays its sound (skill_train / skill_unlearn) and says in chat when the game picks another
+  gesture) for that mode, plays its sound (skill_train / skill_stop / skill_unlearn) and says in chat when the game picks another
   (`SK.MODE_REASONS`); `ShroudCanSetSkillMode` (cached per skill and mode) fades one the game won't take
-  (`SK.MARK_NO`). No click-to-cycle (Unlearn one click away) and no "off" marker (owner). The harness stubs both
+  (`SK.MARK_NO`). No click-to-cycle (Unlearn one click away). `H.clickSkillPart(n, "stop")` clicks the square. The harness stubs both
   (skill fields `mastery`, `low`, `elixir`; `H.skillMarks`, `H.clickSkillPart`).
   Pause skills (owner, 2026-10-12, a player's request): a tile first on the strip (`sk_pause`, skillmarks.png frames 3
   and 4, cropped: a play triangle while skills run, gold pause bars while paused; a thin tile, `SK.PauseSize`; setting `pause`, shown always while paused; its own mode changes are `SK.Expect`ed, so they pop nothing up) and `/toolbox

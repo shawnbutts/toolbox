@@ -17,6 +17,10 @@ ones included).
   harvest, and as you log in what came due while you were away. Your crops are shared by every character on this
   computer. After watering, rest the pointer on the plant: that starts its timer (the game doesn't tell add-ons you
   watered). `/toolbox farm`.
+- The skill strip's training controls have a middle marker again, a gold square between the arrows: click it to set
+  the skill to not training, so its level stays where it is (Maintain's place, which went in 1.11.0 when the game
+  retired that mode). It has its own sound ("Skill set to not training" on the Sounds page). Needs a newer game client
+  (Lua API 27).
 
 ## [1.12.0] - 2026-12-01
 
