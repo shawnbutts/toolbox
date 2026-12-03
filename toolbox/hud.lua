@@ -1130,9 +1130,10 @@ function LOC.UpdateWater(scene)
 end
 
 -- The overlay line's text: "Map: Iron Ore (4 places)", "Map: none (3 overlays)" or "Map: no overlays here"; with
--- `hidden` (the game shows no add-on markers here: a PvP area, OV.MarkersHidden) the shown one's line says so,
--- "Map: Fights (10 places), hidden (PvP)" (owner, 2026-12-03: the icons were missing with nothing saying why).
-LOC.HIDDEN_NOTE = ", hidden (PvP)"
+-- `hidden` (the game shows no add-on markers here: a PvP area, OV.MarkersHidden) the shown one's line says so in
+-- place of its count, "Map: Fights (hidden: PvP)" (owner, 2026-12-03: the icons were missing with nothing saying
+-- why; the note added after the count made the strip far wider, the same day).
+LOC.HIDDEN_NOTE = " (hidden: PvP)"
 function LOC.OverlayLine(hidden)
   local OV = T.Overlays
   local n = #OV.List()
@@ -1140,17 +1141,18 @@ function LOC.OverlayLine(hidden)
   local ov = OV.Shown()
   if not ov then return "Map: none (" .. n .. " overlay" .. (n == 1 and "" or "s") .. ")" end
   local k = #OV.Places(ov)
+  if hidden and k > 0 then return "Map: " .. ov.name .. LOC.HIDDEN_NOTE end
   return "Map: " .. ov.name .. " (" .. k .. " place" .. (k == 1 and "" or "s") .. ")"
-    .. ((hidden and k > 0) and LOC.HIDDEN_NOTE or "")
 end
 
 -- The most characters this scene's overlay line can take: its longest name with "(39 places)" (or the none line),
--- and the hidden note while it shows.
+-- or with the hidden note in its place while that shows.
 function LOC.OverlayChars(hidden)
   local list = T.Overlays.List()
   local most = #LOC.NO_OVERLAYS
   if #list > 0 then most = #("Map: none (" .. #list .. " overlays)") end
-  local tail = #("Map: " .. " (" .. T.Overlays.SCENE_MAX .. " places)") + (hidden and #LOC.HIDDEN_NOTE or 0)
+  local tail = #("Map: " .. " (" .. T.Overlays.SCENE_MAX .. " places)")
+  if hidden then tail = math.max(tail, #("Map: " .. LOC.HIDDEN_NOTE)) end
   for _, ov in ipairs(list) do most = math.max(most, #ov.name + tail) end
   return most
 end

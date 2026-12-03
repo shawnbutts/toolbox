@@ -7,7 +7,7 @@ Toolbox.CHANGELOG = {
   { "version", "Unreleased" },
   { "section", "Added" },
   { "item", "The skill strip's training controls have a middle marker again, a gold square between the arrows: click it to set the skill to not training, so its level stays where it is (Maintain's place, which went in 1.11.0 when the game retired that mode). It has its own sound (\"Skill set to not training\" on the Sounds page). Needs a newer game client (Lua API 27)." },
-  { "item", "In a PvP area, where the game shows no add-on markers on the map, the location strip's map line says so (\"Map: Fights (10 places), hidden (PvP)\") and chat tells you once a scene; your places are kept and show again outside PvP." },
+  { "item", "In a PvP area, where the game shows no add-on markers on the map, the location strip's map line says so (\"Map: Fights (hidden: PvP)\") and chat tells you once a scene; your places are kept and show again outside PvP." },
   { "item", "/toolbox overlay debug says what the map markers get: the scene, the shown overlay and its places, the last refusal, a sync done at once with the game's answer, and the markers the game lists for Toolbox there." },
   { "version", "1.12.0 - 2026-12-01" },
   { "section", "Added" },

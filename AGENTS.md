@@ -408,7 +408,7 @@ into one if a new file is ever needed).
   ("ov") come down (`/toolbox overlay debug`, `OV.DebugLines`, owner 2026-12-03: the sync's state, a sync at once and
   its answer, the first place sent again, what `ShroudGetMapMarkers` lists; owner's case: refused "pvp" in Rhun),
   in a PvP area (`OV.MarkersHidden`: the scene's isPvp every `OV.PVP_EVERY` s, or the sync's last refusal "pvp" in
-  this scene) the overlay line adds `LOC.HIDDEN_NOTE` and `OV.TellHidden` says so in chat once a scene (only with
+  this scene) the overlay line shows `LOC.HIDDEN_NOTE` in place of its count (no wider) and `OV.TellHidden` says so in chat once a scene (only with
   places, run flags or a death to show; harness `H.S.markerRefuse = "pvp"`, `H.S.sceneInfo = { isPvp = true }`), one already up as wanted isn't sent again (its note, the overlay's name, compared too, review 35; a
   "rate" refusal after a big switch retries after `OV.RETRY` s, sending only what's missing). The run flags stay their
   own toggle (owner); later ideas: a death flag and sharing one as a text
