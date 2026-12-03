@@ -8,15 +8,16 @@
 -- close; owner, 2026-10-02).
 --
 -- Training markers (API 27, ShroudSetSkillMode; owner, 2026-10-03): each icon's LEFT half opens the game's
--- Skills window (ShroudToggleWindow, on the click's gesture); its RIGHT half holds two click areas (#SK.MARKS
--- bands), top to bottom TRAIN (green arrow up) and UNLEARN (red arrow down); a third, MAINTAIN, went when the
--- game retired the Maintaining mode (owner, 2026-11-14: it worked as Not training; a "Maintaining" reading
--- counts as NotLearning, SK.Mode). A click sets that mode directly (no cycling: one click too many would land
--- on Unlearn). The skill's mode lit, the other faded; ShroudCanSetSkillMode fades further (SK.MARK_NO) a mode
--- the game wouldn't take, whose click does nothing. "Off" (NotLearning) has no marker: both faded. A sound per
--- mode set. The click areas are pictures laid over the icon after its level labels (so a click can't land on a
--- label); the markers are toolbox/skillmarks.png (art/marks.py), tinted and turned. Without API 27, or with the
--- setting off, the whole icon opens the window.
+-- Skills window (ShroudToggleWindow, on the click's gesture); its RIGHT half holds three click areas (#SK.MARKS
+-- bands), top to bottom TRAIN (green arrow up), NOT TRAINING (gold square) and UNLEARN (red arrow down). The
+-- square was MAINTAIN until the game retired the Maintaining mode (2026-11-14: it worked as Not training; a
+-- "Maintaining" reading counts as NotLearning, SK.Mode); dropped then and brought back as Not training (owner,
+-- 2026-12-03: "keep it here" is neither train nor unlearn). A click sets that mode directly (no cycling: one
+-- click too many would land on Unlearn). The skill's mode lit, the others faded; ShroudCanSetSkillMode fades
+-- further (SK.MARK_NO) a mode the game wouldn't take, whose click does nothing. A sound per mode set. The click
+-- areas are pictures laid over the icon after its level labels (so a click can't land on a label); the markers
+-- are toolbox/skillmarks.png (art/marks.py), tinted and turned. Without API 27, or with the setting off, the
+-- whole icon opens the window.
 --
 -- Pause skills (owner, 2026-10-12, a player's request: keep earned experience in the pool while farming): a tile
 -- at the strip's start (and /toolbox skills pause) sets EVERY skill to Off (NotLearning; the Maintain choice went
@@ -36,8 +37,8 @@
 -- Built to be easy to take out (owner, 2026-10-02: "not 100% sure"): everything is in this file, which
 -- registers itself (its strip, command, settings page, guide topic, notification source, saved-var key);
 -- the other files only call it where `Toolbox.SkillBar` exists. To remove: delete this file and its
--- manifest entry (and the README.md load-order line), toolbox/skill_up.ogg, skill_down.ogg, skill_train.ogg
--- and skill_unlearn.ogg (and their entries in art/alerts.py), toolbox/skillmarks.png and
+-- manifest entry (and the README.md load-order line), toolbox/skill_up.ogg, skill_down.ogg, skill_train.ogg,
+-- skill_stop.ogg and skill_unlearn.ogg (and their entries in art/alerts.py), toolbox/skillmarks.png and
 -- art/marks.py, tests/test_skills.lua and its line in tests/run.lua, and the "Skill activity"
 -- parts of both READMEs, CHANGELOG and AGENTS.md. The guarded lines elsewhere can stay.
 --
@@ -115,16 +116,17 @@ SK.SOUND_GAP = 3                      -- seconds: at most one level-up (and one 
 -- turning SK.FLASH_COLOR and the icon dimming to SK.FLASH_DIM every other SK.FLASH_HALF s.
 SK.FLASH_SECONDS, SK.FLASH_HALF, SK.FLASH_COLOR, SK.FLASH_DIM = 4, 0.25, "@gold", 0.5
 local FLASH = "toolbox_skills_flash"
--- The training markers, top to bottom: the mode each sets, its color, its part of skillmarks.png, its turn, its
--- sound and the word for chat and tooltips. The arrow is frame 0 (3:2 frames of the four; the square, frame 1, was
--- Maintain's and is unused): with two markers each click area is about square (half the icon wide, half high), so
--- the uv takes the frame's middle two thirds (SK.MARK_UV), the arrow whole and not stretched.
+-- The training markers, top to bottom: the mode each sets, its color, its frame of skillmarks.png (3:2 frames of
+-- the four, the shape of a click area: half the icon wide, a third high; the arrow, frame 0, and the square, frame
+-- 1), its turn, its sound, the word for a click ("Click: train", "Can't train ...") and for the mode in use.
 SK.MARK_PATH = "toolbox/skillmarks.png"
-SK.MARK_UV = { 1 / 24, 0, 1 / 6, 1 }
 SK.MARKS = {
-  { mode = "Learning", color = "@green", uv = SK.MARK_UV, rotation = 0, sound = "skill_train", word = "train" },
-  { mode = "Unlearning", color = "@red", uv = SK.MARK_UV, rotation = 180, sound = "skill_unlearn",
-    word = "unlearn" },
+  { mode = "Learning", color = "@green", uv = { 0, 0, 0.25, 1 }, rotation = 0, sound = "skill_train",
+    word = "train", now = "training" },
+  { mode = "NotLearning", color = "@gold", uv = { 0.25, 0, 0.25, 1 }, rotation = 0, sound = "skill_stop",
+    word = "stop training", now = "not training" },
+  { mode = "Unlearning", color = "@red", uv = { 0, 0, 0.25, 1 }, rotation = 180, sound = "skill_unlearn",
+    word = "unlearn", now = "unlearning" },
 }
 -- Pause skills: the saved record's key, the mode a pause sets, and the tile's pictures: frame 4, the play
 -- triangle, while skills run; frame 3, the pause bars (gold), while paused (owner, 2026-10-12). Their uv leaves
@@ -567,7 +569,7 @@ function SK.SetMode(i, mark)
     r.mode = mode                                              -- at once; the game's event confirms it
     local played = mark
     for _, m in ipairs(SK.MARKS) do if m.mode == mode then played = m end end
-    if mode ~= "NotLearning" then T.Sounds.Play(played.sound) end
+    T.Sounds.Play(played.sound)
     if reason ~= "ok" then
       T.Print(r.name .. ": " .. (SK.MODE_REASONS[reason] or tostring(reason)) .. ".")
     end
@@ -605,7 +607,7 @@ local function fillMarks(slot, r, tip)
     if now then op = SK.MARK_ON elseif slot.can[m.mode] == false then op = SK.MARK_NO end
     T.SetStyle(slot.marks[j], { opacity = op })
     local how = "Click: " .. m.word
-    if now then how = "Now: " .. m.word .. "ing" elseif slot.can[m.mode] == false then how = "Can't " .. m.word end
+    if now then how = "Now: " .. m.now elseif slot.can[m.mode] == false then how = "Can't " .. m.word end
     T.SetTooltip(slot.marks[j], r.name .. "\n" .. how)
   end
   T.SetTooltip(slot.open, tip)
@@ -1374,8 +1376,8 @@ function SK.ConfigSection(h)
       function(n) SK.SetSize(n) end),
     ui.Toggle{ id = "skills_marks", text = "Training controls on the icons", value = SK.GetMarks(),
       enabled = SK.HasModes(),
-      tooltip = SK.HasModes() and ("The right half of each icon: train (green arrow up), unlearn (red arrow"
-        .. " down); click one to set it. The left half opens the Skills window")
+      tooltip = SK.HasModes() and ("The right half of each icon: train (green arrow up), not training (gold"
+        .. " square), unlearn (red arrow down); click one to set it. The left half opens the Skills window")
         or "Needs a newer game client (Lua API 27)",
       onChange = function(_, v) SK.SetMarks(v) end },
     ui.Toggle{ id = "skills_pause", text = "Pause skills button on the strip", value = SK.GetPauseTile(),
@@ -1441,6 +1443,8 @@ T.Backup.RECOVER_EXTRA[#T.Backup.RECOVER_EXTRA + 1] = SK.PAUSE_KEY
 T.Sounds.DEFS[#T.Sounds.DEFS + 1] = { key = "skill_up", file = "skill_up.ogg", label = "Skill level up" }
 T.Sounds.DEFS[#T.Sounds.DEFS + 1] = { key = "skill_down", file = "skill_down.ogg", label = "Skill level down" }
 T.Sounds.DEFS[#T.Sounds.DEFS + 1] = { key = "skill_train", file = "skill_train.ogg", label = "Skill set to train" }
+T.Sounds.DEFS[#T.Sounds.DEFS + 1] = { key = "skill_stop", file = "skill_stop.ogg",
+                                      label = "Skill set to not training" }
 T.Sounds.DEFS[#T.Sounds.DEFS + 1] = { key = "skill_unlearn", file = "skill_unlearn.ogg",
                                       label = "Skill set to unlearn" }
 -- ... and any notification can play them (the Notification sounds page)
@@ -1474,9 +1478,9 @@ do
       .. "(green while it rises, red while it falls) and its mode as the frame's colour: green training, red "
       .. "unlearning. It goes after a while with no change (Keep it for; Always keeps it). "
       .. "Hover for details. Click the left half of an icon to open the game's Skills window; its right half "
-      .. "has the training controls (newer clients): green arrow up train, red arrow down "
-      .. "unlearn, the one in use lit. Click one to set it, with a sound for each (Off is set in the "
-      .. "Skills window).",
+      .. "has the training controls (newer clients): green arrow up train, gold square "
+      .. "not training (the level stays where it is), red arrow down unlearn, the one in use lit. Click one to "
+      .. "set it, with a sound for each.",
     "Pause skills (newer clients): the thin tile at the start of the strip (a play triangle) sets every skill "
       .. "to Off in one click, unlearning ones too, so the pool keeps what you earn while you farm; it shows gold "
       .. "pause bars while paused. Click it again and each skill goes back the way it was (training or unlearning); "

@@ -166,8 +166,8 @@ can be turned off.
 
 Like the game's own skill bar: your skills' icons pop up on a strip of their own as they level, with the
 level on the icon, a bar of the progress to the next (green rising, red falling) and the training mode as
-the frame's colour. On newer game clients the right half of each icon sets the skill to train or
-unlearn with one click, and a Pause skills tile at the start of the strip sets every skill to Off
+the frame's colour. On newer game clients the right half of each icon sets the skill to train, not
+training or unlearn with one click, and a Pause skills tile at the start of the strip sets every skill to Off
 at once, so your experience pool keeps what you earn while farming; click it
 again to put each skill back as it was. It can also show the skills on the game's own skill column (Track
 Advancement on HUD) and keep them there, and put a skill on that column or take it off (newer game clients).
