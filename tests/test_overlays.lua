@@ -66,6 +66,29 @@ return function(t)
     t.ok(H.logged("Marked " .. string.rep("x", 22) .. " 2 in Places"), "cut to fit: " .. H.lastLog())
   end)
 
+  t.test("overlay debug: the shown overlay, the sync's state and answer, what the game lists", function()
+    H.boot()
+    H.S.pos = { 10, 0, 20 }
+    H.advance(1)
+    H.chat("/tbx mark Bank")
+    H.advance(2)
+    H.clearLogs()
+    H.chat("/tbx overlay debug")
+    t.ok(H.logged("Scene: Novia; map markers available; last refusal: nil"), H.lastLog())
+    t.ok(H.logged("Shown: Places %(1 places"), H.lastLog())
+    t.ok(H.logged("Sync now: sent, no refusal"), H.lastLog())
+    t.ok(H.logged("First place again: Bank at 10, 0, 20 %(pin, "), H.lastLog())
+    t.ok(H.logged("The game lists 1 of Toolbox's markers here: 1 overlay, 0 run flags, 0 other"), H.lastLog())
+    t.ok(H.logged("e%.g%. ov%d+%-1: Bank at 10, 0, 20, pin"), H.lastLog())
+    H.S.markerRefuse = "rate"
+    H.S.markers = {}
+    H.clearLogs()
+    H.chat("/tbx overlay debug")
+    t.ok(H.logged("Sync now: refused %(rate%)"), H.lastLog())
+    t.ok(H.logged("First place again: .*false rate"), H.lastLog())
+    H.S.markerRefuse = nil
+  end)
+
   local function gather(node, pos)
     H.S.pos = pos
     ShroudPlayerX, ShroudPlayerY, ShroudPlayerZ = pos[1], pos[2], pos[3]   -- where you stand now (as each step sets)

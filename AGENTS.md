@@ -405,7 +405,8 @@ into one if a new file is ever needed).
   Map & location page's button (all the page keeps): shown overlay, New / Rename / Delete (`OV.CONFIRM`), next look,
   Mark here, the shown overlay's places (Compass, Set look, Remove), "Map storage: N% used" (`OV.StorageText`). `OV.Sync`
   (T.Tick, after each change) mirrors `DD.SyncMarkers`: ids "ov<overlay>-<place>" (a switch moves none), ours unwanted
-  ("ov") come down, one already up as wanted isn't sent again (its note, the overlay's name, compared too, review 35; a
+  ("ov") come down (`/toolbox overlay debug`, `OV.DebugLines`, owner 2026-12-03: the sync's state, a sync at once and
+  its answer, the first place sent again, what `ShroudGetMapMarkers` lists), one already up as wanted isn't sent again (its note, the overlay's name, compared too, review 35; a
   "rate" refusal after a big switch retries after `OV.RETRY` s, sending only what's missing). The run flags stay their
   own toggle (owner); later ideas: a death flag and sharing one as a text
   string (no clipboard API; a TextField takes 1,024 characters). The auto map (owner, 2026-10-14; `OV.OnGathered` from
