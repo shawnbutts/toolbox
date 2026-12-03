@@ -3033,6 +3033,59 @@ function OV.Sync()
   end
 end
 
+-- /toolbox overlay debug (owner, 2026-12-03: "Map: Fights (9 places)" on the location strip, no icons on the map):
+-- what OV.Sync sees and does, then a sync at once with its answer. Lines for chat.
+function OV.DebugLines()
+  local out = {}
+  local raw = hereRaw()
+  out[#out + 1] = "Scene: " .. tostring(raw) .. "; map markers " .. (OV.HasMarkers() and "available" or "MISSING")
+    .. "; last refusal: " .. tostring(OV.markerFailed)
+  local ov = OV.Shown()
+  local places = ov and OV.Places(ov) or {}
+  out[#out + 1] = "Shown: " .. (ov and (ov.name .. " (" .. #places .. " places, id " .. tostring(ov.id) .. ")")
+    or "none")
+  local now = T.Now()
+  out[#out + 1] = string.format("Sync state: scene %s, version %s of %s, retry in %s s, hold %s s",
+    tostring(ovMarks.raw), tostring(ovMarks.version), tostring(OV.version),
+    ovMarks.retryAt > now and string.format("%.0f", ovMarks.retryAt - now) or "0",
+    ovMarks.holdUntil > now and string.format("%.1f", ovMarks.holdUntil - now) or "0")
+  if not OV.HasMarkers() then return out end
+  ovMarks.raw, ovMarks.retryAt, ovMarks.holdUntil = nil, -math.huge, -math.huge   -- sync now, whatever the state
+  local okSync, err = pcall(OV.Sync)
+  out[#out + 1] = "Sync now: " .. (okSync and (OV.markerFailed and ("refused (" .. tostring(OV.markerFailed) .. ")")
+    or "sent, no refusal") or ("error: " .. tostring(err)))
+  if places[1] then
+    local p = places[1]
+    local okSet, set, reason = pcall(ShroudSetMapMarker, OV.MarkerId(ov, p), p.x, p.y, p.z,
+      { label = p.name, icon = p.icon, color = ovColor(p.color), note = ov.name })
+    out[#out + 1] = string.format("First place again: %s at %s, %s, %s (%s, %s): %s", tostring(p.name), tostring(p.x),
+      tostring(p.y), tostring(p.z), tostring(p.icon), tostring(ovColor(p.color)),
+      okSet and (tostring(set) .. " " .. tostring(reason)) or ("error: " .. tostring(set)))
+  end
+  local okList, have = pcall(ShroudGetMapMarkers)
+  local list = okList and T.List(have) or {}
+  local ours, runs, other, first = 0, 0, 0, nil
+  for _, m in ipairs(list) do
+    local id = T.Field(m, "id")
+    if type(id) == "string" and id:sub(1, 2) == "ov" then
+      ours = ours + 1
+      first = first or m
+    elseif type(id) == "string" and id:sub(1, 4) == "run-" then
+      runs = runs + 1
+    else
+      other = other + 1
+    end
+  end
+  out[#out + 1] = "The game lists " .. #list .. " of Toolbox's markers here: " .. ours .. " overlay, " .. runs
+    .. " run flags, " .. other .. " other" .. (okList and "" or " (the list call failed: " .. tostring(have) .. ")")
+  if first then
+    out[#out + 1] = string.format("  e.g. %s: %s at %s, %s, %s, %s %s", tostring(T.Field(first, "id")),
+      tostring(T.Field(first, "label")), tostring(T.Field(first, "x")), tostring(T.Field(first, "y")),
+      tostring(T.Field(first, "z")), tostring(T.Field(first, "icon")), tostring(T.Field(first, "color")))
+  end
+  return out
+end
+
 -- The map title (API 40; the owner's request #13082): one line in the full map's corner naming Toolbox's markers in
 -- this scene ("Toolbox: Gathering, loot runs, last death"), set from T.ViewsTick after the markers, only when its text
 -- changes (the game takes 10 changes, then 20 a minute: a refusal is retried after OV.RETRY s) or the scene does (a
@@ -3116,7 +3169,7 @@ T.AddCommand("overlay", "map overlays, sets of places you mark in a scene, one s
   .. " (mark the creatures you kill here); auto ignore [kind],"
   .. " auto unignore <kind> (kinds it skips); scenes (every scene's, and the room they take);"
   .. " forget <scene> (alone: this scene's); export (the shown one to a file, to share), import [file] (a"
-  .. " friend's), folder (open the data folder)",
+  .. " friend's), folder (open the data folder); debug (what the map markers get)",
   function(rest)
     local word, args = T.ParseArgs(rest)
     local c = "/" .. T.commands[1] .. " "
@@ -3202,6 +3255,8 @@ T.AddCommand("overlay", "map overlays, sets of places you mark in a scene, one s
       local made, where = OV.Import(pick.file)
       T.Print(made and ("Imported " .. made.name .. " (" .. placesText(#OV.Places(made)) .. ") into " .. where .. ".")
         or ("Couldn't import it: " .. where .. "."))
+    elseif word == "debug" then
+      for _, line in ipairs(OV.DebugLines()) do T.Print(line) end
     elseif word == "folder" then
       local ok, why = T.Data.OpenFolder()
       T.Print(ok and "Opened Toolbox's data folder." or ("Couldn't open it: " .. T.Data.Why(why) .. "."))

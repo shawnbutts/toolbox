@@ -21,6 +21,8 @@ ones included).
   the skill to not training, so its level stays where it is (Maintain's place, which went in 1.11.0 when the game
   retired that mode). It has its own sound ("Skill set to not training" on the Sounds page). Needs a newer game client
   (Lua API 27).
+- `/toolbox overlay debug` says what the map markers get: the scene, the shown overlay and its places, the last
+  refusal, a sync done at once with the game's answer, and the markers the game lists for Toolbox there.
 
 ## [1.12.0] - 2026-12-01
 
