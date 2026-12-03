@@ -703,8 +703,9 @@ return function(t)
     H.S.pos = { 50, 0, 50 }
     H.chat("/tbx mark Gate")
     H.advance(2)
-    t.eq(loc():Find("loc_overlay").text, "Map: Places (2 places), hidden (PvP)")
-    t.ok(Toolbox.Location.ContentSize() > w0, "the strip as wide as the note")
+    t.eq(loc():Find("loc_overlay").text, "Map: Places (hidden: PvP)", "the note in place of the count")
+    t.ok(Toolbox.Location.ContentSize() - w0 <= math.ceil(2 * Toolbox.Window.GetFont() * Toolbox.Location.CHAR_W),
+      "two characters wider at most")
     t.ok(H.logged("The game shows no add%-on markers on the map in PvP areas"), H.lastLog())
     H.clearLogs()
     H.advance(40)                                        -- retried, refused again: not told again
@@ -715,7 +716,7 @@ return function(t)
     -- a scene the game calls a PvP area, markers already up: the note from the scene's isPvp
     H.S.sceneInfo = { isPvp = true }
     H.advance(Toolbox.Overlays.PVP_EVERY + 1)
-    t.eq(loc():Find("loc_overlay").text, "Map: Places (2 places), hidden (PvP)")
+    t.eq(loc():Find("loc_overlay").text, "Map: Places (hidden: PvP)")
     H.S.sceneInfo = nil
     H.advance(Toolbox.Overlays.PVP_EVERY + 1)
     t.eq(loc():Find("loc_overlay").text, "Map: Places (2 places)")
