@@ -687,6 +687,47 @@ return function(t)
     H.S.noMapTitle = nil
   end)
 
+  t.test("a PvP area: the overlay line says the markers are hidden, chat once a scene; back outside", function()
+    H.boot()
+    H.chat("/tbx location on")
+    H.S.pos = { 10, 0, 20 }
+    H.advance(1)
+    H.chat("/tbx mark Bank")
+    H.advance(2)
+    local function loc() return H.S.frames.toolbox_location end
+    t.eq(loc():Find("loc_overlay").text, "Map: Places (1 place)")
+    local w0 = Toolbox.Location.ContentSize()
+    -- the game refuses a marker with "pvp" (the player's flag, say): the next mark's sync
+    H.S.markerRefuse = "pvp"
+    H.clearLogs()
+    H.S.pos = { 50, 0, 50 }
+    H.chat("/tbx mark Gate")
+    H.advance(2)
+    t.eq(loc():Find("loc_overlay").text, "Map: Places (2 places), hidden (PvP)")
+    t.ok(Toolbox.Location.ContentSize() > w0, "the strip as wide as the note")
+    t.ok(H.logged("The game shows no add%-on markers on the map in PvP areas"), H.lastLog())
+    H.clearLogs()
+    H.advance(40)                                        -- retried, refused again: not told again
+    t.ok(not H.logged("no add%-on markers"), "once a scene")
+    H.S.markerRefuse = nil
+    H.advance(31)                                        -- the retry goes through
+    t.eq(loc():Find("loc_overlay").text, "Map: Places (2 places)", "drawn again: the note goes")
+    -- a scene the game calls a PvP area, markers already up: the note from the scene's isPvp
+    H.S.sceneInfo = { isPvp = true }
+    H.advance(Toolbox.Overlays.PVP_EVERY + 1)
+    t.eq(loc():Find("loc_overlay").text, "Map: Places (2 places), hidden (PvP)")
+    H.S.sceneInfo = nil
+    H.advance(Toolbox.Overlays.PVP_EVERY + 1)
+    t.eq(loc():Find("loc_overlay").text, "Map: Places (2 places)")
+    -- no places to show: nothing said
+    H.boot()
+    H.S.sceneInfo = { isPvp = true }
+    H.clearLogs()
+    H.advance(Toolbox.Overlays.PVP_EVERY + 1)
+    t.ok(not H.logged("no add%-on markers"), "nothing of ours to hide")
+    H.S.sceneInfo = nil
+  end)
+
   t.test("the location strip names the shown overlay; arrows step: yours, Gathering, Fights, none", function()
     H.boot()
     H.chat("/tbx location on")

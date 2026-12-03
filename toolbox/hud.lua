@@ -1129,8 +1129,11 @@ function LOC.UpdateWater(scene)
   return true
 end
 
--- The overlay line's text: "Map: Iron Ore (4 places)", "Map: none (3 overlays)" or "Map: no overlays here".
-function LOC.OverlayLine()
+-- The overlay line's text: "Map: Iron Ore (4 places)", "Map: none (3 overlays)" or "Map: no overlays here"; with
+-- `hidden` (the game shows no add-on markers here: a PvP area, OV.MarkersHidden) the shown one's line says so,
+-- "Map: Fights (10 places), hidden (PvP)" (owner, 2026-12-03: the icons were missing with nothing saying why).
+LOC.HIDDEN_NOTE = ", hidden (PvP)"
+function LOC.OverlayLine(hidden)
   local OV = T.Overlays
   local n = #OV.List()
   if n == 0 then return LOC.NO_OVERLAYS end
@@ -1138,27 +1141,32 @@ function LOC.OverlayLine()
   if not ov then return "Map: none (" .. n .. " overlay" .. (n == 1 and "" or "s") .. ")" end
   local k = #OV.Places(ov)
   return "Map: " .. ov.name .. " (" .. k .. " place" .. (k == 1 and "" or "s") .. ")"
+    .. ((hidden and k > 0) and LOC.HIDDEN_NOTE or "")
 end
 
--- The most characters this scene's overlay line can take: its longest name with "(39 places)" (or the none line).
-function LOC.OverlayChars()
+-- The most characters this scene's overlay line can take: its longest name with "(39 places)" (or the none line),
+-- and the hidden note while it shows.
+function LOC.OverlayChars(hidden)
   local list = T.Overlays.List()
   local most = #LOC.NO_OVERLAYS
   if #list > 0 then most = #("Map: none (" .. #list .. " overlays)") end
-  local tail = #("Map: " .. " (" .. T.Overlays.SCENE_MAX .. " places)")
+  local tail = #("Map: " .. " (" .. T.Overlays.SCENE_MAX .. " places)") + (hidden and #LOC.HIDDEN_NOTE or 0)
   for _, ov in ipairs(list) do most = math.max(most, #ov.name + tail) end
   return most
 end
 
--- The overlay line, made again only when the overlays, the scene or the character changed.
+-- The overlay line, made again only when the overlays, the scene, the character or the markers' hiding changed.
 function LOC.UpdateOverlay()
   local line, chars = nil, 0
+  local hidden = T.Overlays.MarkersHidden()
+  if hidden then T.Overlays.TellHidden() end
   if locPrefs.overlay ~= false then
     local okRaw, raw = pcall(T.SceneRaw)
     local key = T.Overlays.version .. ">" .. tostring(okRaw and raw) .. ">" .. tostring(T.CharacterName())
+      .. ">" .. tostring(hidden)
     if key == locOv.key then return false end
     locOv.key = key
-    line, chars = LOC.OverlayLine(), LOC.OverlayChars()
+    line, chars = LOC.OverlayLine(hidden), LOC.OverlayChars(hidden)
   end
   if line == locOv.line and chars == locOv.chars then return false end
   local resized = (line == nil) ~= (locOv.line == nil) or chars ~= locOv.chars
@@ -1409,6 +1417,11 @@ local ovWrite = nil                   -- (below)
 local ovOld = nil                     -- an older form's saved value, until a write has converted it
 -- holdUntil: the location strip's arrows wait OV.STEP_SETTLE s after the last click before the markers follow
 local ovMarks = { raw = nil, who = nil, version = nil, retryAt = -math.huge, holdUntil = -math.huge }
+-- Markers hidden in a PvP area (the reference: nothing can be placed there and markers placed show nowhere while it
+-- is one; ShroudSetMapMarker's "pvp"): the scene's isPvp, read every OV.PVP_EVERY s, or OV.Sync's last refusal
+-- "pvp" in this scene (the player's own PvP flag, perhaps: the docs don't say). `told`: the scenes chat was told of.
+local ovPvp = { raw = nil, at = -math.huge, scene = false, refusedRaw = nil, told = {} }
+OV.PVP_EVERY = 5
 
 function OV.HasMarkers() return T.DailyDetail.HasMarkers() end
 
@@ -3026,11 +3039,46 @@ function OV.Sync()
     end
   end
   OV.markerFailed = refused
+  ovPvp.refusedRaw = refused and raw or nil
+  if refused == "pvp" then OV.TellHidden() end
   if refused then
     ovMarks.raw, ovMarks.retryAt = nil, T.Now() + OV.RETRY
   else
     ovMarks.retryAt = -math.huge
   end
+end
+
+-- True when the game shows no add-on map markers here (a PvP area; above). Cheap: the scene read every
+-- OV.PVP_EVERY s at most.
+local function readPvp()
+  local okInfo, info = pcall(ShroudGetSceneInfo)
+  return okInfo and T.Field(info, "isPvp") == true
+end
+function OV.MarkersHidden()
+  if not OV.HasMarkers() then return false end
+  local raw = hereRaw()
+  if not raw then return false end
+  if OV.markerFailed == "pvp" and ovPvp.refusedRaw == raw then return true end
+  local now = T.Now()
+  if ovPvp.raw ~= raw or now - ovPvp.at >= OV.PVP_EVERY then
+    ovPvp.raw, ovPvp.at = raw, now
+    ovPvp.scene = type(ShroudGetSceneInfo) == "function" and readPvp() or false
+  end
+  return ovPvp.scene
+end
+
+-- Says in chat, once a scene a session, why the map shows none of the shown overlay's places (or the run flags, the
+-- last death) here: only when there is something to show.
+function OV.TellHidden()
+  local raw = hereRaw()
+  if not raw or ovPvp.told[raw] then return end
+  local ov = OV.Shown()
+  local death = ovData.death
+  local runs = T.DailyDetail.MarkersIn and T.DailyDetail.MarkersIn(raw) or 0
+  if not ((ov and #OV.Places(ov) > 0) or (death and death.raw == raw) or runs > 0) then return end
+  ovPvp.told[raw] = true
+  T.Print("The game shows no add-on markers on the map in PvP areas, so your map overlay's places aren't drawn"
+    .. " here. They're kept, and show again once you're out of PvP.")
 end
 
 -- /toolbox overlay debug (owner, 2026-12-03: "Map: Fights (9 places)" on the location strip, no icons on the map):
@@ -3039,7 +3087,7 @@ function OV.DebugLines()
   local out = {}
   local raw = hereRaw()
   out[#out + 1] = "Scene: " .. tostring(raw) .. "; map markers " .. (OV.HasMarkers() and "available" or "MISSING")
-    .. "; last refusal: " .. tostring(OV.markerFailed)
+    .. "; last refusal: " .. tostring(OV.markerFailed) .. "; PvP area: " .. tostring(readPvp())
   local ov = OV.Shown()
   local places = ov and OV.Places(ov) or {}
   out[#out + 1] = "Shown: " .. (ov and (ov.name .. " (" .. #places .. " places, id " .. tostring(ov.id) .. ")")
