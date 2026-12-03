@@ -389,7 +389,9 @@ D.SECTIONS = {
       .. "it.",
     "The pin beside the scene's name opens the Map overlays window. A line names the map overlay shown in "
       .. "this scene (Map: Iron Ore, 4 places), and its arrows step through them: yours, then Gathering and "
-      .. "its kinds, then Fights and its creatures, then none (The overlay shown on the map, in settings)." },
+      .. "its kinds, then Fights and its creatures, then none (The overlay shown on the map, in settings). In a "
+      .. "PvP area the game shows no add-on markers on the map, so the line adds \"hidden (PvP)\": your places "
+      .. "are kept and show again once you're out of PvP." },
   { "Map overlays",
     "Sets of places you mark in a scene, shown on its map one set at a time: one for loot, one for "
       .. "gathering, one for vendors... Each scene has its own overlays (a place is only good on its own map), "
