@@ -39,7 +39,7 @@ and target under it: one strip, moved as one, with everything you watch in a fig
 settings window (**Toolbelt**), and tick **Only during combat** to have it
 appear only when you're fighting. Each bar also works on its own strip, and the game's own buff bar and
 health bars can be hidden while Toolbox's show. The health bars can be flat or shaded: Glossy, Glass, Soft, Satin,
-Raised or Sunken (Settings, General, Bar style).
+Raised or Sunken (Settings, Health bars or General: Bar style).
 
 ## Buff bar
 

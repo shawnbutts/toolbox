@@ -10,8 +10,8 @@ ones included).
 ### Added
 
 - Bar styles: the health bars (yours, your target's and your pet's) can be flat, as before, or shaded in their own
-  color inside a soft frame: Glossy, Glass, Soft, Satin, Raised or Sunken. Settings, General, Bar style (or
-  `/toolbox bars <style>`).
+  color inside a soft frame: Glossy, Glass, Soft, Satin, Raised or Sunken. Settings, Health bars or General: Bar
+  style (or `/toolbox bars <style>`).
 - The skill strip's training controls have a middle marker again, a gold square between the arrows: click it to set
   the skill to not training, so its level stays where it is (Maintain's place, which went in 1.11.0 when the game
   retired that mode). It has its own sound ("Skill set to not training" on the Sounds page). Needs a newer game client

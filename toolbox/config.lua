@@ -545,6 +545,11 @@ function C.VitalsSection()
       style = { marginTop = 6 }, onChange = function(_, v) V.SetShowBars(v) end },
     UI.Toggle{ id = "vitals_show_text", text = "Show numbers", value = V.GetShowText(),
       onChange = function(_, v) V.SetShowText(v) end },
+    dropdownRow("Bar style", { id = "vitals_bar_look", choices = C.LookChoices(),
+      value = T.Window.LookLabel(T.Window.GetLook()),
+      tooltip = "Flat, or shaded in the bar's own color: for these bars, your target's and your pet's (the same as"
+        .. " Settings, General, Bar style)",
+      onChange = function(_, v) T.Window.SetLook(v) end }),
     UI.Toggle{ id = "vitals_replace", text = "Replace the game's health bars", value = V.GetReplace(),
       enabled = V.CanReplace(),
       tooltip = V.CanReplace() and "Hides the health, focus and Vigor bars on the game's player frame while these"
@@ -1774,7 +1779,8 @@ local ALL_IDS = { "loc_show", "loc_facing", "loc_needle",
   "ln_show", "ln_vertical", "ln_combat", "ln_size", "ln_size_value", "ln_color", "ln_shade", "ln_shade_value",
   "ln_btn_xp", "ln_btn_xpdetail", "ln_btn_today", "ln_btn_loot", "ln_btn_combat", "ln_btn_notify",
   "ln_btn_location", "ln_btn_docs", "ln_btn_settings",
-  "font", "font_value", "spacing", "spacing_value", "bar_look", "xp_net", "xp_mode", "daily_mode", "show_xp",
+  "font", "font_value", "spacing", "spacing_value", "bar_look", "vitals_bar_look", "xp_net", "xp_mode",
+  "daily_mode", "show_xp",
   "show_daily_detail", "dd_values", "dd_each", "dd_values_msg", "dd_include", "dd_markers", "hover_popup",
   "hover_daily",
   "show_buffs", "buffs_combat_only", "buff_replace", "buff_dismiss", "buff_size", "buff_size_value",
@@ -2423,6 +2429,7 @@ function C.Sync()
   sliderValue("font", W.GetFont())
   sliderValue("spacing", W.GetSpacing())
   setValue("bar_look", W.LookLabel(W.GetLook()))
+  setValue("vitals_bar_look", W.LookLabel(W.GetLook()))
   setValue("xp_net", W.GetNet())
   setValue("show_xp", W.IsOpen())
   setValue("xp_mode", C.ModeOf(T.Compact))
