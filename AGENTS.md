@@ -218,7 +218,7 @@ into one if a new file is ever needed).
   through a uv of the bar's proportions times `W.LOOK_BIAS`). `W.SizeLookBar(handle, w, h, rotate)` resizes in place.
   A look change rebuilds their strips (`Hud.RebuildLooks`: vitals, target, pet, and buffs with the target in it).
   Used by the health bars, the target's (`tLooks`) and the pet's; the party, skill, aggro and XP bars stay flat (the
-  element budget). The picture is read only once a look is chosen; missing, the bars stay flat. Harness:
+  element budget: owner, 2026-12-04, declined the ~54 elements of trims XP, aggro and party bars would need). The picture is read only once a look is chosen; missing, the bars stay flat. Harness:
   `H.S.files["toolbox/bars.png"]` (set it after `H.boot`), `H.parentOf(e)`.
 - `compact.lua`: `Toolbox.Compact`, the **XP** window (id `toolbox_compact`, saved var `compact`), and the
   XP Detailed hover pop-up. XP Detailed keeps pinned (`IsOpen`, saved) apart from popped up (`IsPopup`).
