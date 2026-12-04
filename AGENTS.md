@@ -1408,6 +1408,24 @@ Rules learned the hard way; keep to them.
   effect icons and click to dismiss (API 49).
 - **1.10.0's party work** (confirmed 2026-10-30, the owner in game on an API 56 client, every `/toolbox api` group
   present): "party features look good".
+- **Glossy bars without pictures** (the owner's nine test rounds, 2026-12-04, `tmp/barstyles.lua`; not built yet):
+  - What the game does: a Bar takes `borderRadius`, `borderWidth` / `borderColor` and `backgroundColor`; a Bar pulled
+    up over another by a negative `marginTop` overlaps it, a negative `marginLeft` did NOT (the bar stopped short). A
+    Bar draws its empty track over what's below it even at value 0, which dimmed the bar under translucent layers
+    (red read as brown): give every layer `backgroundColor = "#00000000"`. A bar left uncovered between layers shows
+    as a bright line. Bars built from solid strips of fixed shades looked right too (round 2's "T", 7 strips of 2 px:
+    `#ffc2b8 #f79a8c #ec7564 #c8301f #bd2b1d #a52419 #861c13`), but ignore the skin and recolor strip by strip.
+  - The look: no background; the bar rounded (`borderRadius` 7 at 14 px) in a slot (a Row: `padding` 1,
+    `backgroundColor` `#00000060`, `borderWidth` 1, `borderColor` `#ffffff30`, radius 8), the bar in its theme
+    color with translucent layers over it, each following the value, so a color change is one `SetColor`.
+  - Full size (14 px), the pick for the element budget, "5cs" (8 elements a bar): layers `{ color, top, height }` =
+    `#ffffff80` 0 2, `#ffffff33` 2 4, `#0000001a` 6 3, `#00000033` 9 2, `#00000052` 11 3 (no gap anywhere).
+    Closest to T, "1h" (10 a bar): `#ffffff80` 0 2, `#ffffff40` 2 2, `#ffffff14` 4 2, `#0000001a` 6 2, `#0000002e`
+    8 2, `#00000040` 10 2, `#00000052` 12 2.
+  - Small (8 px), "10h" (6): `#ffffff40` 0 2, `#00000050` 4 2, `#00000073` 6 2, slot radius 5.
+  - The edge drawn by the bar itself instead of the slot ("5c", one element less, layers 1 px inside the border)
+    looked the same. Both forms leave a short dark space between the edge and the fill's left end; smaller corners,
+    full-width layers and no dark fill behind didn't close it.
 - **Louder sounds** (confirmed 2026-10-07): the +7.5 dB .ogg files, the halved saved volume and the per-sound
   volume sliders work in game.
 - Confirmed working as built: replace / dismiss the game's buff bar, grouping, the Toolbelt, the mirrored
