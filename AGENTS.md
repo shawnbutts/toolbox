@@ -210,7 +210,7 @@ into one if a new file is ever needed).
   style comes from `Toolbox.Window.TextStyle{...}`; `ApplyText()` re-applies font and spacing.
   `Toolbox.Window.HudMover` is shared by every HUD strip's position commands.
   Bar styles (owner, 2026-12-04; "Bar looks" under Game behaviour): `W.LOOKS` (flat and six looks, setting `look`,
-  Settings General `bar_look`, `/toolbox bars <style>`). `W.LookBar(spec)` makes a bar in the look in use and returns
+  Settings General `bar_look` and Health bars `vitals_bar_look`, `/toolbox bars <style>`). `W.LookBar(spec)` makes a bar in the look in use and returns
   a handle `{ el (add / show / hide this), bar (SetValue / SetColor), pic }`: flat, `el` is the Bar; else a slot
   Column (`W.LOOK_EDGE` each side, so callers add `2 * W.LookEdge()` to widths: `V.Metrics`' `m.edge`, `PE.Metrics`)
   holding the bar and `toolbox/bars.png` over it (`W.LookUV`: the look's full or small band, `W.LOOK_SMALL_BELOW`,
