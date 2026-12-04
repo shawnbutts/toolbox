@@ -1408,7 +1408,20 @@ Rules learned the hard way; keep to them.
   effect icons and click to dismiss (API 49).
 - **1.10.0's party work** (confirmed 2026-10-30, the owner in game on an API 56 client, every `/toolbox api` group
   present): "party features look good".
-- **Glossy bars without pictures** (the owner's nine test rounds, 2026-12-04, `tmp/barstyles.lua`; not built yet):
+- **Bar looks: one picture over the bar** (the owner's 18 test rounds, 2026-12-04, `tmp/barstyles.lua`; DECIDED, not
+  built yet; for 1.13.0): the bar rounded `borderRadius` 3 in a slot that is itself the Column holding the bar and
+  one Image over it (`marginTop` = -height; `padding` 1, `backgroundColor` `#00000060`, `borderWidth` 1, `borderColor`
+  `#ffffff30`, radius 4): 3 elements a bar (plain: 1). The picture is `art/gloss.py`'s sheet: six looks (glossy,
+  glass, soft, satin, raised, sunken; the owner kept all six, plus Flat = today's bar), each a full-size and a small
+  band of 1024 x 16, white and black only, so one picture serves every color and a color change stays one
+  `SetColor`. It glosses the whole bar, the empty part too ("a glass tube"; the owner liked it). What the game does
+  with pictures: it keeps a picture's proportions (fits it in its box, centered: a 256 x 32 picture drew 112 px wide
+  on a 160 x 14 bar) and clamps uv to the texture (no repeat). So the band is the same all the way across, shown
+  through a uv rectangle of the bar's proportions times 1.01 (a hair wider: it then fills the width and loses a
+  sliver of height; a hair narrower fell short in width at some sizes); 1024 wide fits up to 64:1. Rounded caps as
+  separate pictures (rounds 11-17) left seams between the pieces at some sizes and UI scales: dropped.
+- **Glossy bars without pictures** (the owner's first nine test rounds, 2026-12-04; superseded by the picture above,
+  kept in case it's needed):
   - What the game does: a Bar takes `borderRadius`, `borderWidth` / `borderColor` and `backgroundColor`; a Bar pulled
     up over another by a negative `marginTop` overlaps it, a negative `marginLeft` did NOT (the bar stopped short). A
     Bar draws its empty track over what's below it even at value 0, which dimmed the bar under translucent layers
