@@ -429,12 +429,15 @@ end
 -- size a character, plus W.CHOICE_ARROW for the arrow), at most `cap` (W.CHOICES_MAX: a long recipe or effect name
 -- mustn't push a window's buttons out). The dropdown draws in the theme's font, not the General text size (review
 -- 68): measured at the larger of the two, and set again when the General size changes (W.ApplyText, W.RefitChoices).
-W.CHOICE_CHAR, W.CHOICE_ARROW, W.CHOICES_MAX = 0.7, 28, 300
+-- At least W.CHOICES_MIN (owner, 2026-12-04: the Bar style dropdown, 79 px for "Glossy", showed its choice one letter
+-- a line in game; the ones that worked were all wider, "HUD strip" about 104 px).
+W.CHOICE_CHAR, W.CHOICE_ARROW, W.CHOICES_MAX, W.CHOICES_MIN = 0.7, 28, 300, 110
 function W.ChoicesWidth(choices, cap)
   local longest = 0
   for _, c in ipairs(choices) do longest = math.max(longest, #tostring(c)) end
   local font = math.max(W.GetFont(), W.FONT_DEFAULT)
-  return math.min(math.ceil(longest * font * W.CHOICE_CHAR) + W.CHOICE_ARROW, cap or W.CHOICES_MAX)
+  local w = math.max(math.ceil(longest * font * W.CHOICE_CHAR) + W.CHOICE_ARROW, W.CHOICES_MIN)
+  return math.min(w, cap or W.CHOICES_MAX)
 end
 
 local fitted = setmetatable({}, { __mode = "k" })   -- dropdown -> { choices, cap }, for W.RefitChoices
