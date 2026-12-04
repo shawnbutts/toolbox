@@ -42,7 +42,8 @@ This file holds current facts and rules; the history behind them is in git (`git
   dropdown left to size itself is as wide as its value, and its open list cut a longer choice off (the planner's Show
   list, owner 2026-10-23; the Loot Tracker's, 2026-10-27). They set `minWidth` from the longest choice
   (`W.ChoicesWidth`: `W.CHOICE_CHAR` of the larger of the General and theme text sizes a character, plus
-  `W.CHOICE_ARROW`, at most `W.CHOICES_MAX`, 300), again on a text size change (`W.RefitChoices`). test_config walks
+  `W.CHOICE_ARROW`, at least `W.CHOICES_MIN`, 110, at most `W.CHOICES_MAX`, 300; owner 2026-12-04: a 79 px Bar style
+  dropdown showed its choice one letter a line), again on a text size change (`W.RefitChoices`). test_config walks
   every window's dropdowns.
 - **Read a UI element's state with its getters** (`GetText`, `GetValue`, `IsVisible`, `IsEnabled`...), never its
   fields: in game an element is a game object ("cannot access field text of userdata<Shroud.UI.Label>",
