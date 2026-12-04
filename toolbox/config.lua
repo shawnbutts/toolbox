@@ -305,6 +305,13 @@ function C.LookChoices()
   return out
 end
 
+-- The Bar style dropdowns' width: fixed, and never squeezed by the row (owner, 2026-12-04: in game the box showed its
+-- choice one letter a line).
+function C.LookDropStyle()
+  local w = T.Window.ChoicesWidth(C.LookChoices())
+  return { width = w, minWidth = w, flexShrink = 0 }
+end
+
 function C.GeneralSection()
   local W = T.Window
   return UI.Column{ children = {
@@ -327,6 +334,7 @@ function C.GeneralSection()
       .. " others add shading over it, in the bar's own color (a soft frame around it too).",
       class = "dim", style = { whiteSpace = "wrap", marginTop = 6 } },
     dropdownRow("Bar style", { id = "bar_look", choices = C.LookChoices(), value = W.LookLabel(W.GetLook()),
+      style = C.LookDropStyle(),
       tooltip = "Flat, Glossy, Glass, Soft, Satin, Raised or Sunken (/" .. T.commands[1] .. " bars <style>)",
       onChange = function(_, v) W.SetLook(v) end }),
     heading("Also for all of Toolbox"),
@@ -546,7 +554,7 @@ function C.VitalsSection()
     UI.Toggle{ id = "vitals_show_text", text = "Show numbers", value = V.GetShowText(),
       onChange = function(_, v) V.SetShowText(v) end },
     dropdownRow("Bar style", { id = "vitals_bar_look", choices = C.LookChoices(),
-      value = T.Window.LookLabel(T.Window.GetLook()),
+      value = T.Window.LookLabel(T.Window.GetLook()), style = C.LookDropStyle(),
       tooltip = "Flat, or shaded in the bar's own color: for these bars, your target's and your pet's (the same as"
         .. " Settings, General, Bar style)",
       onChange = function(_, v) T.Window.SetLook(v) end }),
