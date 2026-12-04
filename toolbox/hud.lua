@@ -439,6 +439,31 @@ function Hud.Rebuild(key)
   Hud.Build(true)
 end
 
+-- The bar look changed (General page, T.Window.SetLook): rebuilds the strips whose bars use it (the health bars, the
+-- target, the pet; the buff bar's when the target is one of its rows). One full build when any of them is glued.
+Hud.LOOK_KEYS = { "vitals", "target", "pet" }
+function Hud.RebuildLooks()
+  local keys = {}
+  for _, k in ipairs(Hud.LOOK_KEYS) do keys[#keys + 1] = k end
+  if T.Target and T.Target.inBuffBar then keys[#keys + 1] = "buffs" end
+  for _, key in ipairs(keys) do
+    if gluedHere(key) then
+      Hud.Build()
+      return
+    end
+  end
+  for _, key in ipairs(keys) do
+    local frame = frames[key]
+    if frame then
+      pcall(function() frame:Destroy() end)
+      dropOverlay(key)
+      unbuilt(key)
+      frames[key], contents[key], sized[frame], gripped[key] = nil, nil, nil, nil
+    end
+  end
+  Hud.Build(true)
+end
+
 -- The player locked or unlocked the HUD (API 58; `locked` as the game passed it, else read again): every built strip's
 -- grip room is set in place and the strips resized. Nothing is rebuilt.
 function Hud.OnLockChanged(locked)

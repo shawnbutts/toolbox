@@ -37,10 +37,11 @@ D.SECTIONS = {
     "The menu, the column of gold buttons at the top left, opens any Toolbox window with one click (see "
       .. "Menu). Its Settings button (or Ctrl+;) opens the settings window: tick what you want on screen. Its "
       .. "Settings dropdown picks a category: General (first: the text size and line spacing of every window "
-      .. "and strip), Toolbelt (the quickest start: your buffs, health bars, consumables and gear in one "
-      .. "strip), XP & Loot, Crafting, Buffs, Consumables & gear, Health bars, Party, Combat, Skill activity, "
-      .. "Map & location, Notifications, Sounds, Notification sounds, HUD layout (the strips' positions; the "
-      .. "location strip's is on Map & location) and Menu, setups, backup & reset.",
+      .. "and strip, and the Bar style of the health bars), Toolbelt (the quickest start: your buffs, health "
+      .. "bars, consumables and gear in one strip), XP & Loot, Crafting, Buffs, Consumables & gear, Health "
+      .. "bars, Party, Combat, Skill activity, Map & location, Notifications, Sounds, Notification sounds, HUD"
+      .. " layout (the strips' positions; the location strip's is on Map & location) and Menu, setups, backup "
+      .. "& reset.",
     "Can't find a setting? Type in the Search box under it (sound, size, target...) and pick a result: "
       .. "its page opens with that part at the top (Show the whole page brings back the rest) and the setting "
       .. "blinks. Options that do nothing while their feature is off are greyed out. Everything is saved per "

@@ -394,6 +394,10 @@ red and blue when the bars are off), and the numbers can sit on a **Dark** or **
 your UI theme, so they follow your skin: Dark is the theme's `inset` look, Light a panel in the
 theme's text colour with dark numbers on it.
 
+**Bar style** (Settings, General; `/toolbox bars <style>`): Flat, the plain bar, or a look shaded over it in
+the bar's own color, in a soft frame: **Glossy**, **Glass**, **Soft**, **Satin**, **Raised** or **Sunken**. For your
+health, focus and Vigor bars, your target's and your pet's.
+
 **In the Toolbelt**: "In Toolbelt" for the health bars on the settings' Toolbelt page puts the health, focus and Vigor bars and the buffs in a single HUD strip
 (health bars on the left, buffs on the right) with one grip and one position; either part's Position
 buttons move it. The Toolbelt's position and the bars' own strip are remembered

@@ -203,9 +203,10 @@ local function metrics(bars, text, bg)
   }
   local hasBg = bg.class or bg.color or bg.shade
   m.pad = hasBg and math.max(2, math.floor(3 * f + 0.5)) or 0   -- room around the text on a background
-  if not bars then m.barW, m.gap = 0, 0 end
+  m.edge = T.Window.LookEdge()          -- a bar look's slot, each side (0 flat): the bar keeps its own size inside
+  if not bars then m.barW, m.gap, m.edge = 0, 0, 0 end
   if not text then m.textW, m.gap, m.pad = 0, 0, 0 end
-  m.contentW = m.barW + m.gap + m.textW + 2 * m.pad
+  m.contentW = m.barW + 2 * m.edge + m.gap + m.textW + 2 * m.pad
   return m
 end
 
@@ -221,7 +222,7 @@ end
 -- background's name.
 function V.MetricsFor(bars, text, bgName) return metrics(bars, text, V.BackgroundNamed(bgName)) end
 
-local function barStyle(m) return { width = m.barW, height = m.barH } end
+local looks = {}             -- each bar's T.Window.LookBar handle, by key
 -- Colours for a bar and its number, normal or in the "flash" half of a low-value flash.
 -- Numbers: dark on the Light panel; the bar's colour when the bars are hidden (so health and
 -- focus can still be told apart); otherwise the theme's text colour.
@@ -274,10 +275,11 @@ function V.BuildContent()
   local m = V.Metrics()
   local rows = {}
   for _, bar in ipairs(V.BARS) do
+    looks[bar.key] = T.Window.LookBar({ id = bar.key .. "_bar", color = bar.color, tooltip = bar.label,
+      w = m.barW, h = m.barH, visible = showBars() })
     rows[#rows + 1] = UI.Row{ id = bar.key .. "_row", visible = not bar.vigor or vigorShown(),
       style = { alignItems = "center", marginBottom = m.rowGap }, children = {
-      UI.Bar{ id = bar.key .. "_bar", value = 0, color = bar.color, tooltip = bar.label, style = barStyle(m),
-        visible = showBars() },
+      looks[bar.key].el,
       UI.Row{ id = bar.key .. "_wrap", style = wrapStyle(m), visible = showText(), children = {
         UI.Label{ id = bar.key .. "_text", text = "", class = V.NumberClass(background()), style = textStyle(m, bar),
           tooltip = bar.label },
@@ -287,7 +289,7 @@ function V.BuildContent()
   content = UI.Column{ id = "vitals", children = rows }
   el, shown = {}, {}
   for _, bar in ipairs(V.BARS) do
-    el[bar.key .. "_bar"] = content:Find(bar.key .. "_bar")
+    el[bar.key .. "_bar"] = looks[bar.key].bar
     el[bar.key .. "_text"] = content:Find(bar.key .. "_text")
     el[bar.key .. "_wrap"] = content:Find(bar.key .. "_wrap")
     el[bar.key .. "_row"] = content:Find(bar.key .. "_row")
@@ -300,6 +302,7 @@ end
 -- For Toolbox.Hud: the strip was destroyed; V.Tick skips the bars until BuildContent runs again.
 function V.Unbuilt()
   content, vigorRowShown = nil, nil
+  looks = {}
 end
 
 -- The health and focus rows' heights as laid out (GetSize; nil before the first layout or unbuilt).
@@ -528,8 +531,8 @@ local function applySize()
   if not content then return end
   local m = V.Metrics()
   for _, bar in ipairs(V.BARS) do
-    el[bar.key .. "_bar"]:SetStyle(barStyle(m))
-    el[bar.key .. "_bar"]:SetVisible(showBars())
+    T.Window.SizeLookBar(looks[bar.key], m.barW, m.barH)
+    looks[bar.key].el:SetVisible(showBars())
     el[bar.key .. "_text"]:SetStyle(textStyle(m, bar))
     el[bar.key .. "_wrap"]:SetStyle(wrapStyle(m))
     el[bar.key .. "_wrap"]:SetVisible(showText())
@@ -724,6 +727,7 @@ local function defaultPrefs()
 end
 local tprefs = defaultPrefs()
 local tContent, tInfo, tHealth, tFocus = nil, nil, nil, nil
+local tLooks = {}            -- the two bars' T.Window.LookBar handles (health, focus): show / hide and size them
 local tText = {}             -- [1] health, [2] focus: { wrap = Row, label = Label }
 local tName = nil            -- the name line above the bars (TG.NameShown)
 local tBody = nil            -- mirrored: the row under the name line (the icons and the bars)
@@ -955,7 +959,7 @@ local function infoLayout(s)
     L.line, L.rowGap = m.line, m.rowGap
     L.contentW = m.contentW                      -- the bars and numbers shown, side by side (0: neither)
     -- each bar's row: a text line high with numbers, else the bar (2 px apart, as before)
-    L.rowH = tprefs.numbers and m.line or m.barH
+    L.rowH = tprefs.numbers and m.line or (m.barH + 2 * m.edge)
     L.rowGapIn = tprefs.numbers and m.rowGap or 2
     -- the name line above the bars: a text line and a row gap (the bars block's width; at least 8 characters)
     L.nameH = TG.NameShown() and (m.line + L.rowGapIn) or 0
@@ -977,9 +981,6 @@ local function infoLayout(s)
   return L
 end
 
-local function barStyleT(w, h, below)
-  return { width = w, height = h, minHeight = h, maxHeight = h, marginBottom = below or 0 }
-end
 
 -- Applies infoLayout to the built bars block (at build, and when a size changes).
 local tBlockW, tBlockH = 0, 0
@@ -1052,7 +1053,7 @@ local function styleInfo(s)
   tInfoCells = L.cells
   styleNumbers(L.m)
   styleName(L)
-  T.SetVisible(tHealth, tprefs.bars)
+  T.SetVisible(tLooks[1].el, tprefs.bars)
   T.SetVisible(tText[1].wrap, tprefs.numbers)
   if tLeft then
     tBlockW, tBlockH = L.blockW, L.blockH
@@ -1060,10 +1061,9 @@ local function styleInfo(s)
     for _, r in ipairs(tRows) do
       r:SetStyle{ width = L.w, height = L.line, minHeight = L.line, maxHeight = L.line, marginBottom = L.rowGap }
     end
-    local bar = barStyleT(L.barW, L.hBar, 0)
-    bar.rotate = 180                             -- fills from the right: a mirror of the player's bars
-    tHealth:SetStyle(bar)
-    tFocus:SetStyle(bar)
+    -- turned 180: fills from the right, a mirror of the player's bars
+    T.Window.SizeLookBar(tLooks[1], L.barW, L.hBar, 180)
+    T.Window.SizeLookBar(tLooks[2], L.barW, L.hBar, 180)
     if tContent then tContent:SetStyle{ width = tBlockW, minWidth = tBlockW, height = tBlockH, minHeight = tBlockH } end
     if tBody then tBody:SetStyle{ width = tBlockW, minWidth = tBlockW } end
     tRowH, tSyncUntil = {}, T.Now() + TG.SYNC_FOR  -- measure the health bars' rows again
@@ -1076,8 +1076,8 @@ local function styleInfo(s)
   for i, r in ipairs(tRows) do
     r:SetStyle{ height = L.rowH, minHeight = L.rowH, maxHeight = L.rowH, marginBottom = i == 1 and L.rowGapIn or 0 }
   end
-  tHealth:SetStyle(barStyleT(L.barW, L.hBar, 0))
-  tFocus:SetStyle(barStyleT(L.barW, L.fBar, 0))
+  T.Window.SizeLookBar(tLooks[1], L.barW, L.hBar)
+  T.Window.SizeLookBar(tLooks[2], L.barW, L.fBar)
   if tContent then tContent:SetStyle{ height = L.h, minHeight = L.h } end
 end
 
@@ -1089,8 +1089,10 @@ function TG.BuildRow()
   -- the tooltip). Mirrored = the fixed mirrored block: left of the health bars in the Toolbelt, or the
   -- whole own strip.
   tLeft = (tBelow and TG.Mirrored()) or (not TG.Glued() and tprefs.mirror == true)
-  tHealth = UI.Bar{ id = "target_health", value = 0, color = "@red" }
-  tFocus = UI.Bar{ id = "target_focus", value = 0, color = "@blue", visible = false }
+  local m0 = V.MetricsFor(tprefs.bars, tprefs.numbers, tprefs.bg)
+  tLooks = { T.Window.LookBar({ id = "target_health", color = "@red", w = m0.barW, h = m0.barH }),
+    T.Window.LookBar({ id = "target_focus", color = "@blue", w = m0.barW, h = m0.barH, visible = false }) }
+  tHealth, tFocus = tLooks[1].bar, tLooks[2].bar
   tText = {}
   for i, key in ipairs({ "health", "focus" }) do
     local label = UI.Label{ id = "target_" .. key .. "_text", text = "", class = "text" }
@@ -1098,7 +1100,7 @@ function TG.BuildRow()
                                                children = { label } } }
   end
   tRows = {}
-  local bars = { tHealth, tFocus }
+  local bars = { tLooks[1].el, tLooks[2].el }
   for i = 1, 2 do
     local kids = { bars[i], tText[i].wrap }
     if tLeft then kids = { tText[i].wrap, bars[i] } end            -- mirrored: the number outside
@@ -1151,7 +1153,7 @@ end
 -- For Toolbox.Hud (and BB.Unbuilt when in the Toolbelt): the row was destroyed; the poll skips it.
 function TG.Unbuilt()
   tContent, tInfo, tHealth, tFocus, tHint, tName, tBody, TG.inBuffBar = nil, nil, nil, nil, nil, nil, nil, false
-  tSlots, tRows, tText, tShownCount = {}, {}, {}, nil
+  tSlots, tRows, tText, tShownCount, tLooks = {}, {}, {}, nil, {}
 end
 
 function TG.ContentSize()
@@ -1310,7 +1312,7 @@ function TG.Poll(force)
     T.SetValue(tHealth, fill)
     local fcur, fmax = ShroudGetTargetCurrentFocus(), ShroudGetTargetMaxFocus()
     local hasFocus = type(fmax) == "number" and fmax > 0 and type(fcur) == "number"
-    T.SetVisible(tFocus, hasFocus and tprefs.bars)
+    T.SetVisible(tLooks[2].el, hasFocus and tprefs.bars)
     T.SetVisible(tText[2].wrap, hasFocus and tprefs.numbers)
     local ffill = hasFocus and math.max(0, math.min(1, fcur / fmax)) or 0
     if hasFocus then T.SetValue(tFocus, ffill) end
@@ -1336,7 +1338,7 @@ function TG.Poll(force)
   else
     for j = 1, #tList do tList[j] = nil end
     T.SetValue(tHealth, 0)
-    T.SetVisible(tFocus, false)
+    T.SetVisible(tLooks[2].el, false)
     T.SetVisible(tText[2].wrap, false)
     T.SetText(tText[1].label, "--")
     TG.Flash(1, T.Now() < tPreviewUntil and math.floor(T.Now() / TG.FLASH_HALF) % 2 == 1)   -- Test flash
@@ -3608,7 +3610,8 @@ function PE.Metrics()
   local m = { font = font, line = line, size = size, gap = math.max(3, math.floor(font / 3)), barW = PE.BAR_W,
               barH = math.max(6, math.floor(line * 0.6 + 0.5)), nameW = math.ceil(font * 0.6 * PE.NAME_CHARS),
               pctW = math.ceil(font * 2.6) }
-  m.headW = m.nameW + m.gap + m.barW + m.gap + m.pctW
+  m.edge = T.Window.LookEdge()                 -- a bar look's slot each side (0 flat)
+  m.headW = m.nameW + m.gap + m.barW + 2 * m.edge + m.gap + m.pctW
   return m
 end
 
@@ -3629,8 +3632,8 @@ function PE.BuildContent()
       UI.Row{ style = { alignItems = "center", height = m.line, minHeight = m.line, maxHeight = m.line }, children = {
         UI.Label{ id = "pe_name", text = PE.HINT, class = "text", style = T.Window.TextStyle({ width = m.nameW,
           marginLeft = 0, marginRight = 0, whiteSpace = "nowrap" }, m.font, 1) },
-        UI.Bar{ id = "pe_hp", value = 0, color = "@red", style = { width = m.barW, height = m.barH,
-          marginLeft = m.gap } },
+        T.Window.LookBar({ id = "pe_hp", color = "@red", w = m.barW, h = m.barH,
+          place = { marginLeft = m.gap } }).el,
         UI.Label{ id = "pe_pct", text = "", class = "text", style = T.Window.TextStyle({ width = m.pctW,
           marginLeft = m.gap, marginRight = 0, whiteSpace = "nowrap", textAlign = "right" }, m.font, 1) },
       } },

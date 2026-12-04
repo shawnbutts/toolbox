@@ -1346,6 +1346,23 @@ add("font", "set the text size of the windows and text strips, 9-32 (no number: 
   end
 end)
 
+-- The health bars' style (T.Window.LOOKS; Settings, General: Bar style).
+add("bars", "the health bars' style: flat, glossy, glass, soft, satin, raised or sunken (none: show it)",
+  function(rest)
+  local names = {}
+  for i, l in ipairs(T.Window.LOOKS) do names[i] = l.key end
+  if rest == "" then
+    T.Print("Bar style is " .. T.Window.LookLabel(T.Window.GetLook()) .. ". Use /" .. T.commands[1] .. " bars <"
+      .. table.concat(names, "|") .. "> (or Settings, General: Bar style).")
+  elseif T.Window.SetLook(rest:lower()) then
+    local inUse = T.Window.LookInUse() or "flat"
+    T.Print("Bar style set to " .. T.Window.LookLabel(T.Window.GetLook()) .. "."
+      .. ((inUse ~= T.Window.GetLook()) and " (Its picture didn't load, so the bars stay flat.)" or ""))
+  else
+    T.Print("Bar style must be one of: " .. table.concat(names, ", ") .. ".")
+  end
+end)
+
 -- "Line spacing is 2: lines should be 16 px; in XP they measure 16 px."
 local function spacingReport(prefix)
   local W = T.Window
