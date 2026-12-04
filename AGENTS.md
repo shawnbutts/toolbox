@@ -158,7 +158,7 @@ container are in CONTRIBUTING.md.
 ## Layout
 
 `toolbox/` is the shipped package: `manifest.json`, `*.lua`, `README.md` (the store readme), `icon.png`,
-`clock.png` and the `.ogg` sounds, flat. Nothing else, or the build fails. `manifest.json` `files` is the
+`clock.png`, `launcher.png`, `skillmarks.png`, `bars.png` and the `.ogg` sounds, flat. Nothing else, or the build fails. `manifest.json` `files` is the
 load order: core, xp, hover, ui, compact, daily, dailydetail, sounds, hud, buffbar, vitals, combat,
 changelog, docs, skills, config. Later files may use earlier ones at top level; earlier ones only use later ones
 inside functions. The package allows 16 Lua files and has 16: add code to an existing file (or fold skills.lua
@@ -209,6 +209,16 @@ into one if a new file is ever needed).
   the session's start, `XP.SpentPartial`, review 82), level, ETA and a last-hour chart (one element per column). Every text label's
   style comes from `Toolbox.Window.TextStyle{...}`; `ApplyText()` re-applies font and spacing.
   `Toolbox.Window.HudMover` is shared by every HUD strip's position commands.
+  Bar styles (owner, 2026-12-04; "Bar looks" under Game behaviour): `W.LOOKS` (flat and six looks, setting `look`,
+  Settings General `bar_look`, `/toolbox bars <style>`). `W.LookBar(spec)` makes a bar in the look in use and returns
+  a handle `{ el (add / show / hide this), bar (SetValue / SetColor), pic }`: flat, `el` is the Bar; else a slot
+  Column (`W.LOOK_EDGE` each side, so callers add `2 * W.LookEdge()` to widths: `V.Metrics`' `m.edge`, `PE.Metrics`)
+  holding the bar and `toolbox/bars.png` over it (`W.LookUV`: the look's full or small band, `W.LOOK_SMALL_BELOW`,
+  through a uv of the bar's proportions times `W.LOOK_BIAS`). `W.SizeLookBar(handle, w, h, rotate)` resizes in place.
+  A look change rebuilds their strips (`Hud.RebuildLooks`: vitals, target, pet, and buffs with the target in it).
+  Used by the health bars, the target's (`tLooks`) and the pet's; the party, skill, aggro and XP bars stay flat (the
+  element budget). The picture is read only once a look is chosen; missing, the bars stay flat. Harness:
+  `H.S.files["toolbox/bars.png"]` (set it after `H.boot`), `H.parentOf(e)`.
 - `compact.lua`: `Toolbox.Compact`, the **XP** window (id `toolbox_compact`, saved var `compact`), and the
   XP Detailed hover pop-up. XP Detailed keeps pinned (`IsOpen`, saved) apart from popped up (`IsPopup`).
 - `hover.lua`: `Toolbox.Hover.New{...}`, a trigger window + pop-up controller (keys `t:<el>` / `p:<el>`).
@@ -699,7 +709,9 @@ into one if a new file is ever needed).
   arpeggio into a ringing chord, and skill_down, sinking "wah wah" notes, and skill_train /
   skill_unlearn, two quick notes up and down, belong to skills.lua; block, parry and
   dodge, a thud, a clash and a whoosh, to combat.lua's shout), `launcher.py` (-> `toolbox/launcher.png`: the
-  menu's ten button pictures (in `LN.BUTTONS` order), white line art with a dark edge, tinted in game). Re-encoding changes the bytes even when the audio is the same:
+  menu's ten button pictures (in `LN.BUTTONS` order), white line art with a dark edge, tinted in game), `gloss.py` (-> `toolbox/bars.png`: the bar styles' shading, white
+and black only, a full-size and a small band a look, 1024 x 16; keep its LOOKS in step with `W.LOOKS`; standard library
+only, `python3 art/gloss.py [out]`). Re-encoding changes the bytes even when the audio is the same:
   `git checkout` an .ogg you didn't mean to change. A player's own `Lua/toolbox_<name>` sounds win.
   Effect sounds (owner, 2026-10-08): a player's file per buff / debuff, for when you get it ("get": a debuff's
   landing, or a buff appearing outside the settling, `timers` empty) and / or when it's about to run out ("end": the
@@ -790,7 +802,7 @@ character" sentinel.
 | Key | Shape |
 | --- | --- |
 | `session` | see the header comment of `xp.lua` (format `v = 1`); also `skills`, `deaths` (counts) |
-| `window` | `{ open = bool, x = number, y = number, font = 9..32, spacing = 0..12, net = bool }` (net: subtract XP lost) |
+| `window` | `{ open = bool, x = number, y = number, font = 9..32, spacing = 0..12, net = bool, look = a T.Window.LOOKS key (the bar style; absent: "flat") }` (net: subtract XP lost) |
 | `compact` | `{ shade = 0..90 (% black behind the HUD strip; default T.SHADE_DEFAULT, 60, every strip alike), open = bool, x = number, y = number, hover = bool, hud = bool, compact = bool, hx, hy }` (hx/hy: the HUD strip; compact: an API 19 compact window) |
 | `daily` | see the header comment of `daily.lua` (format `v = 1`) |
 | `daily_window` | `{ shade = 0..90 (% black behind the HUD strip; default T.SHADE_DEFAULT, 60, every strip alike), open = bool, x = number, y = number, hover = bool, hud = bool, compact = bool, hx, hy }` |
@@ -1408,8 +1420,8 @@ Rules learned the hard way; keep to them.
   effect icons and click to dismiss (API 49).
 - **1.10.0's party work** (confirmed 2026-10-30, the owner in game on an API 56 client, every `/toolbox api` group
   present): "party features look good".
-- **Bar looks: one picture over the bar** (the owner's 18 test rounds, 2026-12-04, `tmp/barstyles.lua`; DECIDED, not
-  built yet; for 1.13.0): the bar rounded `borderRadius` 3 in a slot that is itself the Column holding the bar and
+- **Bar looks: one picture over the bar** (the owner's 18 test rounds, 2026-12-04, `tmp/barstyles.lua`; BUILT the same
+  day for 1.13.0, ui.lua's `W.LookBar` below; in game to check): the bar rounded `borderRadius` 3 in a slot that is itself the Column holding the bar and
   one Image over it (`marginTop` = -height; `padding` 1, `backgroundColor` `#00000060`, `borderWidth` 1, `borderColor`
   `#ffffff30`, radius 4): 3 elements a bar (plain: 1). The picture is `art/gloss.py`'s sheet: six looks (glossy,
   glass, soft, satin, raised, sunken; the owner kept all six, plus Flat = today's bar), each a full-size and a small

@@ -2474,6 +2474,8 @@ function H.setDead(dead)
   S.char.dead = dead == true
   return H.callback("ShroudOnDeathChanged", dead == true)
 end
+-- The element holding e (nil for a frame or window, or one never added).
+function H.parentOf(e) return PARENT[e] end
 -- The target row (own strip, or in the Toolbelt).
 function H.targetRow()
   for _, id in ipairs({ "toolbox_target", "toolbox_buffs", "toolbox_hud" }) do

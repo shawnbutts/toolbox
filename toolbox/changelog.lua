@@ -6,6 +6,7 @@
 Toolbox.CHANGELOG = {
   { "version", "Unreleased" },
   { "section", "Added" },
+  { "item", "Bar styles: the health bars (yours, your target's and your pet's) can be flat, as before, or shaded in their own color inside a soft frame: Glossy, Glass, Soft, Satin, Raised or Sunken. Settings, General, Bar style (or /toolbox bars <style>)." },
   { "item", "The skill strip's training controls have a middle marker again, a gold square between the arrows: click it to set the skill to not training, so its level stays where it is (Maintain's place, which went in 1.11.0 when the game retired that mode). It has its own sound (\"Skill set to not training\" on the Sounds page). Needs a newer game client (Lua API 27)." },
   { "item", "In a PvP area, where the game shows no add-on markers on the map, the location strip's map line says so (\"Map: Fights (hidden: PvP)\") and chat tells you once a scene; your places are kept and show again outside PvP." },
   { "item", "/toolbox overlay debug says what the map markers get: the scene, the shown overlay and its places, the last refusal, a sync done at once with the game's answer, and the markers the game lists for Toolbox there." },

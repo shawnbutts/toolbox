@@ -13,7 +13,8 @@ first and last rows copied twice above and below it (so the game's smoothing at 
 itself): 20 rows a band. Look n (0-based, in LOOKS order) is band 2n (full) and 2n + 1 (small):
   uv = { 0, (band * 20 + 2) / height, (w / h) * 16 / 1024 * 1.01, 16 / height }
 
-Standard library only. Usage: python3 art/gloss.py [out.png]   (default: tmp/barstyles_gloss.png, for the test)
+Standard library only. Usage: python3 art/gloss.py [out.png]   (default: toolbox/bars.png, the package's;
+tmp/barstyles_gloss.png for the stand-alone test). Keep LOOKS in step with T.Window.LOOKS (ui.lua).
 """
 
 from __future__ import annotations
@@ -79,7 +80,7 @@ def png(rows: list[bytes]) -> bytes:
 
 
 def main() -> None:
-    out = Path(sys.argv[1] if len(sys.argv) > 1 else "tmp/barstyles_gloss.png")
+    out = Path(sys.argv[1] if len(sys.argv) > 1 else "toolbox/bars.png")
     rows = sheet()
     out.write_bytes(png(rows))
     print(f"wrote {out} ({W} x {len(rows)}; looks: {', '.join(n for n, _, _ in LOOKS)})")

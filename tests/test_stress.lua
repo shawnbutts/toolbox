@@ -337,6 +337,9 @@ return function(t)
     -- the location strip with its needle (API 38) and the shown overlay's line
     H.S.files["toolbox/skillmarks.png"], H.S.files["toolbox/launcher.png"] = true, true
     H.chat("/tbx location on")
+    -- a bar style (owner, 2026-12-04): the health bars', target's and pet's bars each in a slot with a picture
+    H.S.files["toolbox/bars.png"] = true
+    H.chat("/tbx bars glossy")
     -- the pet strip, every icon slot taken
     H.chat("/tbx pet on")
     local petBuffs = {}

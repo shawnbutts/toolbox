@@ -298,6 +298,13 @@ end
 
 -- The "General" category (owner, 2026-10-17: "make it clear where the everything controls are"): the text size and
 -- line spacing every window and strip uses, and where the other all-of-Toolbox settings are.
+-- The bar styles' names for the General page's dropdown (T.Window.LOOKS).
+function C.LookChoices()
+  local out = {}
+  for i, l in ipairs(T.Window.LOOKS) do out[i] = l.label end
+  return out
+end
+
 function C.GeneralSection()
   local W = T.Window
   return UI.Column{ children = {
@@ -315,6 +322,13 @@ function C.GeneralSection()
       "Extra pixels between lines (" .. W.SPACING_MIN .. "-" .. W.SPACING_MAX .. "; /" .. T.commands[1]
         .. " spacing <n>)",
       function(n) C.OnSpacing(n) end),
+    heading("Bars"),
+    UI.Label{ text = "How the health bars look: your own, your target's and your pet's. Flat is a plain bar; the"
+      .. " others add shading over it, in the bar's own color (a soft frame around it too).",
+      class = "dim", style = { whiteSpace = "wrap", marginTop = 6 } },
+    dropdownRow("Bar style", { id = "bar_look", choices = C.LookChoices(), value = W.LookLabel(W.GetLook()),
+      tooltip = "Flat, Glossy, Glass, Soft, Satin, Raised or Sunken (/" .. T.commands[1] .. " bars <style>)",
+      onChange = function(_, v) W.SetLook(v) end }),
     heading("Also for all of Toolbox"),
     UI.Label{ text = "Sounds: the volume of every alert. HUD layout: every strip's place. Menu, setups, backup &"
       .. " reset: the menu, copying your settings to another character, backups and starting over.",
@@ -1760,7 +1774,7 @@ local ALL_IDS = { "loc_show", "loc_facing", "loc_needle",
   "ln_show", "ln_vertical", "ln_combat", "ln_size", "ln_size_value", "ln_color", "ln_shade", "ln_shade_value",
   "ln_btn_xp", "ln_btn_xpdetail", "ln_btn_today", "ln_btn_loot", "ln_btn_combat", "ln_btn_notify",
   "ln_btn_location", "ln_btn_docs", "ln_btn_settings",
-  "font", "font_value", "spacing", "spacing_value", "xp_net", "xp_mode", "daily_mode", "show_xp",
+  "font", "font_value", "spacing", "spacing_value", "bar_look", "xp_net", "xp_mode", "daily_mode", "show_xp",
   "show_daily_detail", "dd_values", "dd_each", "dd_values_msg", "dd_include", "dd_markers", "hover_popup",
   "hover_daily",
   "show_buffs", "buffs_combat_only", "buff_replace", "buff_dismiss", "buff_size", "buff_size_value",
@@ -2408,6 +2422,7 @@ function C.Sync()
   -- XP & Loot
   sliderValue("font", W.GetFont())
   sliderValue("spacing", W.GetSpacing())
+  setValue("bar_look", W.LookLabel(W.GetLook()))
   setValue("xp_net", W.GetNet())
   setValue("show_xp", W.IsOpen())
   setValue("xp_mode", C.ModeOf(T.Compact))

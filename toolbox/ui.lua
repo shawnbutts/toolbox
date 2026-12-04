@@ -237,6 +237,159 @@ function W.GetSpacing()
   return spacing()
 end
 
+-- Bar looks (owner, 2026-12-04, 18 test rounds: AGENTS.md "Bar looks"): a picture of white and black shading over a
+-- bar, so it looks glossy, raised or sunken in any color. The look's bar sits in a slot that is itself a Column
+-- holding the bar and the picture over it (pulled up by a negative top margin): 3 elements in place of the bar's 1.
+-- toolbox/bars.png (art/gloss.py): per look a full-size and a small band, 1024 x 16 in 20 rows, the same all the
+-- way across. The game keeps a picture's proportions and clamps uv to the texture, so the picture is shown through
+-- a uv rectangle of the bar's proportions, a hair wider (W.LOOK_BIAS: it then always fills the width).
+-- "flat" = the plain bar. Setting `look` in `window` (General page); used by the health bars, the target and the pet.
+W.LOOKS = {
+  { key = "flat", label = "Flat" },
+  { key = "glossy", label = "Glossy" },
+  { key = "glass", label = "Glass" },
+  { key = "soft", label = "Soft" },
+  { key = "satin", label = "Satin" },
+  { key = "raised", label = "Raised" },
+  { key = "sunken", label = "Sunken" },
+}
+W.LOOK_DEFAULT = "flat"
+W.LOOK_PATH = "toolbox/bars.png"
+W.LOOK_TEX_W, W.LOOK_TEX_H, W.LOOK_BAND = 1024, 240, 16
+W.LOOK_BIAS = 1.01
+W.LOOK_SMALL_BELOW = 11            -- bars thinner than this use the small band (less shine, more shade)
+W.LOOK_EDGE = 2                    -- the slot's padding and border, each side
+W.LOOK_RADIUS = 3                  -- the bar's corners (the owner's pick); the slot's one more
+W.LOOK_SLOT_COLOR, W.LOOK_EDGE_COLOR = "#00000060", "#ffffff30"
+
+local lookTex = nil                -- the picture's texture id, -1 when it wouldn't load
+
+function W.GetLook()
+  local key = prefs and prefs.look
+  for _, l in ipairs(W.LOOKS) do
+    if l.key == key then return key end
+  end
+  return W.LOOK_DEFAULT
+end
+
+-- The look's label for a key, and the key for a label (the settings dropdown).
+function W.LookLabel(key)
+  for _, l in ipairs(W.LOOKS) do
+    if l.key == key then return l.label end
+  end
+  return nil
+end
+function W.LookKey(label)
+  for _, l in ipairs(W.LOOKS) do
+    if l.label == label or l.key == label then return l.key end
+  end
+  return nil
+end
+
+local function lookTexture()
+  if lookTex == nil then
+    local ok, id = pcall(ShroudLoadTexture, W.LOOK_PATH)
+    lookTex = (ok and type(id) == "number" and id > 0) and id or -1
+  end
+  return lookTex
+end
+
+-- The look in use: nil for flat, or when its picture is missing (the plain bar then).
+function W.LookInUse()
+  local key = W.GetLook()
+  if key == "flat" or lookTexture() <= 0 then return nil end
+  return key
+end
+
+-- Sets the look (a W.LOOKS key or label) and rebuilds the bars that use it. Returns false for an unknown one.
+function W.SetLook(key)
+  key = W.LookKey(key)
+  if not key then return false end
+  if key == W.GetLook() then return true end
+  prefs.look = key
+  W.SavePrefs()
+  if T.Hud and T.Hud.RebuildLooks then T.Hud.RebuildLooks() end
+  if T.Config then T.Config.Sync() end
+  return true
+end
+
+-- The uv rectangle of look `key`'s band for a bar w x h.
+function W.LookUV(key, w, h)
+  local index = 0
+  for i, l in ipairs(W.LOOKS) do
+    if l.key == key then index = i - 2 end          -- flat has no band
+  end
+  local band = index * 2 + (h < W.LOOK_SMALL_BELOW and 1 or 0)
+  local ratio = (w > 0 and h > 0) and (w / h) or 1
+  return { 0, (band * 20 + 2) / W.LOOK_TEX_H, ratio * W.LOOK_BAND / W.LOOK_TEX_W * W.LOOK_BIAS,
+    W.LOOK_BAND / W.LOOK_TEX_H }
+end
+
+-- The slot's style for a bar w x h (the bar's own size inside it), with `place` (its margins in its row).
+local function lookSlotStyle(w, h, place)
+  local s = { width = w + 2 * W.LOOK_EDGE, height = h + 2 * W.LOOK_EDGE, minHeight = h + 2 * W.LOOK_EDGE,
+    maxHeight = h + 2 * W.LOOK_EDGE, padding = 1, borderWidth = 1, backgroundColor = W.LOOK_SLOT_COLOR,
+    borderColor = W.LOOK_EDGE_COLOR, borderRadius = W.LOOK_RADIUS + 1, flexShrink = 0 }
+  for k, v in pairs(place or {}) do s[k] = v end
+  return s
+end
+
+-- The bar's own style: w x h, turned `rotate` degrees when given, with `place` when flat (it is then the element in
+-- the row) or no margins inside a slot.
+local function lookBarStyle(w, h, rotate, place, inSlot)
+  local s = { width = w, height = h, minHeight = h, maxHeight = h }
+  if rotate then s.rotate = rotate end
+  if inSlot then
+    s.borderRadius, s.marginLeft, s.marginRight, s.marginTop, s.marginBottom = W.LOOK_RADIUS, 0, 0, 0, 0
+  else
+    for k, v in pairs(place or {}) do s[k] = v end
+  end
+  return s
+end
+
+-- A bar, in the look in use. spec: { id, color, tooltip, visible, w, h, rotate, place = { margins } }. Returns a
+-- handle: { el = the element to add (the slot, or the bar itself when flat), bar = the Bar (SetValue / SetColor /
+-- tooltip), pic = the picture or nil }. With a look the slot is the bar plus W.LOOK_EDGE each side: callers make
+-- room with W.LookEdge(). Show or hide it through the handle's `el`.
+function W.LookBar(spec)
+  local look = W.LookInUse()
+  local barSpec = { value = 0, color = spec.color, style = lookBarStyle(spec.w, spec.h, spec.rotate, spec.place,
+    look ~= nil) }
+  if spec.id then barSpec.id = spec.id end
+  if spec.tooltip then barSpec.tooltip = spec.tooltip end
+  if not look then
+    if spec.visible ~= nil then barSpec.visible = spec.visible end
+    local b = UI.Bar(barSpec)
+    return { el = b, bar = b }
+  end
+  local b = UI.Bar(barSpec)
+  local pic = UI.Image{ texture = lookTexture(), width = spec.w, height = spec.h, uv = W.LookUV(look, spec.w, spec.h),
+    style = { marginTop = -spec.h, marginLeft = 0, marginRight = 0, flexShrink = 0 } }
+  local slotSpec = { style = lookSlotStyle(spec.w, spec.h, spec.place), children = { b, pic } }
+  if spec.visible ~= nil then slotSpec.visible = spec.visible end
+  if spec.id then slotSpec.id = spec.id .. "_slot" end
+  return { el = UI.Column(slotSpec), bar = b, pic = pic, look = look }
+end
+
+-- The room a look's slot adds each side (0 when flat).
+function W.LookEdge()
+  return W.LookInUse() and W.LOOK_EDGE or 0
+end
+
+-- Resizes a W.LookBar handle in place: the bar's new w x h (and rotate, place).
+function W.SizeLookBar(h, w, ht, rotate, place)
+  if not h then return end
+  if not h.pic then
+    h.bar:SetStyle(lookBarStyle(w, ht, rotate, place, false))
+    return
+  end
+  h.bar:SetStyle(lookBarStyle(w, ht, rotate, place, true))
+  h.el:SetStyle(lookSlotStyle(w, ht, place))
+  h.pic:SetStyle{ width = w, height = ht, marginTop = -ht }
+  local uv = W.LookUV(h.look, w, ht)
+  h.pic:SetUV(uv[1], uv[2], uv[3], uv[4])
+end
+
 -- "Subtract XP lost": XP windows and today's XP show the net change (losses subtracted, can be
 -- negative) instead of gains only (the default). Owner's option, 2026-09-28.
 function W.GetNet() return prefs.net == true end
@@ -391,6 +544,7 @@ function W.Init()
       prefs.spacing = math.floor(saved.spacing)
     end
     prefs.net = saved.net == true
+    if type(saved.look) == "string" and W.LookLabel(saved.look) then prefs.look = saved.look end
   end
   -- Built only when first shown (pinned now, or popped up later): it is ~80 elements, and start-up
   -- builds everything at once against the game's element-creation cap.
