@@ -3909,7 +3909,7 @@ function FA.Check()
       local parts = {}
       if needs > 0 then parts[#parts + 1] = needs .. (needs == 1 and " plant needs" or " plants need") .. " water" end
       if ready > 0 then parts[#parts + 1] = ready .. (ready == 1 and " is" or " are") .. " ready to harvest" end
-      faQueue("Farm: " .. table.concat(parts, ", ") .. (#names > 0 and (" (" .. table.concat(names, ", ") .. ")")
+      faQueue(table.concat(parts, ", ") .. (#names > 0 and (" (" .. table.concat(names, ", ") .. ")")
         or "") .. ".")
       faDirty = true
     end

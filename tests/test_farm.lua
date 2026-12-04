@@ -193,7 +193,7 @@ return function(t)
     H.S.clock = T0 + 5 * 3600                            -- logged out past both
     H.advance(Toolbox.Farm.CHECK_EVERY + 1)
     n = FA().NotesCheck(0)
-    t.ok(n and n.text:find("^Farm: 2 plants need water, 1 is ready to harvest %(Brittany Lot%)%.$"), n and n.text)
+    t.ok(n and n.text:find("^2 plants need water, 1 is ready to harvest %(Brittany Lot%)%.$"), n and n.text)
   end)
 
   t.test("farm: the Farm window lists places and plants, Compass and Forget (twice); the menu opens it", function()
