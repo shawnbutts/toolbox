@@ -1422,7 +1422,7 @@ Rules learned the hard way; keep to them.
 - **1.10.0's party work** (confirmed 2026-10-30, the owner in game on an API 56 client, every `/toolbox api` group
   present): "party features look good".
 - **Bar looks: one picture over the bar** (the owner's 18 test rounds, 2026-12-04, `tmp/barstyles.lua`; BUILT the same
-  day for 1.13.0, ui.lua's `W.LookBar` below; in game to check): the bar rounded `borderRadius` 3 in a slot that is itself the Column holding the bar and
+  day for 1.13.0, ui.lua's `W.LookBar` below; confirmed in game by the owner the same day: "the bars look good"): the bar rounded `borderRadius` 3 in a slot that is itself the Column holding the bar and
   one Image over it (`marginTop` = -height; `padding` 1, `backgroundColor` `#00000060`, `borderWidth` 1, `borderColor`
   `#ffffff30`, radius 4): 3 elements a bar (plain: 1). The picture is `art/gloss.py`'s sheet: six looks (glossy,
   glass, soft, satin, raised, sunken; the owner kept all six, plus Flat = today's bar), each a full-size and a small
