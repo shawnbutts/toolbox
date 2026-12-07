@@ -20,6 +20,8 @@ ones included).
   in any client language, and the Farm window shows when a plant will be ready. Toolbox follows the planters you plant
   in or water, or every planter close to you with the window's Add planters near me; plants you hovered before carry
   over.
+- Notifications can show on the game's center-screen banner, over every window (a game client with Lua API 60 or
+  later): Settings, Notifications, the dropdown beside each, Banner (or `/toolbox notify via banner`).
 - Bar styles: the health bars (yours, your target's and your pet's) can be flat, as before, or shaded in their own
   color inside a soft frame: Glossy, Glass, Soft, Satin, Raised or Sunken. Settings, Health bars or General: Bar
   style (or `/toolbox bars <style>`).

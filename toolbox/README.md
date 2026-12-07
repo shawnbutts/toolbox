@@ -21,7 +21,7 @@ DPS and combat stats, and notifications.
 - **Combat stats:** DPS, damage taken, healing, crits, each skill's share, per-target damage and a fight timeline.
 - **Crafting planner:** a recipe's materials, what you're short of and what to craft from scratch, with a shopping list and a build order by station, and the cost and profit at SotANET's market prices if you like.
 - **Map overlays:** mark places on your map, or let the auto map mark every resource node you gather and every creature you kill; your last death shows there too.
-- **Notifications:** guild message, mail, rewards, gear needing repair and friends coming online, in a window, on the HUD or in chat, with an optional sound.
+- **Notifications:** guild message, mail, rewards, gear needing repair and friends coming online, in a window, on the HUD, in chat or (on a newer game client) on the game's center-screen banner, with an optional sound.
 - **A one-click menu:** a column of gold buttons that opens any Toolbox window, lit while it's open.
 - **All set up in one settings window,** with a search to find any setting and a guide to every feature in the game. No files to edit.
 - **Back up your setup** by copying its settings files (the settings window shows where), or reset everything to the defaults.

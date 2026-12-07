@@ -473,7 +473,9 @@ D.SECTIONS = {
       .. "events; each date once. In chat, /toolbox events says what's on now and next and whether the "
       .. "Cabalist Stronghold is open; the game's /calendar has every date and your reminders.",
     "Each can show in the Notifications window, on the notification HUD or as a chat line, with or "
-      .. "without a sound (the dropdown next to it in settings, e.g. HUD + sound). The sound is a rising chime "
+      .. "without a sound (the dropdown next to it in settings, e.g. HUD + sound). On a game client with Lua "
+      .. "API 60 or later there's also Banner: the game's center-screen message, over every window, one line "
+      .. "(the game shows one every 10 seconds at most, so a busy moment waits a little). The sound is a rising chime "
       .. "by default, and a doorbell for mail; each source can have its own (the Notification sounds page: "
       .. "Chime, Ping, Tap, Doorbell, Bell or Low notes). Several together play each sound once. The window "
       .. "can be compact (Compact Notifications window): its title bar shows only on hover. Both have a text "
@@ -1511,6 +1513,29 @@ N.DELIVERY.chat = function(list)
   return true
 end
 
+-- "banner" (API 60, ShroudShowNotice; owner, 2026-12-07): the game's center-screen banner, over every window, as
+-- "Toolbox: Title: text" (several notices of one check in one line, "; " between; the game cuts it at 200). The game
+-- takes one an add-on every 10 s and none while another add-on's is up: a refusal is tried again next check (not
+-- seen yet); with add-on windows hidden (/lua hideui) the line goes to chat. Offered only where it exists.
+N.BANNER_MAX = 200
+N.BANNER_SECONDS = 8
+function N.HasBanner() return type(ShroudShowNotice) == "function" end
+N.DELIVERY.banner = function(list)
+  if not N.HasBanner() then return false end
+  local parts = {}
+  for _, item in ipairs(list) do
+    parts[#parts + 1] = (item.notice.title or item.source.label) .. ": " .. item.notice.text
+  end
+  local line = table.concat(parts, "; ")
+  local ok, shown, why = pcall(ShroudShowNotice, line, N.BANNER_SECONDS)
+  if ok and shown then return true end
+  if ok and (why == "hidden" or why == "empty") then        -- the player hid add-on windows: chat says it
+    if why == "hidden" then N.DELIVERY.chat(list) end
+    return true
+  end
+  return false                                             -- busy, tooSoon, unavailable: next check
+end
+
 N.DELIVERY.hud = function(list)
   NH.FollowCharacter()                 -- into this character's list
   for _, item in ipairs(list) do
@@ -1777,7 +1802,7 @@ function N.Check(fresh)
     local sp = p.sources[src.key]
     local ok, notice, quiet = pcall(src.Check, sp.seen, ctx)
     if ok and notice and sp.on then
-      local via = N.DELIVERY[sp.via] and sp.via or N.DELIVERY_DEFAULT
+      local via = N.Allows(src.key, sp.via) and sp.via or (src.via or N.DELIVERY_DEFAULT)
       byVia[via] = byVia[via] or {}
       local list = byVia[via]
       list[#list + 1] = { source = src, notice = notice }
@@ -1935,7 +1960,7 @@ function N.SetFont(n)
 end
 
 -- The deliveries, in the order settings offer them: { name, label }.
-N.VIAS = { { "window", "Window" }, { "hud", "HUD" }, { "chat", "Chat" } }
+N.VIAS = { { "window", "Window" }, { "hud", "HUD" }, { "chat", "Chat" }, { "banner", "Banner" } }
 N.SOUND_SUFFIX = " + sound"
 
 -- The settings dropdown's choices: each delivery, and each with the sound ("Window + sound").
@@ -1943,6 +1968,7 @@ N.SOUND_SUFFIX = " + sound"
 -- HUD only, never a window to close; owner, 2026-10-02).
 function N.Allows(key, via)
   if not N.DELIVERY[via] then return false end
+  if via == "banner" and not N.HasBanner() then return false end   -- API 60
   local src = sourceFor(key)
   if not src or not src.vias then return src ~= nil end
   for _, v in ipairs(src.vias) do if v == via then return true end end
@@ -2044,9 +2070,12 @@ function N.ViaLabel(via)
 end
 
 -- The delivery a source uses ("window" or "hud").
+-- A saved "banner" on a client without it reads as the source's default (kept for a client with it).
 function N.GetVia(key)
   local sp = prefsNow().sources[key]
-  return sp and sp.via or N.DELIVERY_DEFAULT
+  if sp and N.Allows(key, sp.via) then return sp.via end
+  local src = sourceFor(key)
+  return src and src.via or N.DELIVERY_DEFAULT
 end
 
 -- Sends a source's notices another way (a key from N.DELIVERY). Returns false if unknown.

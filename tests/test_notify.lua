@@ -863,4 +863,53 @@ return function(t)
     t.eq(x, 600, "its own place, read again")
     t.eq(y, 450)
   end)
+
+  t.test("via banner (API 60): the game's center-screen banner, one line a check; retried when refused", function()
+    H.apiVersion = 60
+    local ok, err = pcall(function()
+      H.boot()
+      H.chat("/tbx config")
+      local drop = H.config():Find("notify_motd_via")
+      t.ok(table.concat(drop.choices, "|"):find("|Banner|Banner %+ sound$"), table.concat(drop.choices, "|"))
+      H.change("toolbox_config", "notify_motd_via", "Banner")
+      t.eq(Toolbox.Notify.GetVia("motd"), "banner")
+      H.S.noticeRefuse = "busy"
+      H.setGuild("Knights", "Raid at 8")
+      H.advance(1)
+      t.eq(H.S.notices, nil, "another add-on's notice is up")
+      t.no(seen("motd") == "Raid at 8", "not seen yet")
+      H.S.noticeRefuse = nil
+      H.advance(2)
+      t.eq(H.S.notices and H.S.notices[1], "Toolbox: Knights: message of the day: Raid at 8")
+      t.eq(seen("motd"), "Raid at 8", "delivered, so seen")
+      H.S.noticeRefuse = "hidden"
+      H.clearLogs()
+      H.setGuild("Knights", "Raid at 9")
+      H.advance(1)
+      t.ok(H.logged("Knights: message of the day: Raid at 9"), "add-on windows hidden: in chat")
+      H.chat("/tbx notify via banner")
+      t.eq(Toolbox.Notify.GetVia("mail"), "banner")
+      t.ok(H.logged("on the game's center%-screen banner"), H.lastLog())
+    end)
+    H.apiVersion = nil
+    if not ok then error(err, 0) end
+    H.boot()
+    H.chat("/tbx notify via banner")
+    t.ok(H.logged("needs a newer game client"), H.lastLog())
+  end)
+
+  t.test("a banner choice kept on a client without it reads as the source's default", function()
+    H.apiVersion = 60
+    local ok, err = pcall(function()
+      H.boot()
+      H.chat("/tbx notify motd via banner")
+      H.advance(1)
+    end)
+    H.apiVersion = nil
+    if not ok then error(err, 0) end
+    H.reload()
+    t.eq(Toolbox.Notify.GetVia("motd"), "window", "no banner here")
+    local saved = H.saved("notify")
+    t.eq(saved and saved.sources and saved.sources.motd and saved.sources.motd.via, "banner", "kept for later")
+  end)
 end

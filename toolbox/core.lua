@@ -2345,7 +2345,11 @@ add("notify", "notifications: list; <name> on|off; [<name>] via window|hud|chat;
   if word == "via" or (T.Notify.Label(word) and arg:lower():match("^via%s")) then
     local via = (word == "via" and arg or arg:match("^%S+%s+(.*)$") or ""):lower()
     if not T.Notify.ViaLabel(via) then
-      T.Print("Use " .. c .. " [<name>] via window|hud|chat.")
+      T.Print("Use " .. c .. " [<name>] via window|hud|chat" .. (T.Notify.HasBanner() and "|banner" or "") .. ".")
+      return
+    end
+    if via == "banner" and not T.Notify.HasBanner() then
+      T.Print("The banner needs a newer game client (Lua API 60).")
       return
     end
     if word ~= "via" and not T.Notify.Allows(word, via) then
@@ -2355,7 +2359,8 @@ add("notify", "notifications: list; <name> on|off; [<name>] via window|hud|chat;
     for _, src in ipairs(T.Notify.Sources()) do
       if word == "via" or src.key == word then T.Notify.SetVia(src.key, via) end   -- refused where not allowed
     end
-    local where = { hud = "in the notification HUD.", chat = "in chat.", window = "in the Notifications window." }
+    local where = { hud = "in the notification HUD.", chat = "in chat.", window = "in the Notifications window.",
+                    banner = "on the game's center-screen banner." }
     T.Print((word == "via" and "All notifications" or T.Notify.Label(word)) .. " now show " .. where[via])
     return
   end

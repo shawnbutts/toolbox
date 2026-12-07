@@ -42,7 +42,8 @@ A Shroud of the Avatar Lua add-on. It needs Lua API 25 (`min_api_version` in the
   colour and sound (Settings, Combat).
 - **Equipment bar and repair alerts**: worn items that need repair, with a durability sweep.
 - **Notifications**: guild message of the day, new mail, expiring mail, ransoms, rewards, guild
-  applications and gear needing repair, in a window or on a scrolling notification HUD.
+  applications and gear needing repair, in a window or on a scrolling notification HUD (or, from Lua API 60, on the
+  game's center-screen banner).
 - **Skill activity**: your skills' icons pop up on a strip of their own as they level, with the level,
   progress and training mode (Settings, Skill activity), and one-click train / not training / unlearn markers on each
   icon (Lua API 27), plus a Pause skills tile that sets every skill to Off in one click and puts them

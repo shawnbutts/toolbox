@@ -848,6 +848,25 @@ local function install_api()
   else
     ShroudIsHudLocked = nil
   end
+  -- API 60: the center-screen banner. H.S.notices lists the lines shown ("Toolbox: " + the text, cleaned and cut
+  -- as the game does); one an add-on in 10 s of ShroudTime ("tooSoon"); H.S.noticeRefuse = a reason refuses each.
+  if (H.apiVersion or 25) >= 60 then
+    ShroudShowNotice = function(text, seconds)
+      if seconds ~= nil and type(seconds) ~= "number" then error("ShroudShowNotice: seconds must be a number") end
+      local line = tostring(text or ""):gsub("[%[%]<>]", ""):gsub("%s+", " ")
+      line = line:match("^%s*(.-)%s*$")
+      if line == "" then return false, "empty" end
+      if S.noticeRefuse then return false, S.noticeRefuse end
+      if S.noticeAt and ShroudTime - S.noticeAt < 10 then return false, "tooSoon" end
+      if #line > 200 then line = line:sub(1, 197) .. "..." end
+      S.noticeAt = ShroudTime
+      S.notices = S.notices or {}
+      S.notices[#S.notices + 1] = "Toolbox: " .. line
+      return true, "ok"
+    end
+  else
+    ShroudShowNotice = nil
+  end
   -- API 59: the planting spots near you. H.S.crops = { { id, planter, slot, x, y, z, stage, key, name, growth,
   -- growthRate, watered, needsWater, nextWaterIn, matureIn, paused }, ... } (as the game's rows); ShroudGetCrops
   -- gives copies within the radius (default 60, at most 200) of H.S.pos, nearest first. H.S.cropReads counts the
