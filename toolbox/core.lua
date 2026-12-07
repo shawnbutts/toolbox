@@ -2414,7 +2414,7 @@ end)
 -- 2026-09-27) lag the client (API 20), and a documented crafting/social group was withdrawn,
 -- so ask the game. Names are referenced directly: no lookup by a built name.
 -- The Lua API version the official docs described when this build was made (update with each docs check).
-T.DOCS_API = 58
+T.DOCS_API = 65
 
 function T.ApiLines()
   local function has(f) return type(f) == "function" end
@@ -2518,6 +2518,22 @@ function T.ApiLines()
       { "ShroudGetNameplateRect", has(ShroudGetNameplateRect) },
       { "ShroudGetNameplateRects", has(ShroudGetNameplateRects) } } },
     { "HUD lock (API 58)", { { "ShroudIsHudLocked", has(ShroudIsHudLocked) } } },
+    { "Crops (API 59)", { { "ShroudGetCrops", has(ShroudGetCrops) } } },
+    { "Center-screen notices (API 60)", { { "ShroudShowNotice", has(ShroudShowNotice) } } },
+    { "HUD lock set on a click (API 61)", {
+      { "ShroudSetHudLocked", has(ShroudSetHudLocked) },
+      { "ShroudToggleHudLock", has(ShroudToggleHudLock) } } },
+    { "Deck order (API 62)", {
+      { "ShroudGetDeckOrder", has(ShroudGetDeckOrder) },
+      { "ShroudSetDeckOrder", has(ShroudSetDeckOrder) } } },
+    { "Item card prices (API 63)", { { "API 63", since(63) } } },
+    { "Game options (API 64)", {
+      { "ShroudGetOptions", has(ShroudGetOptions) },
+      { "ShroudGetOption", has(ShroudGetOption) } } },
+    { "Bags and moving items (API 65)", {
+      { "ShroudGetBags", has(ShroudGetBags) },
+      { "ShroudGetBagItems", has(ShroudGetBagItems) },
+      { "ShroudMoveItem", has(ShroudMoveItem) } } },
   }
   local lines = { "Lua API " .. tostring(ShroudLuaApiVersion) .. " (the docs described " .. T.DOCS_API
     .. " when this build was made)." }

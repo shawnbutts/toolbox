@@ -1150,6 +1150,29 @@ until the live client's `/toolbox api` reports more). Build against the live cli
   Movement under Nameplates & Chat Bubbles before).
   The reference's `ShroudGetRecipesMaking` note: the session's first call loads the item catalog, "a fraction of a
   second on a large book", later ones a fraction of a millisecond.
+**API 59-65** (the QA docs preview, read 2026-12-07; the release reference still says 58; `T.DOCS_API` = 65 the same day,
+`min_api_version` stays 25; owner, 2026-12-07: the relevant ones go into 1.13.0 for testing on QA, feature-detected):
+- 59 (#19494, our request 38 in effect): `ShroudGetCrops([radius])` -> planting spots within `radius` m (default 60, at
+  most 200), nearest first, <= 1,000, nil with no player: `{ id = planter .. ":" .. slot (the SAME every session),
+  planter (12 hex), slot, x, y, z, stage = "empty"/"sprout"/"growing"/"mature" }`, a planted one also `key`, `name`,
+  `growth` 0..1, `growthRate`, `watered`, `needsWater`, `nextWaterIn` (s; 0 while it needs water; absent when no later
+  window, paused or mature), `matureIn` (s; absent while paused), `paused`. Language-independent, read only (no
+  watering). `ShroudOnCropChanged(change, crop)` (planted / watered / grew / needsWater / harvested / removed; spots
+  within 60 m, polled once a second only while defined; a spot first seen is never a change).
+- 60: `ShroudShowNotice(text[, seconds 2..10, default 5])` -> ok, reason (empty / busy / tooSoon: one a 10 s an add-on /
+  hidden / unavailable): the game's center-screen banner, "Toolbox: text", <= 200 characters, brackets taken out; to
+  chat when the player turned center-screen messages off. Window `:BringToFront()`.
+- 61: `ShroudSetHudLocked(bool)`, `ShroudToggleHudLock()` -> ok, reason (a GESTURE: needsGesture / gestureSpent /
+  tooOften; notNow; badValue); `ShroudOnHudLockChanged` fires for them.
+- 62: `ShroudGetDeckOrder()`, `ShroudSetDeckOrder(ids)` (the deck window's order; unused).
+- 63: inventory and equipment rows gain the item card's prices: `noValue`, `merchantLow/High` (one item) and
+  `totalMerchantLow/High`, `playersLow/High` (one item, what players paid in the last month) and `totalPlayersLow/High`,
+  `playersSales`; each absent when the card doesn't show it (and just after login, before the hourly list is fetched).
+- 64: `ShroudGetOptions()` -> `{ id = "Section.Name", section, name, type = boolean/number/string/choice, value,
+  default, choices }` (read only; ids the game's internal English names, not listed in the docs), `ShroudGetOption(id)`
+  -> value | nil, "unknownOption"; `ShroudOnOptionChanged(id, value)` (not on the first frame).
+- 65: `ShroudGetBags()`, `ShroudGetBagItems(bagId)`, `ShroudMoveItem(itemId, bagId)` (backpack sorting, 20 moves a
+  minute for all add-ons; `ShroudOnItemMoved`); inventory rows gain `id` and `bag`. Unused.
 Plan: 50 for the planner from API 55 (report 37's index build fixed in a later 55 build, owner 2026-10-29; 55's
 counts timed slower than recipe reads on QA, 2026-10-27: not used), 45-49 for 1.10.0's party manager and pet strip, 51 for exports and
 caches, 52 for the consumables bar's and Loot Tracker's kinds on other-language clients. Still not in it: 34 (the Skills

@@ -734,7 +734,8 @@ return function(t)
       t.ok(H.logged("codes and layouts %(API 56%): all 2 present"), "the decks")
       t.ok(H.logged("Nameplates on screen %(API 57%): all 2 present"), "the nameplates")
       t.ok(H.logged("HUD lock %(API 58%): all 1 present"), "the HUD lock")
-      t.ok(H.logged("Lua API 58 %(the docs described 58 "), "the docs' API")
+      t.ok(H.logged("Lua API 58 %(the docs described 65 "), "the docs' API")
+      t.ok(H.logged("Crops %(API 59%): none present"), "newer than the client")
     end)
     H.apiVersion = nil
     if not ok then error(err, 0) end

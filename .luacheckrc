@@ -118,6 +118,12 @@ local api_probed = {
   "ShroudGetDeckCode", "ShroudGetDeckLayout",                                                      -- API 56
   "ShroudGetNameplateRect", "ShroudGetNameplateRects",                                             -- API 57
   "ShroudIsHudLocked",                                                                             -- API 58
+  "ShroudGetCrops",                                                                                -- API 59
+  "ShroudShowNotice",                                                                              -- API 60
+  "ShroudSetHudLocked", "ShroudToggleHudLock",                                                     -- API 61
+  "ShroudGetDeckOrder", "ShroudSetDeckOrder",                                                      -- API 62
+  "ShroudGetOptions", "ShroudGetOption",                                                           -- API 64
+  "ShroudGetBags", "ShroudGetBagItems", "ShroudMoveItem",                                          -- API 65
 }
 
 -- Callbacks an add-on may define. Listed as writable globals.
@@ -139,6 +145,8 @@ local api_callbacks = {
   "ShroudOnCalendarNowChanged",                             -- API 38
   "ShroudOnBeforeLogOut",                                   -- API 43
   "ShroudOnHudLockChanged",                                 -- API 58
+  "ShroudOnCropChanged",                                    -- API 59
+  "ShroudOnOptionChanged",                                  -- API 64
   "ShroudOnDecoPlacementStarted",                           -- API 53
 }
 
