@@ -472,4 +472,50 @@ return function(t)
     t.eq(Toolbox.Prices.Average("Iron Ore"), nil, "the answer doesn't overwrite the mark")
     t.eq(row("Iron Ore")[3], "quest")
   end)
+
+  t.test("the item card's prices (API 63): taken from the bags before SotANET; the rest asked there", function()
+    H.apiVersion = 63
+    local ok, err = pcall(function()
+      withValues()
+      H.S.inventory = {
+        { name = "Iron Ore", quantity = 40, playersLow = 4, playersHigh = 6, playersSales = 120 },
+        { name = "Rusty Nail", quantity = 3 },                        -- not traded lately: no players' price
+        { name = "Picked Flower", quantity = 1, noValue = true, playersLow = 1, playersHigh = 1, playersSales = 3 },
+      }
+      H.items({ { "Iron Ore", 40 }, { "Rusty Nail", 3 }, { "Picked Flower", 1 } })
+      H.advance(2)
+      local asked = H.requestedItems(1)
+      table.sort(asked)
+      t.eq(table.concat(asked, ","), "Picked Flower,Rusty Nail", "Iron Ore has the game's price")
+      t.eq(row("Iron Ore")[3], "200g", "40 x 5 (the middle of 4 and 6)")
+      t.ok(row("Iron Ore")[4]:find("^About 5g each: what players paid in the last month %(the game's item card,"
+        .. " 120 sales%)$"), row("Iron Ore")[4])
+      t.ok(header().text:find("kinds priced, game, SotANET%)$"), header().text)
+      H.reload()
+      t.eq(Toolbox.Prices.Average("Iron Ore"), 5, "kept")
+    end)
+    H.apiVersion = nil
+    if not ok then error(err, 0) end
+  end)
+
+  t.test("the item card's prices (API 63): names wait a while for the game's price list after login", function()
+    H.apiVersion = 63
+    local ok, err = pcall(function()
+      withValues()
+      H.S.inventory = { { name = "Iron Ore", quantity = 40 } }        -- the list not fetched yet: no row has sales
+      H.items({ { "Iron Ore", 40 } })
+      H.advance(2)
+      t.eq(#(H.S.requests or {}), 0, "waiting for the game's list")
+      H.S.inventory[1].playersLow, H.S.inventory[1].playersHigh, H.S.inventory[1].playersSales = 5, 5, 9
+      H.advance(Toolbox.Prices.CARD_EVERY + 1)
+      t.eq(row("Iron Ore")[3], "200g")
+      t.eq(#(H.S.requests or {}), 0, "never asked SotANET")
+      H.S.inventory = { { name = "Rusty Nail", quantity = 1 } }
+      H.items({ { "Rusty Nail", 1 } })
+      H.advance(Toolbox.Prices.CARD_WAIT + Toolbox.Prices.CARD_EVERY + 2)
+      t.eq(H.requestedItems(1)[1], "Rusty Nail", "after the wait SotANET is asked")
+    end)
+    H.apiVersion = nil
+    if not ok then error(err, 0) end
+  end)
 end

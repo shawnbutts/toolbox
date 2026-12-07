@@ -91,8 +91,10 @@ D.SECTIONS = {
       .. "recent sales show --, and ... while their price is looked up; quest items show quest and aren't "
       .. "looked up (with a newer game client, Lua API 52). Only item names are sent, and each "
       .. "price is kept for 3 days. Test connection, beside it, checks the connection. SotANET lists items "
-      .. "by their English names: with the game in another language most items show --, and Toolbox says so.",
-    "All price estimates come from receipt data retrieved from shroudoftheavatar.net. Submit your "
+      .. "by their English names: with the game in another language most items show --, and Toolbox says so. "
+      .. "On a game client with Lua API 63 or later, an item still in your bags takes the price its item card "
+      .. "shows (what players paid in the last month), in any language, and isn't sent to SotANET.",
+    "SotANET's price estimates come from receipt data retrieved from shroudoftheavatar.net. Submit your "
       .. "receipts today.",
     "Like XP, it can be a compact window or a HUD strip: Settings, XP & Loot, Today window." },
   { "Loot runs",

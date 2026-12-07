@@ -141,7 +141,8 @@ item names to shroudoftheavatar.net (not quest items, on a game client with Lua 
 3 days, and contacts no other site. Like
 any website, that site can see your IP address. **Test connection** in the settings checks it works.
 SotANET lists items by their English names, so with the game in another language most items show "--";
-Toolbox says so.
+Toolbox says so. With Lua API 63 or later, an item still in your bags takes the price its item card shows (what
+players paid in the last month), in any language, and isn't sent to SotANET.
 
 ## Combat stats
 

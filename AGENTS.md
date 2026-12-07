@@ -342,7 +342,11 @@ into one if a new file is ever needed).
   cached per account for `P.MAX_AGE`; `P.Test` backs the Test connection button. Quest items (owner, 2026-11-13: fewer
   SotANET calls) aren't looked up: `P.NoteItems` (from `D.OnItems`) marks a name gained with API 52's `isQuest`
   (`P.IsQuest`; harness `H.items{ { name, n, { isQuest = true } } }`; `D.OnItems` reads the list once into plain rows,
-  `D.ReadItems`, for the log, the prices and the day: a game-object list too, review 85, harness `H.S.itemObjects`), the row shows `DD.QUEST`, out of the value line's kinds. SotANET matches English names only;
+  `D.ReadItems`, for the log, the prices and the day: a game-object list too, review 85, harness `H.S.itemObjects`), the row shows `DD.QUEST`, out of the value line's kinds. From API 63 (owner, 2026-12-07) a waiting name still in the bags takes its item card's players' price
+  (`P.HasCardPrices`, `P.CardPrices`: the middle of playersLow / playersHigh, cached with `game = true`, "game, SotANET"
+  in the header, `P.SourceText`): the bags read at most every `P.CARD_EVERY` s while names wait, and names held up to
+  `P.CARD_WAIT` s from start until the game's list is in (a row with playersSales); harness: `H.S.inventory` rows'
+  price fields from `H.apiVersion` 63. SotANET matches English names only;
   `P.OtherLanguage` (`ShroudGetClientInfo().languageCode` not "en*", read once) adds `P.LanguageNote` where
   prices are missing (header, row tooltips, settings, switching on, the test).
 - `sounds.lua`: `Toolbox.Sounds`, six sounds (`S.DEFS`: buff_expiring, debuff_landed, and notify, ping, tap,
@@ -860,7 +864,7 @@ owner 2026-10-19, a player's request), x, y }` (a saved place "left", from beta 
 | `notify_hud` | `{ shade = 0..90 (% black behind the HUD strip; default T.SHADE_DEFAULT, 60, every strip alike), hideAfter = seconds (0 never, 5..60), font = 9..32, spacing = 0..12 (each unset: the XP windows'), x, y }` |
 | `notify_history` | `{ v = 1, list = { { when = "HH:MM", title, text } } }`, newest first, at most 20 (which are new, `fresh`, is kept in memory only) |
 | `farm` (ACCOUNT scope) | `{ v = 1, on = bool (default true), lead = minutes (`FA.LEADS`, default 5), x, y (the Farm window), nextId, plants = { { id, plant, raw, scene, x, y, z (where you stood), planted = clock or nil, found = true (first seen by hovering), stage = "sprout"/"plant"/"mature", stageText, water = "needs"/"watered"/nil, due = clock of the next watering or nil, rate, seen = clock, by = character, told = the due last told, toldReady, crop = the spot's id (API 59), ripe = clock when grown, paused } }, planters = { [planter id] = scene id } (API 59, at most `FA.PLANTERS_MAX`) }`, at most `FA.MAX` (150) plants; kept by a reset (data, not a setting) |
-| `prices` (ACCOUNT scope) | `{ v = 1, items = { [lower item name] = { avg = n or false (no sales), sold, last, day, at, quest = true (a quest item, API 52's `isQuest` on `ShroudOnItemsGained`: never looked up, kept by a refresh, cleared by a gain saying false) } } }`, at most `P.MAX_KEEP` (600, about 70 KB; 2,000 before 1.8.0, cut at start by `P.KeepSize`) |
+| `prices` (ACCOUNT scope) | `{ v = 1, items = { [lower item name] = { avg = n or false (no sales), sold, last, day, at, game = true (the item card's price, API 63), quest = true (a quest item, API 52's `isQuest` on `ShroudOnItemsGained`: never looked up, kept by a refresh, cleared by a gain saying false) } } }`, at most `P.MAX_KEEP` (600, about 70 KB; 2,000 before 1.8.0, cut at start by `P.KeepSize`) |
 | `welcomed` (ACCOUNT scope) | set after the first-run welcome |
 | `version_seen` (ACCOUNT scope) | the last `T.version` started on this install: another one opens the version window once (`T.WhatsNew`, after the welcome's delay; a new install only notes it; absent = 1.7.0 or before) |
 | `skills` | `{ show = bool (default false), vertical = bool (default true), slots = 1..12, stay = seconds (SK.STAY_CHOICES; 0 = always), trigger = "levels"/"xp"/"tracked" (API 27), size = 20..64, number = bool (the level on the icon, default true), marks = bool (the API 27 training controls, default true), soundUp = bool, soundDown = bool (both default true), pause = bool (the Pause skills tile, default true), x, y }` (skills.lua; a `pauseHow` from before 2026-11-14 is dropped) |

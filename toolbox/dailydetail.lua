@@ -1088,12 +1088,12 @@ function DD.ValueLine()
   if priced == 0 and P.Idle() then
     local lang = P.OtherLanguage()
     if lang then return "Estimated value: none found. SotANET lists English item names; the game is in " .. lang end
-    return "Estimated value: none of today's items sold recently (SotANET)"
+    return "Estimated value: none of today's items sold recently (" .. P.SourceText() .. ")"
   end
   if priced == 0 then return "Estimated value: looking up prices on SotANET..." end
   local rate = T.Daily.PerHour(total, T.Daily.RunPlayed())
   return "Estimated value " .. P.Format(total) .. (rate and (", " .. P.Format(rate) .. "/h") or "")
-    .. " (" .. priced .. " of " .. kinds .. " kinds priced, SotANET)"
+    .. " (" .. priced .. " of " .. kinds .. " kinds priced, " .. P.SourceText() .. ")"
 end
 
 function DD.GetValues() return prefs.values == true end
@@ -1189,6 +1189,12 @@ end
 -- quest = true (a quest item: never looked up) } } }.
 -- Quest items (API 52's isQuest on ShroudOnItemsGained's rows, P.NoteItems): not sold, so never sent to SotANET;
 -- kept in the cache as { avg = false, quest = true } until a gain says otherwise, out of the value line's kinds.
+-- The item card's prices (API 63, P.HasCardPrices; owner, 2026-12-07, for 1.13.0): ShroudGetInventoryItems' rows carry
+-- what players paid for one in the last month (playersLow / playersHigh, playersSales), in every language. While
+-- names wait (and at most every P.CARD_EVERY s) the bags are read once and a name found with a players' price takes
+-- it (the middle of low and high; `game = true` in the cache), so SotANET isn't asked for it; the rest go to SotANET
+-- as before. Right after login the game hasn't fetched its price list (no row has playersSales): names wait up to
+-- P.CARD_WAIT s from start for it.
 
 Toolbox.Prices = P
 
@@ -1200,6 +1206,8 @@ P.RETRY = 60          -- seconds after a failed or refused request
 P.TIMEOUT = 40        -- seconds before a request with no answer is given up (a reload drops it)
 P.MAX_KEEP = 600      -- prices kept: about 70 KB of the account file's 256 KB (2,000 were most of it)
 P.MAX_AGE = 3 * 86400 -- seconds a price is used before it is looked up again
+P.CARD_EVERY = 10     -- seconds between reads of the bags for the item card's prices (API 63)
+P.CARD_WAIT = 120     -- seconds from start that names wait for the game's price list
 
 -- A connection test's steps go to chat and to the settings window's line under its button
 -- (P.testStatus, shown by Toolbox.Config.Sync).
@@ -1218,6 +1226,9 @@ local inflight = nil  -- { id, names, at }
 local nextAt = 0
 local status = nil    -- nil = fine; otherwise a key of STATUS
 local loaded = false
+local cardAt = -math.huge     -- the last read of the bags for card prices
+local cardHold = false        -- that read found the game's price list not in yet: names wait
+local startedAt = nil         -- T.Now() of the first tick (the card prices' wait)
 
 local STATUS = {
   needs_permission = "Estimated values: switch Internet on for Toolbox in the add-on manager",
@@ -1264,6 +1275,7 @@ local function readCache()
                      last = type(e.last) == "string" and e.last or "", day = e.day }
         if type(e.at) == "number" then cache[k].at = e.at end
         if e.quest == true then cache[k].avg, cache[k].quest = false, true end
+        if e.game == true then cache[k].game = true end
       end
     end
   end
@@ -1345,6 +1357,10 @@ function P.Tooltip(name)
     local note = P.LanguageNote()
     return "No sales on SotANET in the last 90 days" .. (note and ("\n" .. note) or "")
   end
+  if e.game then
+    return "About " .. P.FormatEach(e.avg) .. " each: what players paid in the last month (the game's item card, "
+      .. T.FormatNumber(e.sold) .. (e.sold == 1 and " sale)" or " sales)")
+  end
   local when = e.last ~= "" and ("; last sold " .. e.last:sub(1, 10)) or ""
   return "About " .. P.FormatEach(e.avg) .. " each: the average of " .. T.FormatNumber(e.sold)
     .. " sold in the last 90 days" .. when .. " (SotANET, from player-uploaded receipts)"
@@ -1396,6 +1412,60 @@ function P.LanguageNote()
     .. " found (--)."
 end
 
+function P.HasCardPrices()
+  return type(ShroudLuaApiVersion) == "number" and ShroudLuaApiVersion >= 63
+    and type(ShroudGetInventoryItems) == "function"
+end
+
+-- Where prices come from, for the header: "SotANET", or with the item card's (API 63) "game, SotANET".
+function P.SourceText() return P.HasCardPrices() and "game, SotANET" or "SotANET" end
+
+-- The card prices of the bags (pure but for the read): lower name -> { avg, sold }, and whether the game's price
+-- list is in (a row with playersSales).
+function P.CardPrices(items)
+  local out, fetched = {}, false
+  for _, it in ipairs(T.List(items)) do
+    local name = T.Field(it, "name")
+    local low, high, sales = T.Field(it, "playersLow"), T.Field(it, "playersHigh"), T.Field(it, "playersSales")
+    if type(sales) == "number" then fetched = true end
+    if type(name) == "string" and name ~= "" and type(low) == "number" and type(high) == "number"
+        and T.Field(it, "noValue") ~= true and low + high > 0 then
+      out[key(name)] = { avg = (low + high) / 2, sold = type(sales) == "number" and sales or 0 }
+    end
+  end
+  return out, fetched
+end
+
+-- The waiting names with a card price take it; returns false while the game's list isn't in yet (names wait).
+local function fromCards(now)
+  if now < cardAt + P.CARD_EVERY then return not cardHold end
+  cardAt, cardHold = now, false
+  local ok, items = pcall(ShroudGetInventoryItems)
+  if not ok or items == nil then return true end
+  local prices, fetched = P.CardPrices(items)
+  if not fetched and now - (startedAt or now) < P.CARD_WAIT then
+    cardHold = true
+    return false
+  end
+  local today, clock, rest, any = T.Today(), T.Clock(), {}, false
+  for _, name in ipairs(queue) do
+    local k = key(name)
+    local c = prices[k]
+    if c and not (cache[k] and cache[k].quest) then
+      cache[k] = { avg = c.avg, sold = c.sold, last = "", day = today, at = clock, game = true }
+      queued[k], any = nil, true
+    else
+      rest[#rest + 1] = name
+    end
+  end
+  queue = rest
+  if any then
+    P.version = P.version + 1
+    writeCache()
+  end
+  return true
+end
+
 -- True when nothing is waiting or in flight.
 function P.Idle() return #queue == 0 and inflight == nil end
 
@@ -1441,6 +1511,10 @@ function P.Tick()
       if P.IsQuest(name) then queued[key(name)] = nil else rest[#rest + 1] = name end
     end
     queue = rest
+  end
+  if #queue > 0 and P.HasCardPrices() then
+    startedAt = startedAt or now
+    if not fromCards(now) then return end              -- the game's list isn't in yet: wait for it
   end
   if #queue == 0 or now < nextAt then return end
   if type(ShroudHttpGet) ~= "function" then
