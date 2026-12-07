@@ -3542,6 +3542,15 @@ function FA.IsProbing() return probe ~= nil end
 -- * telling: the "farm" notification source (docs.lua): water due (FA lead minutes early), ready to harvest, and once
 --   a session what came due while away; the Farm window (FA.Open; its own window from API 41, else the shared 8th).
 -- English tooltips only (the game's words are matched). Not saved per change: FA.SAVE_EVERY s, and T.SavePrefs.
+-- From API 59 (FA.HasCrops; owner, 2026-12-07, for 1.13.0) the game lists the planting spots near you
+-- (ShroudGetCrops: an id the same every session, the stage, needs water, seconds to the next watering and to ripe, in
+-- every language), so no hovering and no seed watch: FA.ReadCrops every FA.CROPS_EVERY s. It lists EVERY planter in
+-- range, a neighbor's too, with no owner, so a planter is yours (`planters` = { [planter id] = scene id }, at most
+-- FA.PLANTERS_MAX) once you plant in or water one of its spots within FA.NEAR m (two readings apart: a spot first
+-- seen is no change), or Add planters near me (FA.AddNear, FA.ADD_NEAR m); a hovered plant of before is taken over
+-- by a spot of its kind in its scene (FA.MIGRATE_NEAR m from where you stood). A record then carries `crop` (the
+-- spot's id), the spot's x, y, z, `ripe` = clock when grown, `paused`. A spot read empty, or gone while in range,
+-- drops its record; Forget gives up the planters too.
 -- ---------------------------------------------------------------------------
 FA.KEY = "farm"
 FA.WATCH = 0.5
@@ -3558,7 +3567,14 @@ FA.ROWS = 12                    -- the window's rows (a fixed pool: 4 elements e
 FA.WINDOW_ID = "toolbox_farm"
 FA.CONFIRM = 5
 FA.STAGES = { sprout = "sprout", plant = "growing", mature = "ready" }
-local faPrefs = { on = true, lead = 5, plants = {}, nextId = 1 }
+FA.CROPS_EVERY = 5              -- seconds between crop readings (API 59)
+FA.CROPS_RADIUS = 60            -- metres read where you have planters (the game's default)
+FA.NEAR = 8                     -- metres: a spot you plant in or water this close is yours
+FA.ADD_NEAR = 10                -- metres: Add planters near me
+FA.MIGRATE_NEAR = 15            -- metres from where you stood hovering: a plant of before taken over by a spot
+FA.PLANTERS_MAX = 60
+FA.CROP_STAGES = { sprout = "sprout", growing = "plant", mature = "mature" }
+local faPrefs = { on = true, lead = 5, plants = {}, nextId = 1, planters = {} }
 local faSess = {}               -- session id -> plant id (this session's links)
 local faLinked = {}             -- plant id -> session id
 local faSoil = nil              -- { sid, at, raw }: the last "Unused soil" hovered
@@ -3567,11 +3583,15 @@ local faDirty, faSavedAt, faCheckedAt = false, -math.huge, -math.huge
 local faLast = nil              -- what was under the mouse last read
 local faNotes = { n = 0, list = {} }    -- the notification queue (transient)
 local faSummed = nil            -- the character the login summary was told for
+local faPrev = { raw = nil, spots = {} }  -- the last crop reading's spots near you: id -> { at, planted, watered }
+local faCropsAt = -math.huge
+local faAddNear = false         -- Add planters near me asked: the next reading adopts
 
 local function faClock() return T.Clock() end
 function FA.Has() return faClock() ~= nil end
 function FA.GetOn() return faPrefs.on ~= false end
 function FA.Plants() return faPrefs.plants end
+function FA.HasCrops() return type(ShroudGetCrops) == "function" end
 
 -- "7h 59m", "2d 3h", "45s" -> seconds, or nil. Pure.
 function FA.Duration(text)
@@ -3760,7 +3780,7 @@ end
 
 -- ShroudOnInventoryChanged: a seed gone during the watch is a planting.
 function FA.OnSeeds()
-  if not faPlanting then return end
+  if not faPlanting or FA.HasCrops() then return end      -- API 59: the crop reading sees the planting
   if T.Now() > faPlanting.untilAt then
     faPlanting = nil
     return
@@ -3802,6 +3822,9 @@ local function faWatching()
   for _, r in ipairs(faPrefs.plants) do
     if r.raw == raw then return true end
   end
+  for _, praw in pairs(faPrefs.planters) do
+    if praw == raw then return true end
+  end
   local now = T.Now()
   if faTown.raw ~= raw or now - faTown.at >= FA.TOWN_EVERY then
     local ok, info = pcall(ShroudGetSceneInfo)
@@ -3814,6 +3837,10 @@ end
 function FA.Watch()
   if FA.IsProbing() then return end                      -- (the probe reads it)
   if not faWatching() then return end
+  if FA.HasCrops() then
+    if T.Now() - faCropsAt >= FA.CROPS_EVERY then FA.ReadCrops() end
+    return
+  end
   local okK, kind = pcall(ShroudGetKindUnderMouse)
   if not okK or kind ~= "deco" then
     faLast = nil
@@ -3828,6 +3855,189 @@ function FA.Watch()
   local p = FA.Parse(text)
   local now = faClock()
   if p and now then FA.OnHover(sid, p, now) end
+end
+
+-- ---------------------------------------------------------------------------
+-- The crop reading (API 59)
+-- ---------------------------------------------------------------------------
+local function faDist(ax, ay, az, bx, by, bz)
+  local dx, dy, dz = ax - bx, ay - by, az - bz
+  return math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
+-- Yours in this scene: a planter, or a plant hovered before (to be taken over). Else only FA.NEAR m is read.
+local function faPlantersIn(raw)
+  for _, praw in pairs(faPrefs.planters) do
+    if praw == raw then return true end
+  end
+  for _, r in ipairs(faPrefs.plants) do
+    if r.raw == raw then return true end
+  end
+  return false
+end
+
+local function faAdopt(planter, raw)
+  if faPrefs.planters[planter] then return false end
+  local n = 0
+  for _ in pairs(faPrefs.planters) do n = n + 1 end
+  if n >= FA.PLANTERS_MAX then return false end
+  faPrefs.planters[planter] = raw
+  faDirty = true
+  return true
+end
+
+-- A spot's reading onto its record; true when something shown changed. `now` = clock.
+local function faApplySpot(r, c, now)
+  local stage = FA.CROP_STAGES[c.stage] or "plant"
+  local water, due = nil, nil
+  if stage ~= "mature" then
+    if c.needsWater == true then
+      water = "needs"
+      due = (r.due ~= nil and r.due <= now) and r.due or now
+    else
+      water = c.watered == true and "watered" or nil
+      if type(c.nextWaterIn) == "number" then due = now + c.nextWaterIn end
+    end
+  end
+  local ripe = (type(c.matureIn) == "number" and c.matureIn > 0) and (now + c.matureIn) or nil
+  local rate = type(c.growthRate) == "number" and c.growthRate or nil
+  local paused = c.paused == true or nil
+  local function moved(a, b) return (a == nil) ~= (b == nil) or (a and math.abs(a - b) > 60) end
+  local diff = r.stage ~= stage or r.water ~= water or moved(r.due, due) or moved(r.ripe, ripe)
+    or r.rate ~= rate or r.paused ~= paused
+  if moved(r.due, due) then r.due = due end
+  if moved(r.ripe, ripe) then r.ripe = ripe end
+  r.stage, r.water, r.rate, r.paused, r.seen = stage, water, rate, paused, now
+  if stage ~= "mature" then r.toldReady = nil end
+  return diff
+end
+
+-- One reading: adopts what you planted in or watered near you, then follows your planters' spots. `rows` =
+-- ShroudGetCrops' list, `raw`/`scene` where you are, `x, y, z` you, `radius` what was read, `now` the clock.
+function FA.ApplyCrops(rows, raw, scene, x, y, z, radius, now)
+  local tnow = T.Now()
+  if faPrev.raw ~= raw then faPrev = { raw = raw, spots = {} } end
+  local prev, nextPrev = faPrev.spots, {}
+  local mine, added, adopted = {}, 0, {}
+  for _, c in ipairs(rows) do
+    if type(c) == "table" and type(c.id) == "string" and type(c.planter) == "string" and type(c.x) == "number"
+        and type(c.y) == "number" and type(c.z) == "number" then
+      local planted = c.stage ~= "empty"
+      local d = faDist(c.x, c.y, c.z, x, y, z)
+      if d <= FA.NEAR or (faAddNear and d <= FA.ADD_NEAR) then
+        local was = prev[c.id]
+        local byYou = was and tnow - was.at <= 3 * FA.CROPS_EVERY
+          and ((planted and not was.planted) or (c.watered == true and not was.watered))
+        if (byYou or (faAddNear and d <= FA.ADD_NEAR)) and faAdopt(c.planter, raw) then
+          adopted[#adopted + 1] = c.planter
+        end
+        nextPrev[c.id] = { at = tnow, planted = planted, watered = c.watered == true }
+      end
+      if faPrefs.planters[c.planter] then mine[c.id] = c end
+    end
+  end
+  faPrev.spots = nextPrev
+  if faAddNear then
+    faAddNear = false
+    added = #adopted
+  end
+  -- the records of this scene: by spot, and the hovered ones of before (no spot yet)
+  local byCrop, loose = {}, {}
+  for _, r in ipairs(faPrefs.plants) do
+    if r.raw == raw then
+      if r.crop then byCrop[r.crop] = r else loose[#loose + 1] = r end
+    end
+  end
+  -- a hovered plant of before: its spot (same kind, near where you stood) makes its planter yours
+  for _, r in ipairs(loose) do
+    if r.x and not r.crop then
+      for _, c in ipairs(rows) do
+        if type(c) == "table" and c.stage ~= "empty" and type(c.name) == "string" and type(c.id) == "string"
+            and type(c.planter) == "string" and type(c.x) == "number" and type(c.y) == "number"
+            and type(c.z) == "number" and c.name:lower() == r.plant:lower() and not byCrop[c.id]
+            and faDist(c.x, c.y, c.z, r.x, r.y, r.z) <= FA.MIGRATE_NEAR then
+          faAdopt(c.planter, raw)
+          mine[c.id] = c
+          r.crop, byCrop[c.id] = c.id, r
+          break
+        end
+      end
+    end
+  end
+  local touched = false
+  for id, c in pairs(mine) do
+    local r = byCrop[id]
+    if c.stage == "empty" then
+      if r then
+        faForgetRecord(r.id)                               -- harvested or dug up
+        touched = true
+      end
+    else
+      local name = type(c.name) == "string" and c.name ~= "" and c.name or "Crop"
+      if r and r.plant:lower() ~= name:lower() then         -- another crop in that spot
+        faForgetRecord(r.id)
+        r = nil
+      end
+      local isNew = r == nil
+      if isNew then
+        r = faNew(name, now)
+        r.crop = id
+        local was = prev[id]
+        if was and not was.planted then
+          r.planted = now
+          T.Print("Farm: planted " .. name .. (scene ~= "" and (" (" .. scene .. ")") or "") .. ".")
+        else
+          r.found = true
+        end
+        touched = true
+      end
+      r.x, r.y, r.z = math.floor(c.x + 0.5), math.floor(c.y + 0.5), math.floor(c.z + 0.5)
+      if faApplySpot(r, c, now) then touched = true end
+      if isNew and r.water == "needs" then r.told = r.due end   -- you're there: no reminder for this one
+    end
+  end
+  -- a planter gone while in range (picked up): its records go
+  for id, r in pairs(byCrop) do
+    if not mine[id] and r.x and faDist(r.x, r.y, r.z, x, y, z) <= radius - 5 then
+      faForgetRecord(r.id)
+      touched = true
+    end
+  end
+  if touched then faDirty = true end
+  return added
+end
+
+function FA.ReadCrops()
+  faCropsAt = T.Now()
+  local now = faClock()
+  local x, y, z = ShroudPlayerX, ShroudPlayerY, ShroudPlayerZ
+  if not now or type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then return nil end
+  local raw, scene = faScene()
+  if raw == "" then return nil end
+  local radius = (faPlantersIn(raw) or faAddNear) and FA.CROPS_RADIUS or FA.NEAR
+  local ok, rows = pcall(ShroudGetCrops, radius)
+  if not ok or type(rows) ~= "table" then return nil end
+  return FA.ApplyCrops(rows, raw, scene, x, y, z, radius, now)
+end
+
+-- Add planters near me (the window's button, /toolbox farm add): every planter with a spot within FA.ADD_NEAR m.
+function FA.AddNear()
+  if not FA.HasCrops() then
+    T.Print("Your game client can't list crops yet (Lua API 59): hover your plants instead.")
+    return 0
+  end
+  faAddNear = true
+  local added = FA.ReadCrops()
+  faAddNear = false
+  if added == nil then
+    T.Print("Farm: the game didn't list the crops right now; try again in a moment.")
+    return 0
+  end
+  if added > 0 then FA.SaveNow() end
+  T.Print(added > 0 and ("Farm: added " .. added .. (added == 1 and " planter" or " planters") .. " near you.")
+    or ("Farm: no new planter within " .. FA.ADD_NEAR .. " m of you."))
+  FA.Refresh(true)
+  return added
 end
 
 -- ---------------------------------------------------------------------------
@@ -3954,12 +4164,15 @@ function FA.Lines(plants, now)
     end
     local k = pl.kinds[r.plant]
     if not k then
-      k = { plant = r.plant, n = 0, ready = 0, needs = 0, soonest = nil, slow = nil, seen = 0 }
+      k = { plant = r.plant, n = 0, ready = 0, needs = 0, soonest = nil, slow = nil, seen = 0, ripe = nil,
+            paused = false }
       pl.kinds[r.plant] = k
     end
     k.n = k.n + 1
     k.seen = math.max(k.seen, r.seen or 0)
     if r.rate and r.rate < 1 then k.slow = r.rate end
+    if r.paused then k.paused = true end
+    if r.ripe and r.stage ~= "mature" and (k.ripe == nil or r.ripe < k.ripe) then k.ripe = r.ripe end
     if r.stage == "mature" then
       k.ready = k.ready + 1
     elseif r.due and r.due <= now then
@@ -3996,8 +4209,10 @@ function FA.Lines(plants, now)
       if k.needs > 0 then parts[#parts + 1] = (k.n > 1 and (k.needs .. " ") or "") .. "need water" end
       if k.ready > 0 then parts[#parts + 1] = (k.n > 1 and (k.ready .. " ") or "") .. "ready" end
       if k.soonest then parts[#parts + 1] = "water in " .. FA.Left(k.soonest - now) end
-      if #parts == 0 then parts[1] = "hover it to check" end
-      local status = table.concat(parts, ", ") .. (k.slow and (" (x" .. k.slow .. ")") or "")
+      if #parts == 0 and k.ripe then parts[1] = "ready in " .. FA.Left(k.ripe - now) end
+      if #parts == 0 then parts[1] = FA.HasCrops() and "growing" or "hover it to check" end
+      local status = table.concat(parts, ", ") .. (k.paused and " (paused)" or "")
+        .. (k.slow and (" (x" .. k.slow .. ")") or "")
       lines[#lines + 1] = { kind = "plant", text = k.plant .. (k.n > 1 and (" x" .. k.n) or ""), status = status,
                             raw = pl.raw, plant = k.plant, urgency = k.urgency }
     end
@@ -4014,13 +4229,25 @@ function FA.NextText(lines)
 end
 
 -- Forgets every plant of `plant` in scene `raw` (the window's Forget, /toolbox farm forget). Returns how many.
+-- With crops (API 59) their planters are given up too, with anything else growing in them (not yours, or the
+-- next reading would bring them back).
 function FA.Forget(raw, plant)
-  local n = 0
+  local n, gone = 0, {}
   for i = #faPrefs.plants, 1, -1 do
     local r = faPrefs.plants[i]
     if (raw == nil or r.raw == raw) and r.plant:lower() == tostring(plant):lower() then
+      local planter = type(r.crop) == "string" and r.crop:match("^([^:]+):") or nil
+      if planter then gone[planter] = true end
       faForgetRecord(r.id)
       n = n + 1
+    end
+  end
+  if next(gone) then
+    for planter in pairs(gone) do faPrefs.planters[planter] = nil end
+    for i = #faPrefs.plants, 1, -1 do
+      local r = faPrefs.plants[i]
+      local planter = type(r.crop) == "string" and r.crop:match("^([^:]+):") or nil
+      if planter and gone[planter] then faForgetRecord(r.id) end
     end
   end
   if n > 0 then faSave() end
@@ -4097,11 +4324,15 @@ local function faBuild()
   end
   faEl.next = UI.Label{ id = "fa_next", text = "", class = "text", style = T.Window.TextStyle{ whiteSpace = "wrap" } }
   faEl.empty = UI.Label{ id = "fa_empty", text = "", class = "dim", style = T.Window.TextStyle{ whiteSpace = "wrap" } }
+  faEl.add = UI.Button{ id = "fa_add", text = "Add planters near me", visible = FA.HasCrops(),
+    tooltip = "Your planters within " .. FA.ADD_NEAR .. " m: Toolbox follows their crops (planting or watering one"
+      .. " adds it too)", style = { marginTop = 4, alignSelf = "start" }, onClick = function() FA.AddNear() end }
   faWin = UI.Window{
     id = FA.WINDOW_ID, title = "Farm", width = 360, height = 360, minWidth = 260, minHeight = 160,
     x = faPrefs.x or T.Window.DEFAULT_X, y = faPrefs.y or T.Window.DEFAULT_Y, escCloses = true,
     style = { paddingLeft = 8, paddingRight = 8, paddingTop = 4, paddingBottom = 6 },
-    children = { faEl.empty, UI.Scroll{ style = { flexGrow = 1, marginTop = 2 }, children = { list } }, faEl.next },
+    children = { faEl.empty, UI.Scroll{ style = { flexGrow = 1, marginTop = 2 }, children = { list } }, faEl.next,
+                 faEl.add },
   }
   faRows = rows
 end
@@ -4135,8 +4366,10 @@ function FA.Refresh(force)
   end
   local more = #lines - #faRows
   T.SetText(faEl.next, FA.NextText(lines) .. (more > 0 and (" (+" .. more .. " more lines)") or ""))
-  T.SetText(faEl.empty, #lines == 0 and ("Nothing planted yet. Plant a seed at a planter, or hover your crops:"
-    .. " the Farm window lists them, and reminds you when they need water.") or "")
+  T.SetText(faEl.empty, #lines == 0 and (FA.HasCrops() and ("Nothing planted yet. Plant or water a crop at your"
+    .. " planter, or stand by it and click Add planters near me: the Farm window lists your crops, and reminds you"
+    .. " when they need water.") or ("Nothing planted yet. Plant a seed at a planter, or hover your crops:"
+    .. " the Farm window lists them, and reminds you when they need water.")) or "")
   T.SetVisible(faEl.empty, #lines == 0)
 end
 
@@ -4205,7 +4438,7 @@ end
 -- Re-runnable: the account's plants (another character tends the same ones); this session's links go.
 function FA.Init()
   local saved = T.FromSaved(ShroudGetSavedVar(FA.KEY, "account"))
-  faPrefs = { on = true, lead = 5, plants = {}, nextId = 1 }
+  faPrefs = { on = true, lead = 5, plants = {}, nextId = 1, planters = {} }
   if type(saved) == "table" then
     faPrefs.on = saved.on ~= false
     for _, c in ipairs(FA.LEADS) do if c[1] == saved.lead then faPrefs.lead = c[1] end end
@@ -4218,8 +4451,15 @@ function FA.Init()
         if r.id >= faPrefs.nextId then faPrefs.nextId = r.id + 1 end
       end
     end
+    local n = 0
+    for planter, raw in pairs(type(saved.planters) == "table" and saved.planters or {}) do
+      if type(planter) == "string" and type(raw) == "string" and n < FA.PLANTERS_MAX then
+        faPrefs.planters[planter], n = raw, n + 1
+      end
+    end
   end
   faSess, faLinked, faSoil, faPlanting, faLast, faSummed = {}, {}, nil, nil, nil, nil
+  faPrev, faCropsAt, faAddNear = { raw = nil, spots = {} }, -math.huge, false
   faDirty, faSavedAt, faCheckedAt = false, -math.huge, -math.huge
   if faWin then faDrop() end
   T.RegisterPeriodic("toolbox_farm", FA.Watch, FA.WATCH, true)
@@ -4227,19 +4467,24 @@ end
 
 function FA.DebugLines()
   local now = faClock()
-  local lines = { string.format("Farm: %s; %d plants; lead %d min; clock %s; watching %s", FA.GetOn() and "on" or
-    "off", #faPrefs.plants, faPrefs.lead or 0, tostring(now), tostring(faWatching())) }
+  local planters = 0
+  for _ in pairs(faPrefs.planters) do planters = planters + 1 end
+  local lines = { string.format("Farm: %s; %d plants; %d planters; lead %d min; clock %s; watching %s; crops %s",
+    FA.GetOn() and "on" or "off", #faPrefs.plants, planters, faPrefs.lead or 0, tostring(now), tostring(faWatching()),
+    FA.HasCrops() and "read (API 59)" or "hovered") }
   for i, r in ipairs(faPrefs.plants) do
     if i > 10 then break end
     lines[#lines + 1] = string.format("  #%d %s in %s: %s, water %s, due %s, seen %s ago%s", r.id, r.plant,
       tostring(r.scene), tostring(r.stage), tostring(r.water), r.due and now and FA.Left(r.due - now) or "--",
-      now and r.seen and FA.Left(now - r.seen) or "--", faLinked[r.id] and " (hovered)" or "")
+      now and r.seen and FA.Left(now - r.seen) or "--", (r.crop and (" (spot " .. r.crop .. ")"))
+      or (faLinked[r.id] and " (hovered)") or "")
   end
   return lines
 end
 
 T.AddCommand("farm", "the farm tracker: your crops and when they need water (farm: the Farm window; farm list; farm"
-  .. " forget <plant>; farm on|off; farm debug; farm probe [seconds|stop])", function(rest)
+  .. " forget <plant>; farm add (planters near you, API 59); farm on|off; farm debug; farm probe [seconds|stop])",
+  function(rest)
   local word, args = T.ParseArgs(rest)
   word = word:lower()
   if word == "" then
@@ -4264,13 +4509,15 @@ T.AddCommand("farm", "the farm tracker: your crops and when they need water (far
   elseif word == "forget" and args ~= "" then
     local n = FA.Forget(nil, args)
     T.Print(n > 0 and ("Farm: forgot " .. n .. " " .. args .. ".") or ("Farm: no plant named '" .. args .. "'."))
+  elseif word == "add" then
+    FA.AddNear()
   elseif word == "on" or word == "off" then
     FA.SetOn(word == "on")
     T.Print("Farm tracker: " .. (FA.GetOn() and "on" or "off") .. ".")
   elseif word == "debug" then
     for _, l in ipairs(FA.DebugLines()) do T.Print(l) end
   else
-    T.Print("Use /" .. T.commands[1] .. " farm (the window), farm list, farm forget <plant>, farm on|off, farm debug"
-      .. " or farm probe.")
+    T.Print("Use /" .. T.commands[1] .. " farm (the window), farm list, farm forget <plant>, farm add, farm on|off,"
+      .. " farm debug or farm probe.")
   end
 end)

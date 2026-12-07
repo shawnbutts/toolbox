@@ -246,4 +246,116 @@ return function(t)
     t.ok(H.logged("needs the computer's clock"), H.lastLog())
     H.S.noClock = nil
   end)
+
+  -- the crop reading (API 59) -------------------------------------------------------------
+
+  local function withCrops(fn)
+    H.apiVersion = 59
+    local ok, err = pcall(fn)
+    H.apiVersion = nil
+    if not ok then error(err, 0) end
+  end
+  local function read() H.advance(Toolbox.Farm.CROPS_EVERY + 1) end
+  local function spot(planter, slot, x, fields)
+    local c = { id = planter .. ":" .. slot, planter = planter, slot = slot, x = x, y = 42, z = -56, stage = "empty" }
+    for k, v in pairs(fields or {}) do c[k] = v end
+    return c
+  end
+
+  t.test("farm (API 59): a crop you plant or water near you makes its planter yours; a neighbor's isn't followed",
+    function()
+    withCrops(function()
+      lot()
+      local mine1, mine2 = spot("aaaaaaaaaaaa", 1, 122), spot("aaaaaaaaaaaa", 2, 123)
+      local theirs = spot("bbbbbbbbbbbb", 1, 150, { stage = "growing", name = "Carrot", needsWater = true,
+                                                     nextWaterIn = 0, growthRate = 1 })
+      H.S.crops = { mine1, mine2, theirs }
+      read()
+      t.eq(#FA().Plants(), 0, "nothing yours yet")
+      t.eq(H.S.cropRadius, Toolbox.Farm.NEAR, "only near you until a planter is yours")
+      hover(5, "Growing sprout (Red Rose Bush)\nNeeds Water")
+      t.eq(#FA().Plants(), 0, "no hovering with the crop list")
+      mine1.stage, mine1.name, mine1.needsWater, mine1.nextWaterIn, mine1.matureIn, mine1.growthRate =
+        "sprout", "Red Rose Bush", true, 0, 86400, 1
+      read()
+      t.ok(H.logged("^Farm: planted Red Rose Bush %(Brittany Lot%)%.$"), H.lastLog())
+      t.eq(#FA().Plants(), 1)
+      local r = FA().Plants()[1]
+      t.eq(r.crop, "aaaaaaaaaaaa:1")
+      t.eq(r.water, "needs")
+      t.eq(r.x, 122, "the spot's own place")
+      H.advance(Toolbox.Farm.CHECK_EVERY + 1)
+      t.eq(FA().NotesCheck(0), nil, "no reminder for the first watering: you're there")
+      mine1.needsWater, mine1.watered, mine1.nextWaterIn = false, true, 7 * 3600
+      read()
+      t.eq(r.water, "watered")
+      t.eq(r.due, T0 + 7 * 3600)
+      t.eq(r.ripe, T0 + 86400)
+      t.eq(H.S.cropRadius, Toolbox.Farm.CROPS_RADIUS, "the whole radius once a planter is yours")
+      t.eq(#FA().Plants(), 1, "the neighbor's carrot isn't yours")
+      theirs.needsWater, theirs.watered = false, true          -- watered 30 m off: not by you
+      read()
+      t.eq(#FA().Plants(), 1, "watering far off adopts nothing")
+      mine2.stage, mine2.name, mine2.watered, mine2.nextWaterIn = "growing", "Garlic", true, 3600
+      read()
+      t.eq(#FA().Plants(), 2, "another spot of your planter")
+      H.chat("/tbx farm list")
+      t.ok(H.logged("^  Red Rose Bush: water in 7h 0m$"), table.concat(H.logs(), " | "))
+      mine1.needsWater, mine1.watered, mine1.nextWaterIn = false, true, nil
+      read()
+      H.chat("/tbx farm list")
+      t.ok(H.logged("^  Red Rose Bush: ready in 1d 0h$"), H.lastLog())
+      for k in pairs(mine1) do
+        if k ~= "id" and k ~= "planter" and k ~= "slot" and k ~= "x" and k ~= "y" and k ~= "z" then mine1[k] = nil end
+      end
+      mine1.stage = "empty"
+      read()
+      t.eq(#FA().Plants(), 1, "harvested: gone")
+      H.advance(Toolbox.Farm.SAVE_EVERY + 1)
+      local saved = H.saved("farm", "account")
+      t.eq(saved and saved.planters and saved.planters.aaaaaaaaaaaa, "POT_Brittany", "the planter saved")
+      H.chat("/tbx farm")
+      t.eq(H.S.windows.toolbox_farm:Find("fa_add"):IsVisible(), true, "Add planters near me")
+    end)
+  end)
+
+  t.test("farm (API 59): a plant hovered before is taken over; Add planters near me; Forget; a planter picked up",
+    function()
+    withCrops(function()
+      lot()
+      local plants = FA().Plants()
+      plants[1] = { id = 99, plant = "Red Rose Bush", raw = "POT_Brittany", scene = "Brittany Lot", x = 120, y = 42,
+                    z = -56, stage = "plant", water = "watered", due = T0 + 9000, seen = T0 - 60 }
+      local rose = spot("cccccccccccc", 1, 125, { stage = "growing", name = "Red Rose Bush", watered = true,
+                                                   nextWaterIn = 3600, growthRate = 1 })
+      local carrot = spot("dddddddddddd", 1, 128, { stage = "mature", name = "Carrot", growthRate = 1 })
+      local far = spot("eeeeeeeeeeee", 1, 170, { stage = "mature", name = "Onion", growthRate = 1 })
+      H.S.crops = { rose, carrot, far }
+      read()
+      t.eq(#plants, 1, "taken over, not a second one")
+      t.eq(plants[1].crop, "cccccccccccc:1")
+      t.eq(plants[1].due, T0 + 3600, "the game's time now")
+      H.chat("/tbx farm add")
+      t.ok(H.logged("^Farm: added 1 planter near you%.$"), H.lastLog())
+      t.eq(#plants, 2, "the carrot; the onion 50 m off isn't")
+      H.chat("/tbx farm add")
+      t.ok(H.logged("^Farm: no new planter within 10 m of you%.$"), H.lastLog())
+      H.chat("/tbx farm forget carrot")
+      t.ok(H.logged("^Farm: forgot 1 carrot%.$"), table.concat(H.logs(), " | "))
+      read()
+      t.eq(#plants, 1, "its planter given up: it doesn't come back")
+      H.S.crops = { carrot, far }                       -- the rose's planter picked up, you 5 m from it
+      read()
+      t.eq(#plants, 0, "gone while in range")
+    end)
+  end)
+
+  t.test("farm (API 59): no Add button and the hover way on an older client", function()
+    lot()
+    t.eq(FA().HasCrops(), false)
+    H.chat("/tbx farm add")
+    t.ok(H.logged("can't list crops yet"), H.lastLog())
+    H.chat("/tbx farm")
+    t.eq(H.S.windows.toolbox_farm:Find("fa_add"):IsVisible(), false)
+  end)
 end

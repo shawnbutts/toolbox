@@ -16,7 +16,10 @@ ones included).
   plants need water (when it's due or up to 30 minutes before: Settings, Crafting, Remind me), when one is ready to
   harvest, and as you log in what came due while you were away. Your crops are shared by every character on this
   computer. After watering, rest the pointer on the plant: that starts its timer (the game doesn't tell add-ons you
-  watered). `/toolbox farm`.
+  watered). `/toolbox farm`. On a game client with Lua API 59 or later the game lists your crops itself: no hovering,
+  in any client language, and the Farm window shows when a plant will be ready. Toolbox follows the planters you plant
+  in or water, or every planter close to you with the window's Add planters near me; plants you hovered before carry
+  over.
 - Bar styles: the health bars (yours, your target's and your pet's) can be flat, as before, or shaded in their own
   color inside a soft frame: Glossy, Glass, Soft, Satin, Raised or Sunken. Settings, Health bars or General: Bar
   style (or `/toolbox bars <style>`).

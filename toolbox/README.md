@@ -230,7 +230,8 @@ whether it needs water and when it next does ("Next watering in: 7h 59m"). The *
 button) lists your plants by place, the most urgent first, with a Compass button for each place, and a Farm
 notification tells you when plants need water (a few minutes early, as you choose under Settings, **Crafting**), when
 one is ready to harvest, and as you log in what came due while you were away. Shared by every character on this
-computer.
+computer. With Lua API 59 or later the game lists your crops itself, so there's no hovering: Toolbox follows the planters
+you plant in or water, or the ones beside you when you click **Add planters near me** in the Farm window.
 
 ## Commands
 

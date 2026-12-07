@@ -268,7 +268,13 @@ into one if a new file is ever needed).
   summary once a character), the Farm window (`FA.Open`, its own from API 41, else `T.TakeSharedWindow("farm")`;
   `FA.ROWS` 12 rows, `FA.Lines`, Compass / Forget twice), saved every `FA.SAVE_EVERY` s when dirty and from
   `T.SavePrefs` (`FA.SaveNow`); measured with the account file (`B.MeasureFiles`). Settings at the end of the Crafting
-  page (`fa_on`, `fa_lead`, `fa_open`); the menu's "farm" button (launcher.png's sprout). Harness: `H.S.clock` set
+  page (`fa_on`, `fa_lead`, `fa_open`); the menu's "farm" button (launcher.png's sprout). From API 59 (`FA.HasCrops`; owner,
+  2026-12-07): `FA.ReadCrops` every `FA.CROPS_EVERY` s from `FA.Watch` in place of hovering and the seed watch;
+  `ShroudGetCrops` lists everyone's planters, so a planter is yours (`planters`) once a spot within `FA.NEAR` m turns
+  planted or watered between two readings, or by Add planters near me (`fa_add`, `/toolbox farm add`, `FA.ADD_NEAR`);
+  `FA.ApplyCrops` (records by spot, `crop`; hovered ones of before taken over within `FA.MIGRATE_NEAR` m; empty or gone in
+  range drops; `ripe`, `paused`); only `FA.NEAR` m is read in a scene with nothing of yours; Forget gives the planters up.
+  Harness: `H.S.crops` from `H.apiVersion` 59, `H.S.cropReads`, `H.S.cropRadius`. Harness: `H.S.clock` set
   AFTER `H.boot` (it starts afresh), `H.craftingState{ open, station }`, `H.S.inventory`, `H.S.underMouse`.
   At the end, `Toolbox.Planner` (PL; owner, 2026-10-15,
   the 1.9.0 feature; header comment): the crafting planner, `/toolbox plan [recipe]`, the shared 8th window's fourth
@@ -851,7 +857,7 @@ owner 2026-10-19, a player's request), x, y }` (a saved place "left", from beta 
 | `notify` | `{ v = 1, compact = bool (the window), font = 9..32 (the window; unset: the theme's), sources = { [key] = { on = bool, seen = last value delivered, via = "window"/"hud"/"chat", sound = bool, soundKey = one of N.SOUNDS (default "notify") } } }`; durability's `seen` is `{ [item key] = "low"/"broken" }`, events' `{ [occurrence] = start (UTC seconds, as text) }`; friends / guild don't keep `seen`; the older `guild_motd` `{ show, seen }` is read once to take over |
 | `notify_hud` | `{ shade = 0..90 (% black behind the HUD strip; default T.SHADE_DEFAULT, 60, every strip alike), hideAfter = seconds (0 never, 5..60), font = 9..32, spacing = 0..12 (each unset: the XP windows'), x, y }` |
 | `notify_history` | `{ v = 1, list = { { when = "HH:MM", title, text } } }`, newest first, at most 20 (which are new, `fresh`, is kept in memory only) |
-| `farm` (ACCOUNT scope) | `{ v = 1, on = bool (default true), lead = minutes (`FA.LEADS`, default 5), x, y (the Farm window), nextId, plants = { { id, plant, raw, scene, x, y, z (where you stood), planted = clock or nil, found = true (first seen by hovering), stage = "sprout"/"plant"/"mature", stageText, water = "needs"/"watered"/nil, due = clock of the next watering or nil, rate, seen = clock, by = character, told = the due last told, toldReady } } }`, at most `FA.MAX` (150) plants; kept by a reset (data, not a setting) |
+| `farm` (ACCOUNT scope) | `{ v = 1, on = bool (default true), lead = minutes (`FA.LEADS`, default 5), x, y (the Farm window), nextId, plants = { { id, plant, raw, scene, x, y, z (where you stood), planted = clock or nil, found = true (first seen by hovering), stage = "sprout"/"plant"/"mature", stageText, water = "needs"/"watered"/nil, due = clock of the next watering or nil, rate, seen = clock, by = character, told = the due last told, toldReady, crop = the spot's id (API 59), ripe = clock when grown, paused } }, planters = { [planter id] = scene id } (API 59, at most `FA.PLANTERS_MAX`) }`, at most `FA.MAX` (150) plants; kept by a reset (data, not a setting) |
 | `prices` (ACCOUNT scope) | `{ v = 1, items = { [lower item name] = { avg = n or false (no sales), sold, last, day, at, quest = true (a quest item, API 52's `isQuest` on `ShroudOnItemsGained`: never looked up, kept by a refresh, cleared by a gain saying false) } } }`, at most `P.MAX_KEEP` (600, about 70 KB; 2,000 before 1.8.0, cut at start by `P.KeepSize`) |
 | `welcomed` (ACCOUNT scope) | set after the first-run welcome |
 | `version_seen` (ACCOUNT scope) | the last `T.version` started on this install: another one opens the version window once (`T.WhatsNew`, after the welcome's delay; a new install only notes it; absent = 1.7.0 or before) |

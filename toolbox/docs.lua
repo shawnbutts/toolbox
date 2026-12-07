@@ -112,7 +112,9 @@ D.SECTIONS = {
       .. "seed at a planter and Toolbox notes it (chat says \"Farm: planted Red Rose Bush\"). After you water a "
       .. "plant, rest the pointer on it: its tooltip says when it next needs water (Next watering in: 7h 59m), "
       .. "and Toolbox reads that and reminds you then (the game doesn't tell add-ons you watered). Plants you "
-      .. "planted before also count once you hover them.",
+      .. "planted before also count once you hover them. On a game client with Lua API 59 or later the game "
+      .. "lists your crops itself, so there's no hovering: Toolbox follows a planter once you plant in it or "
+      .. "water one of its plants, or click Add planters near me in the Farm window while standing by yours.",
     "The Farm window (the menu's sprout button, or the button under Settings, Crafting) lists your plants by "
       .. "place, the most urgent first: need water, ready, or water in 2h 10m. Compass points your compass at a "
       .. "place's plants (in that scene); Forget (click twice) drops plants you dug up or don't tend. A plant "
@@ -120,9 +122,9 @@ D.SECTIONS = {
     "The Farm notification (Notifications page; on the notification HUD with a ping at first) says when "
       .. "plants need water (Settings, Crafting, Remind me: when it's due, or 5, 15 or 30 minutes before), when "
       .. "one is ready to harvest, and as you log in what came due while you were away. Your crops are shared "
-      .. "by every character on this computer. Toolbox only knows what you've hovered: a plant someone else "
-      .. "watered still reads as due until you hover it. It reads the game's English words, and needs the "
-      .. "computer's clock (every current client gives it)." },
+      .. "by every character on this computer. Before Lua API 59 Toolbox only knows what you've hovered: a plant "
+      .. "someone else watered still reads as due until you hover it, and it reads the game's English words. It "
+      .. "needs the computer's clock (every current client gives it)." },
   { "Crafting planner",
     "Plan a craft from the recipes you know: the menu's hammer button (Crafting planner) opens the "
       .. "planner, or the button under Settings, Crafting. Type part of a recipe's name: the Recipe list fills "
