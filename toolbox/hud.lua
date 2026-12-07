@@ -192,6 +192,33 @@ function Hud.ReadLock()
   end
   Hud.locked = locked
 end
+-- Lock HUD Positions set by Toolbox (API 61; owner, 2026-12-07): only on the player's click or typed command (a
+-- gesture). `on` true locks, false unlocks, nil flips it. Says in chat what happened; returns ok.
+function Hud.CanSetLock() return type(ShroudSetHudLocked) == "function" and type(ShroudIsHudLocked) == "function" end
+Hud.LOCK_WHY = {
+  needsGesture = "the game takes it only from a click or a typed command",
+  gestureSpent = "that click already did as much as the game allows; try again",
+  tooOften = "the game refused a change this soon after the last; try again in a moment",
+  notNow = "the game can't change it right now (loading?)",
+}
+function Hud.SetLocked(on)
+  if not Hud.CanSetLock() then
+    T.Print("Locking the HUD from Toolbox needs a newer game client (Lua API 61): use Options > Interface, Lock HUD"
+      .. " Positions.")
+    return false
+  end
+  Hud.ReadLock()
+  if on == nil then on = not Hud.locked end
+  local ok, done, why = pcall(ShroudSetHudLocked, on == true)
+  if not ok then done, why = false, nil end
+  if not done then
+    T.Print("The HUD's lock didn't change: " .. (Hud.LOCK_WHY[why] or tostring(why or "the game refused")) .. ".")
+    return false
+  end
+  T.Print(on and "HUD locked: the strips' grips are hidden." or "HUD unlocked: drag a strip by its grip (top left).")
+  return true
+end
+
 function Hud.Grip()
   if Hud.locked then return 0 end
   return T.Window.GRIP
@@ -467,6 +494,7 @@ end
 -- The player locked or unlocked the HUD (API 58; `locked` as the game passed it, else read again): every built strip's
 -- grip room is set in place and the strips resized. Nothing is rebuilt.
 function Hud.OnLockChanged(locked)
+  if T.Config and T.Config.Sync then pcall(T.Config.Sync) end   -- the HUD layout page's Lock / Unlock button
   local was = Hud.Grip()
   local places = {}                    -- each built strip's place, read with the lock as it was
   for key, frame in pairs(frames) do

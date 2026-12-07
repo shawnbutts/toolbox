@@ -45,6 +45,36 @@ return function(t)
     if not ok then error(err, 0) end
   end
 
+  t.test("the HUD's lock set from Toolbox (API 61): HUD layout's button and /toolbox lock, on a gesture", function()
+    H.boot()
+    H.chat("/tbx lock")
+    t.ok(H.logged("needs a newer game client %(Lua API 61%)"), H.lastLog())
+    H.chat("/tbx config")
+    t.eq(H.configRaw():Find("hud_lock"), nil, "no button on an older client")
+    H.apiVersion = 61
+    local ok, err = pcall(function()
+      H.boot()
+      gluedWithBoth()
+      t.eq(H.hud().children[1].style.paddingLeft, 0, "locked: no grip room")
+      H.chat("/tbx lock off")
+      t.ok(H.logged("^HUD unlocked"), H.lastLog())
+      t.eq(H.S.hudUnlocked, true)
+      t.ok(H.hud().children[1].style.paddingLeft > 0, "the grip's room, in place")
+      H.chat("/tbx config")
+      local b = H.config():Find("hud_lock")
+      t.eq(b.text, "Lock the HUD (hide the grips)")
+      H.click("toolbox_config", "hud_lock")
+      t.eq(H.S.hudUnlocked, false, "the button flips it")
+      t.eq(H.config():Find("hud_lock").text, "Unlock the HUD (show the grips)", "the button follows")
+      H.chat("/tbx lock on")
+      t.ok(H.logged("^HUD locked"), "already so: fine")
+      t.eq(Toolbox.Hud.SetLocked(false), false, "not from a timer or a callback")
+      t.ok(H.logged("only from a click or a typed command"), H.lastLog())
+    end)
+    H.apiVersion = nil
+    if not ok then error(err, 0) end
+  end)
+
   t.test("HUD locked (API 58): no room for the grip, on the Toolbelt and an own strip", function()
     withApi58(function()
       gluedWithBoth()

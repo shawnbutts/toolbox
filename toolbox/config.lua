@@ -1109,6 +1109,11 @@ function C.OverlayRows()
   } }
 end
 
+function C.LockText()
+  T.Hud.ReadLock()
+  return T.Hud.locked and "Unlock the HUD (show the grips)" or "Lock the HUD (hide the grips)"
+end
+
 -- The "HUD layout" category: the strips' positions, in one place (but Location's, on Map & location).
 function C.HudSection()
   local children = {
@@ -1116,10 +1121,18 @@ function C.HudSection()
     UI.Label{ text = "Strips show while this window is open, so you can place them. Drag a strip's grip"
       .. " (untick Lock HUD Positions, in Options > Interface or your portrait's menu, to see it) or"
       .. " use the buttons.", class = "dim", style = { whiteSpace = "wrap", marginTop = 6 } },
+  }
+  if T.Hud.CanSetLock() then                         -- API 61: the game's lock, on a click
+    children[#children + 1] = UI.Button{ id = "hud_lock", text = C.LockText(),
+      tooltip = "The game's Lock HUD Positions (Options > Interface): unlocked, each strip shows its grip",
+      style = { marginTop = 4, alignSelf = "start" }, onClick = function() T.Hud.SetLocked() end }
+  end
+  local more = {
     UI.Label{ text = "The location strip is placed on the Map & location page, the " .. T.Planner.HUD_NAME
       .. " on the Crafting page, the Party Toolbelt on the Party page.", class = "dim",
       style = { whiteSpace = "wrap", marginTop = 4 } },
   }
+  for _, e in ipairs(more) do children[#children + 1] = e end
   for _, p in ipairs(POSITIONED) do
     if not p[4] then children[#children + 1] = C.PositionRows(p[1], p[2], p[3]) end
   end
@@ -1786,7 +1799,7 @@ local function category(keyOrLabel)
 end
 
 -- Every control id Sync and the handlers look up (found in whichever categories are built).
-local ALL_IDS = { "loc_show", "loc_facing", "loc_needle",
+local ALL_IDS = { "loc_show", "loc_facing", "loc_needle", "hud_lock",
   "loc_water", "loc_pin", "loc_overlay", "ov_window", "ov_death",
   "ov_auto_new",
   "pl_open", "pl_prices", "pl_hud_close", "fa_on", "fa_lead", "fa_open",
@@ -2446,6 +2459,7 @@ function C.Sync()
   -- XP & Loot
   sliderValue("font", W.GetFont())
   sliderValue("spacing", W.GetSpacing())
+  if T.Hud.CanSetLock() then setText("hud_lock", C.LockText()) end
   setValue("bar_look", W.LookLabel(W.GetLook()))
   setValue("vitals_bar_look", W.LookLabel(W.GetLook()))
   setValue("xp_net", W.GetNet())

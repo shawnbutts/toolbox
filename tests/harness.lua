@@ -848,6 +848,22 @@ local function install_api()
   else
     ShroudIsHudLocked = nil
   end
+  -- API 61: the lock set on a gesture (one action a gesture here); ShroudOnHudLockChanged fires as for the player's.
+  if (H.apiVersion or 25) >= 61 then
+    ShroudSetHudLocked = function(on)
+      if type(on) ~= "boolean" then return false, "badValue" end
+      if not S.gesture then return false, "needsGesture" end
+      if (not S.hudUnlocked) == on then return true, "ok" end
+      S.gestureUses = (S.gestureUses or 0) + 1
+      if S.gestureUses > 1 then return false, "gestureSpent" end
+      S.hudUnlocked = not on
+      H.callback("ShroudOnHudLockChanged", on)
+      return true, "ok"
+    end
+    ShroudToggleHudLock = function() return ShroudSetHudLocked(S.hudUnlocked == true) end
+  else
+    ShroudSetHudLocked, ShroudToggleHudLock = nil, nil
+  end
   -- API 60: the center-screen banner. H.S.notices lists the lines shown ("Toolbox: " + the text, cleaned and cut
   -- as the game does); one an add-on in 10 s of ShroudTime ("tooSoon"); H.S.noticeRefuse = a reason refuses each.
   if (H.apiVersion or 25) >= 60 then

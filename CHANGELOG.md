@@ -27,6 +27,8 @@ ones included).
   up on SotANET as before.
 - `/toolbox options [part]`: the game's own settings (a game client with Lua API 64 or later), read only, to find the
   one Toolbox can follow next (the game's "stack buffs lasting longer than", for the buff bar's grouping).
+- Settings, HUD layout: Unlock the HUD / Lock the HUD, the game's Lock HUD Positions in one click (a game client
+  with Lua API 61 or later; also `/toolbox lock on|off`).
 - Bar styles: the health bars (yours, your target's and your pet's) can be flat, as before, or shaded in their own
   color inside a soft frame: Glossy, Glass, Soft, Satin, Raised or Sunken. Settings, Health bars or General: Bar
   style (or `/toolbox bars <style>`).

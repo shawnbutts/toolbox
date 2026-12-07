@@ -306,7 +306,8 @@ permanent effects have no sweep.
 
 **Moving it.** Drag the small grip at its top-left corner. The game hides the grip while the HUD
 is locked: untick **Lock HUD Positions** on the game's **Interface** options page, or on your
-portrait's menu, to see it. Or use the Position buttons on the settings' **HUD layout** page
+portrait's menu, to see it (from Lua API 61, the **HUD layout** page's Unlock the HUD button or `/toolbox lock`
+does it too). Or use the Position buttons on the settings' **HUD layout** page
 (10 px nudges and Reset). The bar remembers where it is. On newer game clients (Lua API 58) every strip
 keeps room for the grip only while the HUD is unlocked, on its left: locking or unlocking doesn't move what's on
 it, and a strip against the screen's left edge sits flush against it while locked.

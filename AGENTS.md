@@ -1175,7 +1175,9 @@ until the live client's `/toolbox api` reports more). Build against the live cli
   hidden / unavailable): the game's center-screen banner, "Toolbox: text", <= 200 characters, brackets taken out; to
   chat when the player turned center-screen messages off. Window `:BringToFront()`.
 - 61: `ShroudSetHudLocked(bool)`, `ShroudToggleHudLock()` -> ok, reason (a GESTURE: needsGesture / gestureSpent /
-  tooOften; notNow; badValue); `ShroudOnHudLockChanged` fires for them.
+  tooOften; notNow; badValue); `ShroudOnHudLockChanged` fires for them. Used: `Hud.SetLocked(on|nil)` (`Hud.CanSetLock`, `Hud.LOCK_WHY`),
+  HUD layout's `hud_lock` button (built only then; its text `C.LockText`, set by Sync, which `Hud.OnLockChanged` calls)
+  and `/toolbox lock [on|off]`; harness from `H.apiVersion` 61 (a gesture, `H.S.hudUnlocked`).
 - 62: `ShroudGetDeckOrder()`, `ShroudSetDeckOrder(ids)` (the deck window's order; unused).
 - 63: inventory and equipment rows gain the item card's prices: `noValue`, `merchantLow/High` (one item) and
   `totalMerchantLow/High`, `playersLow/High` (one item, what players paid in the last month) and `totalPlayersLow/High`,
