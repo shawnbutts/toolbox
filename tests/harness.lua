@@ -867,6 +867,18 @@ local function install_api()
   else
     ShroudShowNotice = nil
   end
+  -- API 64: the game's options, read only. H.S.options = { { id, section, name, type, value, default, choices } }.
+  if (H.apiVersion or 25) >= 64 then
+    ShroudGetOptions = function() return copy(S.options or {}) end
+    ShroudGetOption = function(id)
+      for _, o in ipairs(S.options or {}) do
+        if o.id == id then return copy(o.value) end
+      end
+      return nil, "unknownOption"
+    end
+  else
+    ShroudGetOptions, ShroudGetOption = nil, nil
+  end
   -- API 59: the planting spots near you. H.S.crops = { { id, planter, slot, x, y, z, stage, key, name, growth,
   -- growthRate, watered, needsWater, nextWaterIn, matureIn, paused }, ... } (as the game's rows); ShroudGetCrops
   -- gives copies within the radius (default 60, at most 200) of H.S.pos, nearest first. H.S.cropReads counts the

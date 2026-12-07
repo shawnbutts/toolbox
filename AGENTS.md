@@ -1182,7 +1182,9 @@ until the live client's `/toolbox api` reports more). Build against the live cli
   `playersSales`; each absent when the card doesn't show it (and just after login, before the hourly list is fetched).
 - 64: `ShroudGetOptions()` -> `{ id = "Section.Name", section, name, type = boolean/number/string/choice, value,
   default, choices }` (read only; ids the game's internal English names, not listed in the docs), `ShroudGetOption(id)`
-  -> value | nil, "unknownOption"; `ShroudOnOptionChanged(id, value)` (not on the first frame).
+  -> value | nil, "unknownOption"; `ShroudOnOptionChanged(id, value)` (not on the first frame). Used so far only by `/toolbox options
+  [part]` (`T.OptionLines`; harness `H.S.options` from `H.apiVersion` 64): the owner finds the id of the game's "stack
+  buffs lasting longer than" on QA, then `BB.GroupAfter()` can follow it (not guessed).
 - 65: `ShroudGetBags()`, `ShroudGetBagItems(bagId)`, `ShroudMoveItem(itemId, bagId)` (backpack sorting, 20 moves a
   minute for all add-ons; `ShroudOnItemMoved`); inventory rows gain `id` and `bag`. Unused.
 Plan: 50 for the planner from API 55 (report 37's index build fixed in a later 55 build, owner 2026-10-29; 55's

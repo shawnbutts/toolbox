@@ -25,6 +25,8 @@ ones included).
 - Estimated values: on a game client with Lua API 63 or later, an item still in your bags takes the price its item
   card shows (what players paid in the last month), in any language, before SotANET is asked; the rest are looked
   up on SotANET as before.
+- `/toolbox options [part]`: the game's own settings (a game client with Lua API 64 or later), read only, to find the
+  one Toolbox can follow next (the game's "stack buffs lasting longer than", for the buff bar's grouping).
 - Bar styles: the health bars (yours, your target's and your pet's) can be flat, as before, or shaded in their own
   color inside a soft frame: Glossy, Glass, Soft, Satin, Raised or Sunken. Settings, Health bars or General: Bar
   style (or `/toolbox bars <style>`).

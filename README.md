@@ -142,6 +142,7 @@ there; the commands in this table do the same from chat, for those who'd rather 
 | `/toolbox mark` (`<name>` / `remove [name]` / `compass [name]` / `look [name]`) | mark where you stand in the shown overlay (the first mark makes one, Places); remove a place (no name: the nearest within 15 m); point your compass at one (the game's beacon); give one the shape and color set for the next marks |
 | `/toolbox menu` (`on\|off` / `vertical\|horizontal` / `size <n>` / `shade <n>` / `color <name>` / `combat hide\|show` / `move [x y]`) | show or hide the menu: buttons opening Toolbox's windows with one click (`launcher` works too) |
 | `/toolbox api` | which newer API functions this game client has |
+| `/toolbox options [part]` | the game's own settings (Lua API 64, read only): their sections, or those whose id contains the part, with the value and default |
 | `/toolbox perf [quiet] [seconds]` | measure hitches (default a minute): slow frames, and whether Toolbox was working near them; quiet pauses Toolbox's timers meanwhile, to compare |
 | `/toolbox welcome` (`reset`) | show the first-run welcome again: the line and the settings window (`reset`: at the next reload, as on a first run) |
 | `/toolbox version` | the installed version and build (git commit), and whether more than one copy is loaded |

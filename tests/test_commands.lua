@@ -741,6 +741,36 @@ return function(t)
     if not ok then error(err, 0) end
   end)
 
+  t.test("options (API 64): the game's settings by section, or those matching a part of the id", function()
+    H.boot()
+    H.chat("/tbx options")
+    t.ok(H.logged("need a newer game client %(Lua API 64%)"), H.lastLog())
+    H.apiVersion = 64
+    local ok, err = pcall(function()
+      H.boot()
+      H.S.options = {
+        { id = "UIOptions.ShowHints", section = "UIOptions", name = "ShowHints", type = "boolean", value = false,
+          default = true },
+        { id = "UIOptions.BuffStackSeconds", section = "UIOptions", name = "BuffStackSeconds", type = "number",
+          value = 300, default = 600 },
+        { id = "AudioOptions.Quality", section = "AudioOptions", name = "Quality", type = "choice", value = "Medium",
+          default = "High", choices = { "Low", "Medium", "High" } },
+      }
+      H.clearLogs()
+      H.chat("/tbx options")
+      t.ok(H.logged("^The game's options: 3 in 2 sections%."), table.concat(H.logs(), " | "))
+      t.ok(H.logged("^  UIOptions: 2$"))
+      H.chat("/tbx options buff")
+      t.ok(H.logged("^UIOptions%.BuffStackSeconds = 300 %(number, default 600%)$"), H.lastLog())
+      H.chat("/tbx options quality")
+      t.ok(H.logged('^AudioOptions%.Quality = "Medium" %(choice, default "High"%): Low, Medium, High$'), H.lastLog())
+      H.chat("/tbx options nothing")
+      t.ok(H.logged('No game option has "nothing"'), H.lastLog())
+    end)
+    H.apiVersion = nil
+    if not ok then error(err, 0) end
+  end)
+
   t.test("Trim and ParseArgs, on short and very long text", function()
     H.boot()
     t.eq(Toolbox.Trim("  a b \n"), "a b")

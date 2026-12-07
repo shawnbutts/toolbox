@@ -3122,6 +3122,66 @@ add("api", "list which newer game functions this client has (to check it against
   for _, line in ipairs(T.ApiLines()) do T.Print(line) end
 end)
 
+-- /toolbox options [part] (API 64, ShroudGetOptions; owner, 2026-12-07): the game's own settings, read only. The docs
+-- don't list the ids (the game's internal names), so this finds them in game: first the one for "stack buffs lasting
+-- longer than", to feed the buff bar's grouping. Without a part: the sections and their counts.
+T.OPTIONS_SHOWN = 40
+function T.OptionLines(part)
+  if type(ShroudGetOptions) ~= "function" then
+    return { "The game's options need a newer game client (Lua API 64)." }
+  end
+  local ok, list = pcall(ShroudGetOptions)
+  if not ok or type(list) ~= "table" then return { "The game didn't list its options right now." } end
+  local function show(v)
+    if type(v) == "string" then return '"' .. v .. '"' end
+    return tostring(v)
+  end
+  part = T.Trim(tostring(part or "")):lower()
+  local lines, found, sections, sorder = {}, 0, {}, {}
+  for _, o in ipairs(T.List(list)) do
+    local id, section = T.Field(o, "id"), T.Field(o, "section")
+    if type(id) == "string" then
+      if part == "" then
+        local s = type(section) == "string" and section or "?"
+        if not sections[s] then sections[s], sorder[#sorder + 1] = 0, s end
+        sections[s] = sections[s] + 1
+      elseif id:lower():find(part, 1, true) then
+        found = found + 1
+        if found <= T.OPTIONS_SHOWN then
+          local value, default, choices = T.Field(o, "value"), T.Field(o, "default"), T.Field(o, "choices")
+          local line = id .. " = " .. show(value) .. " (" .. tostring(T.Field(o, "type")) .. ", default "
+            .. show(default) .. ")"
+          if type(choices) == "table" then
+            local names = {}
+            for _, c in ipairs(T.List(choices)) do names[#names + 1] = tostring(c) end
+            line = line .. ": " .. table.concat(names, ", ")
+          end
+          lines[#lines + 1] = line
+        end
+      end
+    end
+  end
+  if part == "" then
+    local total = 0
+    for _, s in ipairs(sorder) do
+      total = total + sections[s]
+      lines[#lines + 1] = "  " .. s .. ": " .. sections[s]
+    end
+    table.insert(lines, 1, "The game's options: " .. total .. " in " .. #sorder .. " sections. /" .. T.commands[1]
+      .. " options <part of a name> lists them, e.g. options buff.")
+    return lines
+  end
+  if found == 0 then return { "No game option has \"" .. part .. "\" in its name." } end
+  if found > T.OPTIONS_SHOWN then
+    lines[#lines + 1] = "... and " .. (found - T.OPTIONS_SHOWN) .. " more: give more of the name."
+  end
+  return lines
+end
+
+add("options", "list the game's own settings (Lua API 64), e.g. /toolbox options buff", function(rest)
+  for _, line in ipairs(T.OptionLines(rest)) do T.Print(line) end
+end)
+
 add("stats", "list character stats matching a word, e.g. /toolbox stats health", function(rest)
   for _, line in ipairs(T.StatLines(rest)) do T.Print(line) end
 end)
