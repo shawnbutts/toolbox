@@ -597,7 +597,9 @@ local function install_api()
       return true, reason
     end
     -- The bags as rows (base API; API 52's itemClass / itemType as given): S.inventory = { { name, quantity, ... } }.
+    -- S.inventoryReads counts the calls.
     ShroudGetInventoryItems = function()
+      S.inventoryReads = (S.inventoryReads or 0) + 1
       if not S.char.present then return nil end
       return copy(S.inventory or {})
     end

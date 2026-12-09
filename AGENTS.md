@@ -346,7 +346,8 @@ into one if a new file is ever needed).
   (`P.IsQuest`; harness `H.items{ { name, n, { isQuest = true } } }`; `D.OnItems` reads the list once into plain rows,
   `D.ReadItems`, for the log, the prices and the day: a game-object list too, review 85, harness `H.S.itemObjects`), the row shows `DD.QUEST`, out of the value line's kinds. From API 63 (owner, 2026-12-07) a waiting name still in the bags takes its item card's players' price
   (`P.HasCardPrices`, `P.CardPrices`: the middle of playersLow / playersHigh, cached with `game = true`, "game, SotANET"
-  in the header, `P.SourceText`): the bags read at most every `P.CARD_EVERY` s while names wait, and names held up to
+  in the header, `P.SourceText`): the bags read at most every `P.CARD_EVERY` s, only for names not looked for yet (`cardTried`; owner, 2026-12-09: with SotANET off or failing
+the bags were read every 10 s for good) or while the game's list isn't in, and names held up to
   `P.CARD_WAIT` s from start until the game's list is in (a row with playersSales); harness: `H.S.inventory` rows'
   price fields from `H.apiVersion` 63. SotANET matches English names only;
   `P.OtherLanguage` (`ShroudGetClientInfo().languageCode` not "en*", read once) adds `P.LanguageNote` where

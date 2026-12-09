@@ -1228,6 +1228,7 @@ local status = nil    -- nil = fine; otherwise a key of STATUS
 local loaded = false
 local cardAt = -math.huge     -- the last read of the bags for card prices
 local cardHold = false        -- that read found the game's price list not in yet: names wait
+local cardTried = {}          -- lower names looked for in the bags since queued: not read for again
 local startedAt = nil         -- T.Now() of the first tick (the card prices' wait)
 
 local STATUS = {
@@ -1382,7 +1383,7 @@ function P.Want(name)
   local k = key(name)
   if queued[k] then return end
   if P.Fresh(cache[k]) then return end
-  queued[k] = true
+  queued[k], cardTried[k] = true, nil
   queue[#queue + 1] = name
 end
 
@@ -1436,17 +1437,34 @@ function P.CardPrices(items)
   return out, fetched
 end
 
--- The waiting names with a card price take it; returns false while the game's list isn't in yet (names wait).
+-- The waiting names with a card price take it; returns false while they wait for a read of the bags. The bags are
+-- read only for names not looked for yet (a name the card doesn't price, or no longer in the bags, waits for SotANET
+-- with no more reads: SotANET off or failing kept them waiting, and the bags read every P.CARD_EVERY s for good),
+-- and again every P.CARD_EVERY s while the game's price list isn't in (at most P.CARD_WAIT s from start).
 local function fromCards(now)
-  if now < cardAt + P.CARD_EVERY then return not cardHold end
+  if not cardHold then
+    local fresh = false
+    for _, name in ipairs(queue) do
+      if not cardTried[key(name)] then
+        fresh = true
+        break
+      end
+    end
+    if not fresh then return true end
+  end
+  if now < cardAt + P.CARD_EVERY then return false end
   cardAt, cardHold = now, false
   local ok, items = pcall(ShroudGetInventoryItems)
-  if not ok or items == nil then return true end
+  if not ok or items == nil then
+    for _, name in ipairs(queue) do cardTried[key(name)] = true end
+    return true
+  end
   local prices, fetched = P.CardPrices(items)
   if not fetched and now - (startedAt or now) < P.CARD_WAIT then
     cardHold = true
     return false
   end
+  for _, name in ipairs(queue) do cardTried[key(name)] = true end
   local today, clock, rest, any = T.Today(), T.Clock(), {}, false
   for _, name in ipairs(queue) do
     local k = key(name)

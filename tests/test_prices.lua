@@ -498,6 +498,28 @@ return function(t)
     if not ok then error(err, 0) end
   end)
 
+  t.test("the item card's prices (API 63): the bags read once a new name, not again while SotANET is refused",
+    function()
+    H.apiVersion = 63
+    local ok, err = pcall(function()
+      withValues()
+      H.S.httpRefuse = "disabled"
+      H.S.inventory = { { name = "Iron Ore", quantity = 40, playersLow = 4, playersHigh = 6, playersSales = 120 },
+                        { name = "Rusty Nail", quantity = 3 } }
+      H.items({ { "Rusty Nail", 3 } })
+      H.advance(2)
+      local reads = H.S.inventoryReads or 0
+      H.advance(10 * Toolbox.Prices.CARD_EVERY)
+      t.eq((H.S.inventoryReads or 0) - reads, 0, "no more reads for a name the card doesn't price")
+      H.items({ { "Iron Ore", 40 } })
+      H.advance(Toolbox.Prices.CARD_EVERY + 1)
+      t.eq((H.S.inventoryReads or 0) - reads, 1, "a new name: read once")
+      t.eq(row("Iron Ore")[3], "200g")
+    end)
+    H.apiVersion = nil
+    if not ok then error(err, 0) end
+  end)
+
   t.test("the item card's prices (API 63): names wait a while for the game's price list after login", function()
     H.apiVersion = 63
     local ok, err = pcall(function()
