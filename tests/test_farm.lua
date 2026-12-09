@@ -374,6 +374,22 @@ return function(t)
       local before = H.S.cropReads or 0
       H.advance(10 * F.CROPS_EVERY)
       t.eq((H.S.cropReads or 0) - before, 10, "one reading every " .. F.CROPS_EVERY .. " s")
+      -- a crop of yours whose rate wobbles and whose times tick down: nothing to save
+      local c = spot("dddddddddddd", 1, 121, { stage = "growing", name = "Carrot", watered = true, nextWaterIn = 3600,
+                                                matureIn = 80000, growthRate = 1 })
+      H.S.crops = { c }
+      H.chat("/tbx farm add")
+      H.advance(F.SAVE_EVERY + 1)
+      t.eq(H.saved("farm", "account").plants[1].rate, 1)
+      for _ = 1, 4 do
+        c.growthRate, c.nextWaterIn, c.matureIn = c.growthRate + 0.002, c.nextWaterIn - 5, c.matureIn - 5
+        H.advance(F.CROPS_EVERY)
+      end
+      H.advance(F.SAVE_EVERY + 1)
+      t.eq(H.saved("farm", "account").plants[1].rate, 1, "a wobble: kept as it was, nothing saved")
+      c.growthRate = 2
+      H.advance(F.CROPS_EVERY + F.SAVE_EVERY + 1)
+      t.eq(H.saved("farm", "account").plants[1].rate, 2, "a real change of rate is saved")
     end)
   end)
 

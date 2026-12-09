@@ -3576,6 +3576,7 @@ FA.NEAR = 8                     -- metres: a spot you plant in or water this clo
 FA.ADD_NEAR = 10                -- metres: Add planters near me
 FA.MIGRATE_NEAR = 15            -- metres from where you stood hovering: a plant of before taken over by a spot
 FA.PLANTERS_MAX = 60
+FA.RATE_SLACK = 0.01            -- a growth rate this share off the one kept is the same (no save for a wobble)
 FA.CROP_STAGES = { sprout = "sprout", growing = "plant", mature = "mature" }
 local faPrefs = { on = true, lead = 5, plants = {}, nextId = 1, planters = {} }
 local faSess = {}               -- session id -> plant id (this session's links)
@@ -3891,6 +3892,10 @@ local function faAdopt(planter, raw)
   return true
 end
 
+-- Two readings apart by more than `slack` (or one missing): a change worth saving. A due or ripe time moves by a
+-- second or so each reading, and the growth rate may wobble (FA.RATE_SLACK): each would save the account file.
+local function faMoved(a, b, slack) return (a == nil) ~= (b == nil) or (a ~= nil and math.abs(a - b) > slack) end
+
 -- A spot's reading onto its record; true when something shown changed. `now` = clock.
 local function faApplySpot(r, c, now)
   local stage = FA.CROP_STAGES[c.stage] or "plant"
@@ -3907,12 +3912,12 @@ local function faApplySpot(r, c, now)
   local ripe = (type(c.matureIn) == "number" and c.matureIn > 0) and (now + c.matureIn) or nil
   local rate = type(c.growthRate) == "number" and c.growthRate or nil
   local paused = c.paused == true or nil
-  local function moved(a, b) return (a == nil) ~= (b == nil) or (a and math.abs(a - b) > 60) end
-  local diff = r.stage ~= stage or r.water ~= water or moved(r.due, due) or moved(r.ripe, ripe)
-    or r.rate ~= rate or r.paused ~= paused
-  if moved(r.due, due) then r.due = due end
-  if moved(r.ripe, ripe) then r.ripe = ripe end
-  r.stage, r.water, r.rate, r.paused, r.seen = stage, water, rate, paused, now
+  local diff = r.stage ~= stage or r.water ~= water or faMoved(r.due, due, 60) or faMoved(r.ripe, ripe, 60)
+    or faMoved(r.rate, rate, FA.RATE_SLACK * math.max(rate or 0, r.rate or 0)) or r.paused ~= paused
+  if faMoved(r.due, due, 60) then r.due = due end
+  if faMoved(r.ripe, ripe, 60) then r.ripe = ripe end
+  if faMoved(r.rate, rate, FA.RATE_SLACK * math.max(rate or 0, r.rate or 0)) then r.rate = rate end
+  r.stage, r.water, r.paused, r.seen = stage, water, paused, now
   if stage ~= "mature" then r.toldReady = nil end
   return diff
 end
@@ -4423,6 +4428,8 @@ function FA.Open()
   return true
 end
 
+local function faWinPosition() return faWin:GetPosition() end   -- (one function, not a closure a second)
+
 -- From T.ViewsTick: the window's times, the due checks, a pending save.
 function FA.ViewTick()
   local now = T.Now()
@@ -4432,7 +4439,7 @@ function FA.ViewTick()
     FA.Check()
   end
   if faWin and faWin.GetPosition then
-    local ok, x, y = pcall(function() return faWin:GetPosition() end)
+    local ok, x, y = pcall(faWinPosition)
     if ok and type(x) == "number" and type(y) == "number" and (x ~= faPrefs.x or y ~= faPrefs.y) and x >= 0
         and y >= 0 then
       faPrefs.x, faPrefs.y, faDirty = x, y, true
