@@ -3542,15 +3542,16 @@ function FA.IsProbing() return probe ~= nil end
 -- * telling: the "farm" notification source (docs.lua): water due (FA lead minutes early), ready to harvest, and once
 --   a session what came due while away; the Farm window (FA.Open; its own window from API 41, else the shared 8th).
 -- English tooltips only (the game's words are matched). Not saved per change: FA.SAVE_EVERY s, and T.SavePrefs.
--- From API 59 (FA.HasCrops; owner, 2026-12-07, for 1.13.0) the game lists the planting spots near you
--- (ShroudGetCrops: an id the same every session, the stage, needs water, seconds to the next watering and to ripe, in
--- every language), so no hovering and no seed watch: FA.ReadCrops every FA.CROPS_EVERY s. It lists EVERY planter in
+-- From API 59 (FA.HasCrops; owner, 2026-12-07, for 1.13.0) the game lists the planting spots near you (ShroudGetCrops:
+-- an id the same every session, the stage, needs water, seconds to the next watering and to ripe, in every language),
+-- so no hovering and no seed watch: FA.ReadCrops every FA.CROPS_EVERY s (the periodic's own period), out to your
+-- farthest crop there (FA.CropRadius), the full FA.CROPS_RADIUS every FA.CROPS_FULL_EVERY s. It lists EVERY planter in
 -- range, a neighbor's too, with no owner, so a planter is yours (`planters` = { [planter id] = scene id }, at most
--- FA.PLANTERS_MAX) once you plant in or water one of its spots within FA.NEAR m (two readings apart: a spot first
--- seen is no change), or Add planters near me (FA.AddNear, FA.ADD_NEAR m); a hovered plant of before is taken over
--- by a spot of its kind in its scene (FA.MIGRATE_NEAR m from where you stood). A record then carries `crop` (the
--- spot's id), the spot's x, y, z, `ripe` = clock when grown, `paused`. A spot read empty, or gone while in range,
--- drops its record; Forget gives up the planters too.
+-- FA.PLANTERS_MAX) once you plant in or water one of its spots within FA.NEAR m (two readings apart: a spot first seen
+-- is no change), or Add planters near me (FA.AddNear, FA.ADD_NEAR m); a hovered plant of before is taken over by a spot
+-- of its kind in its scene (FA.MIGRATE_NEAR m from where you stood). A record then carries `crop` (the spot's id), the
+-- spot's x, y, z, `ripe` = clock when grown, `paused`. A spot read empty, or gone while in range, drops its record;
+-- Forget gives up the planters too.
 -- ---------------------------------------------------------------------------
 FA.KEY = "farm"
 FA.WATCH = 0.5
@@ -3568,7 +3569,9 @@ FA.WINDOW_ID = "toolbox_farm"
 FA.CONFIRM = 5
 FA.STAGES = { sprout = "sprout", plant = "growing", mature = "ready" }
 FA.CROPS_EVERY = 5              -- seconds between crop readings (API 59)
-FA.CROPS_RADIUS = 60            -- metres read where you have planters (the game's default)
+FA.CROPS_RADIUS = 60            -- metres of the full reading where you have planters (the game's default)
+FA.CROPS_FULL_EVERY = 60        -- seconds between full readings; between them only out to your farthest crop
+FA.CROPS_MARGIN = 15            -- metres read past your farthest crop (FA.MIGRATE_NEAR: a hovered one taken over)
 FA.NEAR = 8                     -- metres: a spot you plant in or water this close is yours
 FA.ADD_NEAR = 10                -- metres: Add planters near me
 FA.MIGRATE_NEAR = 15            -- metres from where you stood hovering: a plant of before taken over by a spot
@@ -3585,6 +3588,8 @@ local faNotes = { n = 0, list = {} }    -- the notification queue (transient)
 local faSummed = nil            -- the character the login summary was told for
 local faPrev = { raw = nil, spots = {} }  -- the last crop reading's spots near you: id -> { at, planted, watered }
 local faCropsAt = -math.huge
+local faFullAt = -math.huge     -- the last full (FA.CROPS_RADIUS) reading
+local faFullRaw = nil           -- ... and its scene (a new scene starts with one)
 local faAddNear = false         -- Add planters near me asked: the next reading adopts
 
 local function faClock() return T.Clock() end
@@ -3838,7 +3843,7 @@ function FA.Watch()
   if FA.IsProbing() then return end                      -- (the probe reads it)
   if not faWatching() then return end
   if FA.HasCrops() then
-    if T.Now() - faCropsAt >= FA.CROPS_EVERY then FA.ReadCrops() end
+    if T.Now() - faCropsAt >= FA.CROPS_EVERY - 1 then FA.ReadCrops() end   -- (Add near may have just read)
     return
   end
   local okK, kind = pcall(ShroudGetKindUnderMouse)
@@ -4007,14 +4012,35 @@ function FA.ApplyCrops(rows, raw, scene, x, y, z, radius, now)
   return added
 end
 
+-- How far to read (pure): a scene with nothing of yours, FA.NEAR m (Add planters near me: FA.ADD_NEAR); else the
+-- full FA.CROPS_RADIUS every FA.CROPS_FULL_EVERY s (`full`), and between, out to your farthest record there plus
+-- FA.CROPS_MARGIN (a busy town lists hundreds of neighbors' spots: each a table the game builds and Toolbox walks).
+function FA.CropRadius(plants, raw, x, y, z, mine, full, addNear)
+  local least = addNear and FA.ADD_NEAR or FA.NEAR
+  if not mine then return least end
+  if full then return FA.CROPS_RADIUS end
+  local far = 0
+  for _, r in ipairs(plants) do
+    if r.raw == raw and type(r.x) == "number" and type(r.y) == "number" and type(r.z) == "number" then
+      far = math.max(far, faDist(r.x, r.y, r.z, x, y, z))
+    end
+  end
+  if far == 0 then return least end
+  return math.min(FA.CROPS_RADIUS, math.max(least, math.ceil(far + FA.CROPS_MARGIN)))
+end
+
 function FA.ReadCrops()
-  faCropsAt = T.Now()
+  local tnow = T.Now()
+  faCropsAt = tnow
   local now = faClock()
   local x, y, z = ShroudPlayerX, ShroudPlayerY, ShroudPlayerZ
   if not now or type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then return nil end
   local raw, scene = faScene()
   if raw == "" then return nil end
-  local radius = (faPlantersIn(raw) or faAddNear) and FA.CROPS_RADIUS or FA.NEAR
+  local mine = faPlantersIn(raw)
+  local full = mine and (tnow - faFullAt >= FA.CROPS_FULL_EVERY or faFullRaw ~= raw)
+  local radius = FA.CropRadius(faPrefs.plants, raw, x, y, z, mine, full, faAddNear)
+  if full then faFullAt, faFullRaw = tnow, raw end
   local ok, rows = pcall(ShroudGetCrops, radius)
   if not ok or type(rows) ~= "table" then return nil end
   return FA.ApplyCrops(rows, raw, scene, x, y, z, radius, now)
@@ -4460,9 +4486,11 @@ function FA.Init()
   end
   faSess, faLinked, faSoil, faPlanting, faLast, faSummed = {}, {}, nil, nil, nil, nil
   faPrev, faCropsAt, faAddNear = { raw = nil, spots = {} }, -math.huge, false
+  faFullAt, faFullRaw = -math.huge, nil
   faDirty, faSavedAt, faCheckedAt = false, -math.huge, -math.huge
   if faWin then faDrop() end
-  T.RegisterPeriodic("toolbox_farm", FA.Watch, FA.WATCH, true)
+  -- the crop list needs a look every FA.CROPS_EVERY s only; hovering (before API 59) every FA.WATCH s
+  T.RegisterPeriodic("toolbox_farm", FA.Watch, FA.HasCrops() and FA.CROPS_EVERY or FA.WATCH, true)
 end
 
 function FA.DebugLines()

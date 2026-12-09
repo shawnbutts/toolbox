@@ -269,7 +269,9 @@ into one if a new file is ever needed).
   `FA.ROWS` 12 rows, `FA.Lines`, Compass / Forget twice), saved every `FA.SAVE_EVERY` s when dirty and from
   `T.SavePrefs` (`FA.SaveNow`); measured with the account file (`B.MeasureFiles`). Settings at the end of the Crafting
   page (`fa_on`, `fa_lead`, `fa_open`); the menu's "farm" button (launcher.png's sprout). From API 59 (`FA.HasCrops`; owner,
-  2026-12-07): `FA.ReadCrops` every `FA.CROPS_EVERY` s from `FA.Watch` in place of hovering and the seed watch;
+  2026-12-07): `FA.ReadCrops` every `FA.CROPS_EVERY` s from `FA.Watch` (registered at that period) in place of hovering and
+  the seed watch, out to the farthest crop there plus `FA.CROPS_MARGIN` (`FA.CropRadius`; owner, 2026-12-09: a busy town
+  lists hundreds of neighbors' spots), the full `FA.CROPS_RADIUS` every `FA.CROPS_FULL_EVERY` s;
   `ShroudGetCrops` lists everyone's planters, so a planter is yours (`planters`) once a spot within `FA.NEAR` m turns
   planted or watered between two readings, or by Add planters near me (`fa_add`, `/toolbox farm add`, `FA.ADD_NEAR`);
   `FA.ApplyCrops` (records by spot, `crop`; hovered ones of before taken over within `FA.MIGRATE_NEAR` m; empty or gone in

@@ -291,7 +291,14 @@ return function(t)
       t.eq(r.water, "watered")
       t.eq(r.due, T0 + 7 * 3600)
       t.eq(r.ripe, T0 + 86400)
-      t.eq(H.S.cropRadius, Toolbox.Farm.CROPS_RADIUS, "the whole radius once a planter is yours")
+      t.eq(H.S.cropRadius, 2 + Toolbox.Farm.CROPS_MARGIN, "out to your farthest crop between full readings")
+      local fulls = 0
+      for _ = 1, Toolbox.Farm.CROPS_FULL_EVERY do
+        local before = H.S.cropReads
+        H.advance(1)
+        if H.S.cropReads ~= before and H.S.cropRadius == Toolbox.Farm.CROPS_RADIUS then fulls = fulls + 1 end
+      end
+      t.eq(fulls, 1, "the whole radius once a minute")
       t.eq(#FA().Plants(), 1, "the neighbor's carrot isn't yours")
       theirs.needsWater, theirs.watered = false, true          -- watered 30 m off: not by you
       read()
@@ -347,6 +354,26 @@ return function(t)
       H.S.crops = { carrot, far }                       -- the rose's planter picked up, you 5 m from it
       read()
       t.eq(#plants, 0, "gone while in range")
+    end)
+  end)
+
+  t.test("farm (API 59): the reading's radius and how often (the load in a busy town)", function()
+    local F = Toolbox.Farm
+    local plants = { { raw = "A", x = 30, y = 0, z = 0 }, { raw = "A", x = 10, y = 0, z = 0 },
+                     { raw = "B", x = 55, y = 0, z = 0 }, { raw = "A" } }
+    t.eq(F.CropRadius(plants, "A", 0, 0, 0, false, false, false), F.NEAR, "nothing of yours: near you only")
+    t.eq(F.CropRadius(plants, "A", 0, 0, 0, false, false, true), F.ADD_NEAR, "Add planters near me")
+    t.eq(F.CropRadius(plants, "A", 0, 0, 0, true, true, false), F.CROPS_RADIUS, "a full reading")
+    t.eq(F.CropRadius(plants, "A", 0, 0, 0, true, false, false), 30 + F.CROPS_MARGIN, "the farthest crop here")
+    t.eq(F.CropRadius(plants, "A", -40, 0, 0, true, false, false), F.CROPS_RADIUS, "at most the full radius")
+    t.eq(F.CropRadius({}, "A", 0, 0, 0, true, false, false), F.NEAR, "planters with nothing planted: near you")
+    withCrops(function()
+      lot()
+      H.S.crops = {}
+      H.advance(2 * F.CROPS_EVERY)
+      local before = H.S.cropReads or 0
+      H.advance(10 * F.CROPS_EVERY)
+      t.eq((H.S.cropReads or 0) - before, 10, "one reading every " .. F.CROPS_EVERY .. " s")
     end)
   end)
 
