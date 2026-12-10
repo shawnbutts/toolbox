@@ -11,7 +11,7 @@ Toolbox = {
   commands = { "toolbox", "tbx" },
   tickSeconds = 1.0,     -- periodic refresh; nothing runs per frame
   flushSeconds = 30,     -- how often a changed session is flushed to disk
-  FLUSH_STEPS = 5,       -- ticks the flush's work is spread over (T.Tick)
+  FLUSH_STEPS = 4,       -- ticks the flush's work is spread over (T.Tick)
 }
 
 local T = Toolbox
@@ -568,7 +568,7 @@ end
 
 -- Each saved-variable file's estimated size: { total, keys = { [key] = its room, the key's name too } }. Measured
 -- at start and for another character (T.MeasureFiles), kept by every write and delete below.
-T.fileUse = { character = { total = 0, keys = {}, reserve = 0 }, account = { total = 0, keys = {}, reserve = 0 } }
+T.fileUse = { character = { total = 0, keys = {} }, account = { total = 0, keys = {} } }
 local function fileOf(scope)
   return T.fileUse[(type(scope) == "string" and scope:lower() == "account") and "account" or "character"]
 end
@@ -579,17 +579,13 @@ local function noteSize(scope, key, size)
 end
 
 -- How full a file is: its estimate and T.FILE_MAX.
-function T.FileUse(scope) return fileOf(scope).total, T.FILE_MAX - fileOf(scope).reserve end
-
--- Room kept free in scope's file for keys there that can't be measured (review 36: recovery copies from before
--- their index).
-function T.ReserveFile(scope, size) fileOf(scope).reserve = size end
+function T.FileUse(scope) return fileOf(scope).total, T.FILE_MAX end
 
 -- Whether `size` more (a key's whole room, its name included) would still fit in scope's file in place of `key`.
 function T.FileFits(key, size, scope)
   local f = fileOf(scope)
   local old = f.keys[key] or 0
-  return size <= old or f.total - old + size <= T.FILE_MAX - f.reserve
+  return size <= old or f.total - old + size <= T.FILE_MAX
 end
 
 -- Measures every key in `keys` (scope's) as it is now, for one file (`fresh`: forget the old measure first).
@@ -604,14 +600,6 @@ function T.MeasureKeys(keys, scope, fresh)
   end
 end
 
--- The account file's values as the last flush that worked left them, for each key changed since (key -> { old }):
--- B.FlushFailed can put them back when the file passed 256 KB with copies Toolbox can't measure (review 36).
-T.accountUndo = {}
-local function noteUndo(key, scope)
-  if fileOf(scope) == T.fileUse.account and T.accountUndo[key] == nil then
-    T.accountUndo[key] = { old = ShroudGetSavedVar(key, scope) }
-  end
-end
 
 -- Deletes a saved var (the file's measure follows).
 -- No character in the world: after a logout (the reference: by ShroudOnLogOut "the character has already left": a
@@ -627,7 +615,6 @@ end
 
 function T.DeleteSaved(key, scope)
   if characterScope(scope) and T.NoCharacter() then return false end
-  noteUndo(key, scope)
   local ok = gameDelete(key, scope)
   -- still in the file until the game deletes it (review 61); a key already absent is gone too
   if ok or ShroudGetSavedVar(key, scope) == nil then noteSize(scope, key, 0) end
@@ -636,7 +623,7 @@ end
 
 -- Every saved-variable write goes through here. Refuses (false, why) a value that isn't safe to save (chat says so
 -- once per key a session: one setting not saved, not the whole file lost) or a key the game wouldn't take; else
--- the game's answer. A write to this character's file marks the recovery copy behind (T.Backup.KeepRecovery).
+-- the game's answer.
 T.saveRefused = {}                   -- key -> why, this session (the tests fail on any they don't expect)
 function T.SetSavedVar(key, value, scope)
   if type(key) ~= "string" or key == "" or #key > 128 or key:find("[/\\%c]") then
@@ -666,8 +653,6 @@ function T.SetSavedVar(key, value, scope)
     T.saveRefused[key] = why
     return false, why
   end
-  if scope ~= "account" and T.Backup and T.Backup.Recovers(key) then T.recoveryDirty = true end
-  noteUndo(key, scope)
   t0 = T.PerfT()
   local stored = ShroudSetSavedVar(key, value, scope) == true
   T.PerfAdd("save " .. key .. ":the game's store", t0)
@@ -696,21 +681,13 @@ function T.Save(key, value)
 end
 
 -- Writes the saved vars to disk. The game answers false when a write failed or a file passed 256 KB;
--- say so in chat (at most every T.FLUSH_WARN_EVERY seconds) rather than lose settings silently. Returns false and
--- "full" when the account file was written without its latest changes (B.FlushFailed said why in chat).
+-- say so in chat (at most every T.FLUSH_WARN_EVERY seconds) rather than lose settings silently.
 T.FLUSH_WARN_EVERY = 300
 function T.Flush()
   if T.setupDirty then T.Backup.KeepCopy() end
-  if T.recoveryDirty then T.Backup.KeepRecovery() end
-  local ceilingKept = T.Backup.KeepCeiling()
   local t0 = T.PerfT()
   local ok = ShroudFlushSavedVars()
   T.PerfAdd("flush:the game's write", t0)
-  local made = ok == false and T.Backup.FlushFailed()
-  if made == true then ok = true end                          -- written after all
-  if ok ~= false and ceilingKept then T.Backup.CeilingWritten() end
-  if ok ~= false or made == "undone" then T.accountUndo = {} end
-  if made == "undone" then return false, "full" end
   if ok == false then
     T.flushFailures = (T.flushFailures or 0) + 1
     if not T.flushWarnedAt or T.Now() - T.flushWarnedAt >= T.FLUSH_WARN_EVERY then
@@ -3306,8 +3283,7 @@ function T.Tick()
   -- 1.8.0 performance pass; it was every tick with XP, the bulk of Toolbox's garbage in a long fight). A reload
   -- re-reads the totals, so it loses no XP, at most the chart's last samples.
   -- The flush's work is spread over T.FLUSH_STEPS ticks ending flushSeconds after the last (the owner's timed perf,
-  -- 2026-10-14: all of it in one tick took up to 44 ms): the session, the day, the setup copy, the recovery copy,
-  -- then the game's write.
+  -- 2026-10-14: all of it in one tick took up to 44 ms): the session, the day, the setup copy, then the game's write.
   local due = (T.unsaved or T.unflushed or T.setupDirty)
     and T.Now() - T.lastFlush >= T.flushSeconds - (T.FLUSH_STEPS - 1) * T.tickSeconds
   if T.flushStep or due then
@@ -3319,8 +3295,6 @@ function T.Tick()
       T.Daily.SaveIfChanged()
     elseif step == 3 then
       if T.setupDirty then T.Backup.KeepCopy() end
-    elseif step == 4 then
-      if T.recoveryDirty then T.Backup.KeepRecovery() end
     else                                                    -- (what changed meanwhile goes with the next one)
       T.Flush()
       T.lastFlush = T.Now()
@@ -3636,10 +3610,8 @@ end
 -- B.backupWhy: the game's reason when the last one wasn't kept (its word, or the error), for the note and the
 -- debug command (owner, 2026-10-16: no copy was made in game and nothing said why).
 B.backupWhy = nil
-function B.HasBackups() return type(ShroudBackupSavedVars) == "function" end
 function B.KeepBackup(scope)
   B.backupWhy = nil
-  if not B.HasBackups() then return nil end
   local ok, done, name = pcall(ShroudBackupSavedVars, scope or SCOPE)
   if ok and done == true and type(name) == "string" and name ~= "" then return name end
   if not ok then
@@ -3658,11 +3630,10 @@ B.BACKUP_REASONS = {
   diskError = "the copy couldn't be written",
 }
 
--- "A copy of the file was kept first (name, in Lua/SavedVariables)."; when the game kept none, why; or "" on a
--- client without backups.
+-- "A copy of the file was kept first (name, in Lua/SavedVariables)."; when the game kept none, why (or "").
 function B.BackupNote(name)
   if not name then
-    if not B.HasBackups() or not B.backupWhy then return "" end
+    if not B.backupWhy then return "" end
     local word = B.backupWhy:match("^false (%a+)$")
     return " The game kept no copy of the file first (" .. (word and B.BACKUP_REASONS[word] or B.backupWhy) .. ")."
   end
@@ -3671,24 +3642,21 @@ end
 
 -- /toolbox settings backup: the files written now, a copy of each tried, and the game's raw answers and lists.
 function B.BackupLines()
-  if not B.HasBackups() then return { "This game client can't keep backups (needs Lua API 39)." } end
   local out = {}
   local flushed = T.Flush()
   out[#out + 1] = "Backups: the files written first (" .. tostring(flushed ~= false) .. ")."
   for _, scope in ipairs({ SCOPE, ACCOUNT }) do
     local name = B.KeepBackup(scope)
     out[#out + 1] = "  " .. scope .. ": " .. (name and ("true " .. name) or tostring(B.backupWhy))
-    if type(ShroudListSavedVarBackups) == "function" then
-      local ok, rows, why = pcall(ShroudListSavedVarBackups, scope)
-      if not ok then
-        out[#out + 1] = "    list: error " .. tostring(rows)
-      elseif type(rows) ~= "table" then
-        out[#out + 1] = "    list: " .. tostring(rows) .. " " .. tostring(why)
-      else
-        out[#out + 1] = "    " .. #rows .. " kept, newest first:"
-        for _, r in ipairs(rows) do
-          out[#out + 1] = "    " .. tostring(T.Field(r, "name")) .. ", " .. tostring(T.Field(r, "size")) .. " bytes"
-        end
+    local ok, rows, why = pcall(ShroudListSavedVarBackups, scope)
+    if not ok then
+      out[#out + 1] = "    list: error " .. tostring(rows)
+    elseif type(rows) ~= "table" then
+      out[#out + 1] = "    list: " .. tostring(rows) .. " " .. tostring(why)
+    else
+      out[#out + 1] = "    " .. #rows .. " kept, newest first:"
+      for _, r in ipairs(rows) do
+        out[#out + 1] = "    " .. tostring(T.Field(r, "name")) .. ", " .. tostring(T.Field(r, "size")) .. " bytes"
       end
     end
   end
@@ -3697,10 +3665,6 @@ end
 
 -- Back up now and Restore (owner, 2026-10-16): the player's own copies, and putting this character's file back
 -- from one. Only the character file is restored: the account file holds every character's setups.
-function B.CanRestore()
-  return B.HasBackups() and type(ShroudListSavedVarBackups) == "function"
-    and type(ShroudRestoreSavedVarBackup) == "function"
-end
 
 -- "2026-10-16 06:12" from a backup's name (its stamp is the local time it was made), else the name.
 function B.BackupWhen(name)
@@ -3711,7 +3675,6 @@ end
 
 -- This character's file's copies, newest first: { { name, label, size } }; and why there are none (nil: none).
 function B.BackupList()
-  if not B.CanRestore() then return {}, "needs Lua API 39" end
   local ok, rows, why = pcall(ShroudListSavedVarBackups, SCOPE)
   if not ok then return {}, tostring(rows) end
   if type(rows) ~= "table" then return {}, tostring(why) end
@@ -3746,7 +3709,6 @@ end
 -- A reset waiting in the copy (the reset's own backup has one) is dropped. Returns true and the kept copy's name
 -- (nil when none), or false and why.
 function B.Restore(name)
-  if not B.CanRestore() then return false, "this game client can't restore (needs Lua API 39)" end
   if B.SaveNow() == false then                -- else the copy of the file replaced misses them (review 53)
     return false, "the game couldn't write the current settings to disk first, so nothing was restored"
   end
@@ -3802,14 +3764,11 @@ end
 -- holds them and not the reset (restored by hand, it doesn't reset again); its name rides in the request, for the
 -- line after the restart. Second value on success: the copy's name, or nil (B.backupWhy says why).
 function B.RequestReset()
-  local backup = nil
   B.backupWhy = nil
-  if B.HasBackups() then
-    if B.SaveNow() == false then
-      return false, "the game couldn't write the settings to disk first, so no copy of them could be kept"
-    end
-    backup = B.KeepBackup(SCOPE)
+  if B.SaveNow() == false then
+    return false, "the game couldn't write the settings to disk first, so no copy of them could be kept"
   end
+  local backup = B.KeepBackup(SCOPE)
   local request = { kind = "reset" }
   if backup then request.backup = backup end
   if not T.SetSavedVar(B.PENDING, T.ForSaving(request), SCOPE) then
@@ -4065,24 +4024,15 @@ function B.KeepCopy()
 end
 
 -- ---------------------------------------------------------------------------
--- Recovery (owner, 2026-10-08, after two values the game's loader refused cost a character its whole file):
--- the game gives no way to test a write or to read a file back, so each character's settings, positions and kept
--- history (B.RecoverList) are also copied into the account file ("recovery:<name>"), a separate file the same bad
--- value can't take with it, at the next flush after one changed (T.recoveryDirty, set by T.SetSavedVar). Each copy
--- has a number, also saved in the character's own file (B.MARK). At start (and for another character), before
--- anything reads its settings: a character whose file has no number but whose copy does lost its file (the game
--- couldn't read it, and starts the add-on empty), so the copy is written back at once and chat says so. A file
--- restored by hand, or one older than its copy, has its number: left alone. Stats that change all the time (the
--- day, the XP session) aren't copied.
+-- Recovery copies (owner, 2026-10-08 to 2026-10-16, after two values the game's loader refused cost a character its
+-- whole file): each character's settings, positions and kept history (B.RecoverList) were also copied into the
+-- account file ("recovery:<name>"), numbered (B.MARK), and put back at start when the character's file came back
+-- without its number.
 -- ---------------------------------------------------------------------------
--- Only on a client without the game's backups (owner, 2026-10-16): from API 39 the game keeps a file it couldn't
--- read beside the new one (fixed since chaos build 318, before API 39) and copies a file before a reset, an import
--- or a new version, which the player can restore; there no copy is written or put back, and the old ones go once
--- (B.DropRecovery).
-B.MARK = "save_mark"                 -- character: the number of the recovery copy last written
-function B.UsesRecovery()
-  return not (B.HasBackups() and type(ShroudRestoreSavedVarBackup) == "function")
-end
+-- Toolbox no longer writes them (owner, 2026-12-09: API 65 the minimum): the game keeps a file it couldn't read
+-- beside the new one and copies a file before a reset, an import or a new version (API 39), which the player can
+-- restore. The copies older versions left go once (B.DropRecovery). The list still names the keys measured.
+B.MARK = "save_mark"                 -- character: the number of the recovery copy last written (older versions)
 B.RECOVER_EXTRA = { "loot_runs", "skill_levels", "buff_durations" }
 local recoverList, recoverSet = nil, nil
 
@@ -4102,283 +4052,19 @@ function B.RecoverList()
   return recoverList
 end
 
-function B.Recovers(key)
-  B.RecoverList()
-  return recoverSet[key] == true
-end
-
 local function recoveryKey(name) return "recovery:" .. T.ForSaving(name:lower()) end
 
--- This character's recovery copy as saved, or nil.
-function B.RecoveryCopy(name)
-  local copy = ShroudGetSavedVar(recoveryKey(name or T.settingsFor or ""), ACCOUNT)
-  if type(copy) ~= "table" or copy.v ~= 1 or type(copy.keys) ~= "table" or type(copy.n) ~= "number" then
-    return nil
-  end
-  return copy
-end
-
--- Writes this character's recovery copy (from T.Flush, after a change). Its number goes into the character's file
--- first: a copy refused afterwards leaves an older copy, never a file without a number.
-function B.KeepRecovery()
-  if not B.UsesRecovery() then
-    T.recoveryDirty = false
-    return
-  end
-  local who = T.settingsFor
-  if not who or T.PlayerName() ~= who then return end
-  local keys = {}
-  for _, key in ipairs(B.RecoverList()) do
-    local v = ShroudGetSavedVar(key, SCOPE)
-    if type(v) == "table" and v[T.SAVE_FORMAT_KEY] ~= nil then
-      keys[key] = v                    -- already in today's form: as it is (a round trip of a full set of map
-    elseif v ~= nil then               -- overlays was 3 MB of garbage a copy, 2026-10-13)
-      keys[key] = T.Resaved(v)
-    end
-  end
-  local mark = ShroudGetSavedVar(B.MARK, SCOPE)
-  local n = (type(mark) == "number" and mark >= 1 and math.floor(mark) or 0) + 1
-  if not T.SetSavedVar(B.MARK, n, SCOPE) then return end            -- tried again at the next flush
-  local _, date = T.Today()
-  local clock = T.ClockText()
-  local when = (type(date) == "string" and date or "") .. ((clock ~= "" and date) and " " or "") .. clock
-  -- listed first (review 36): a copy no other character's session could find would go unmeasured
-  if not B.IndexRecovery(who) then
-    T.recoveryDirty = T.saveRefused[B.RECOVERIES] == nil
-    return
-  end
-  local ok = T.SetSavedVar(recoveryKey(who), { v = 1, n = n, when = when, keys = keys }, ACCOUNT)
-  -- a value T.CheckSaved refused won't pass next time either (chat said so once): not retried every flush
-  T.recoveryDirty = not ok and T.saveRefused[recoveryKey(who)] == nil
-end
-
--- The characters with a recovery copy in the account file (B.RECOVERIES, from 1.8.0), so its size can be measured
--- without that character. Copies 1.7.0 wrote aren't listed until their character next plays, and the game can't
--- list keys: an install that ran 1.7.0 (`legacy`, set when the index is first made there) keeps B.LEGACY_RESERVE of
--- the account file free for them (review 36).
-B.RECOVERIES = "recovery_index"      -- account: { v = 1, names = { lower name, ... }, legacy, ceiling, by }
-B.LEGACY_RESERVE = 40000             -- a first guess: a 1.7.0 copy's learned buff durations have no cap (review 36)
-B.CEILING_MARGIN = 8000
+-- The characters with a recovery copy in the account file (1.8.0 to 1.12.0; dropped by B.DropRecovery):
+-- { v = 1, names = { lower name, ... }, legacy, ceiling, by, dropped }.
+B.RECOVERIES = "recovery_index"      -- account
+B.CEILING_DUE = "ceiling_due"        -- character: a size bound older versions learned (dropped with the copies)
 local function readRecoveryIndex()
   local saved = T.FromSaved(ShroudGetSavedVar(B.RECOVERIES, ACCOUNT))
   local names = {}
   for _, n in ipairs(type(saved) == "table" and type(saved.names) == "table" and saved.names or {}) do
     if type(n) == "string" and n ~= "" then names[#names + 1] = n end
   end
-  return names, type(saved) == "table" and saved.legacy == true, saved
-end
-
-local function writeRecoveryIndex(names, legacy, ceiling, by)
-  return T.SetSavedVar(B.RECOVERIES, T.ForSaving({ v = 1, names = names, legacy = legacy, ceiling = ceiling,
-    by = by }), ACCOUNT) == true
-end
-
--- The ceiling learned for this install's account file (B.FlushFailed), or nil; and whose session learned it.
-local function learnedCeiling(saved)
-  local c = type(saved) == "table" and saved.ceiling
-  local by = type(saved) == "table" and type(saved.by) == "string" and saved.by or nil
-  if type(c) == "number" and c > 0 then return c, by end
-  return nil, nil
-end
-
--- A learned ceiling not yet in the account file is also kept in this character's file (review 42: that file is
--- written on its own, so a restart before the account file takes it doesn't lose the bound), and read back at
--- start: { v = 1, ceiling, by }.
-B.CEILING_DUE = "ceiling_due"
-local function readCeilingDue()
-  local due = T.FromSaved(ShroudGetSavedVar(B.CEILING_DUE, SCOPE))
-  if type(due) ~= "table" or type(due.ceiling) ~= "number" or due.ceiling <= 0 then return nil end
-  local out = { ceiling = due.ceiling }
-  if type(due.by) == "string" then out.by = due.by end
-  return out
-end
-
--- The ceiling due is on disk in the account file: nothing pending, the character file's note dropped.
-local function ceilingWritten()
-  B.pendingCeiling = nil
-  if ShroudGetSavedVar(B.CEILING_DUE, SCOPE) ~= nil then T.DeleteSaved(B.CEILING_DUE, SCOPE) end
-end
-
--- At start and for another character: a ceiling due from this character's file joins the one pending (the lower).
-local function takeCeilingDue()
-  local due = readCeilingDue()
-  if not due then return nil end
-  if not B.pendingCeiling or due.ceiling < B.pendingCeiling.ceiling then B.pendingCeiling = due end
-  return B.pendingCeiling.ceiling
-end
-
--- The account file's room for what Toolbox can measure: all of it but what 1.7.0's unlisted copies may hold.
-local function keepRoom(legacy, ceiling)
-  local reserve = legacy and B.LEGACY_RESERVE or 0
-  if ceiling then reserve = math.max(reserve, T.FILE_MAX - ceiling) end
-  T.ReserveFile(ACCOUNT, reserve)
-end
-
--- The game refused a flush, and gives no reason. Where the account file may hold copies Toolbox can't measure (a
--- reserve is kept), it may have passed 256 KB with them (review 36: no guessed reserve bounds them). Once a session:
--- 1. the same flush again: a refusal that passes teaches nothing and changes nothing (review 39);
--- 2. room made a step at a time, flushing after each: the price cache (looked up again), this character's recovery
---    copy (made again from its file), then the account file's changes since the last flush that worked;
--- 3. if a step works, everything is put back and flushed: if THAT works too the refusal had passed (nothing lost);
---    if it's refused, the size was why: the steps are taken again, and what's measured then, less a margin, is the
---    ceiling for the measured part (kept in the index, so later growth stops short of it).
--- Nothing is lost while it tries: the file on disk stays as it was until a flush works, and every value is put back
--- unless the size was shown to be why. Returns true when written, "undone" when written without the account file's
--- latest changes (chat names them), false when nothing worked (not the size: Toolbox's own part was smaller).
-B.UNDONE_SHOWN = 4
-function B.FlushFailed()
-  local f = T.fileUse.account
-  if f.reserve == 0 or B.freedForRoom then return false end
-  if ShroudFlushSavedVars() ~= false then return true end
-  B.freedForRoom = true
-  local who = T.settingsFor
-  local copyKey = who and recoveryKey(who)
-  local reserve = f.reserve
-  T.ReserveFile(ACCOUNT, 0)                    -- putting values back is never refused
-  local taken, undone = {}, {}
-  local function take(key, value)              -- leaves `value` (nil: none) in key, remembering what was there
-    local now = ShroudGetSavedVar(key, ACCOUNT)
-    if now == value then return end
-    taken[#taken + 1] = { key = key, now = now }
-    if value == nil then T.DeleteSaved(key, ACCOUNT) else T.SetSavedVar(key, value, ACCOUNT) end
-  end
-  local function giveBack()
-    for i = #taken, 1, -1 do
-      local e = taken[i]
-      if e.now == nil then T.DeleteSaved(e.key, ACCOUNT) else T.SetSavedVar(e.key, e.now, ACCOUNT) end
-    end
-    taken = {}
-  end
-  local steps = {
-    function() take("prices", nil) end,
-    function() if copyKey then take(copyKey, nil) end end,
-    function()
-      local keys = {}
-      for key in pairs(T.accountUndo) do
-        -- not the index (review 40): it only gains names, and a copy kept must stay listed
-        if key ~= "prices" and key ~= copyKey and key ~= B.RECOVERIES then keys[#keys + 1] = key end
-      end
-      table.sort(keys)
-      for _, key in ipairs(keys) do
-        local before = #taken
-        take(key, T.accountUndo[key].old)
-        if #taken > before then undone[#undone + 1] = key end
-      end
-    end,
-  }
-  local needed = 0
-  for i, step in ipairs(steps) do
-    step()
-    if ShroudFlushSavedVars() ~= false then
-      needed = i
-      break
-    end
-  end
-  giveBack()
-  if needed == 0 or ShroudFlushSavedVars() ~= false then      -- not the size, or a refusal that passed
-    T.ReserveFile(ACCOUNT, reserve)
-    return needed > 0
-  end
-  undone = {}
-  local written = false
-  if needed == 3 then                          -- the latest changes undone may be room enough: the copy stays
-    steps[1]()
-    steps[3]()
-    written = ShroudFlushSavedVars() ~= false
-    if not written then
-      giveBack()
-      undone = {}
-    end
-  end
-  if not written then
-    for i = 1, needed do steps[i]() end
-    written = ShroudFlushSavedVars() ~= false
-  end
-  if not written then
-    giveBack()
-    T.ReserveFile(ACCOUNT, reserve)
-    return false
-  end
-  local hadPrices = ShroudGetSavedVar("prices", ACCOUNT) == nil and T.Prices.Count() > 0
-  if hadPrices then T.Prices.Forget() end       -- the cache in memory follows (its empty form is tiny)
-  local copyGone = copyKey ~= nil and needed >= 2 and ShroudGetSavedVar(copyKey, ACCOUNT) == nil
-  if copyGone then T.recoveryDirty = true end
-  for _, key in ipairs(undone) do
-    if key:find("^setup_character:") then T.setupDirty = true end
-  end
-  -- below what was just written (review 36), by a margin for the estimate's own error (a tenth of a small file)
-  local ceiling = math.max(1, f.total - math.min(B.CEILING_MARGIN, math.floor(f.total / 10)))
-  B.pendingCeiling = { ceiling = ceiling }
-  if who then B.pendingCeiling.by = who:lower() end
-  local noted = T.SetSavedVar(B.CEILING_DUE, T.ForSaving({ v = 1, ceiling = ceiling, by = B.pendingCeiling.by or "" }),
-    SCOPE) == true
-  local kept = B.KeepCeiling()
-  if not noted and not kept then             -- the bound lives in memory only (review 43: accepted risk; said so)
-    T.Docs.Warn("Toolbox: settings file", "Toolbox couldn't keep a note of how full its shared account file can"
-      .. " get: the game refused to save it. Until it can, please don't quit the game for a minute, and log in"
-      .. " each of your characters once soon (that makes their old copies smaller, so the file has room again).")
-  end
-  local shown = {}
-  for i = 1, math.min(#undone, B.UNDONE_SHOWN) do shown[i] = "'" .. undone[i] .. "'" end
-  if #undone > B.UNDONE_SHOWN then shown[#shown + 1] = (#undone - B.UNDONE_SHOWN) .. " more" end
-  T.Print("The game couldn't save Toolbox's shared account file: with copies of your other characters' settings"
-    .. " that Toolbox 1.7.0 kept there, it passed the game's 256 KB a file. To make room Toolbox"
-    .. (hadPrices and " cleared its remembered prices (they're looked up again)" or "")
-    .. (copyGone and ((hadPrices and "," or "") .. " set aside this character's recovery copy") or "")
-    .. (#undone > 0 and (((hadPrices or copyGone) and " and" or "") .. " undid its latest changes to that file,"
-      .. " which weren't saved: " .. table.concat(shown, ", ")) or "")
-    .. ". It keeps the file smaller from now on; logging in each of your other characters once makes their copies"
-    .. " smaller and gives the room back.")
-  if ShroudFlushSavedVars() == false then return false end   -- the ceiling stays due, the undo list kept (review 41)
-  if kept then ceilingWritten() end              -- its note goes at the next flush (kept until then: harmless)
-  return #undone > 0 and "undone" or true
-end
-
--- A learned ceiling not on disk yet (review 41): { ceiling, by }, written into the index before every flush until
--- one works with it (T.Flush), whether or not this character's copy changes. A copy of this character's in the
--- account file is listed with it (review 40). Returns whether the index took it.
-B.pendingCeiling = nil
-function B.CeilingWritten() ceilingWritten() end
-function B.KeepCeiling()
-  local due = B.pendingCeiling
-  if not due then return false end
-  local names, legacy, saved = readRecoveryIndex()
-  local who = T.settingsFor
-  if who and ShroudGetSavedVar(recoveryKey(who), ACCOUNT) ~= nil then
-    local listed = false
-    for _, n in ipairs(names) do listed = listed or n == who:lower() end
-    if not listed then names[#names + 1] = who:lower() end
-  end
-  local old = learnedCeiling(saved)
-  if old and old < due.ceiling then due.ceiling = old end
-  T.ReserveFile(ACCOUNT, 0)                    -- the bound itself is always written (a few bytes)
-  local ok = writeRecoveryIndex(names, legacy, due.ceiling, due.by)
-  keepRoom(legacy, due.ceiling)
-  return ok
-end
-
--- Lists `who` as having a copy. Returns whether the index says so. A copy listed only now was unmeasured when a
--- ceiling was learned in another character's session: its room is in the ceiling's margin, so the ceiling rises
--- by it (it's measured from now on), and the room comes back as characters log in.
-function B.IndexRecovery(who)
-  local lower = who:lower()
-  local names, legacy, saved = readRecoveryIndex()
-  for _, n in ipairs(names) do
-    if n == lower then return true end
-  end
-  names[#names + 1] = lower
-  if saved == nil then legacy = B.legacyInstall == true end
-  local ceiling, by = learnedCeiling(saved)
-  local key = recoveryKey(who)
-  local unseen = ceiling and by and by ~= lower and ShroudGetSavedVar(key, ACCOUNT)
-  local reserve = T.fileUse.account.reserve
-  if type(unseen) == "table" then
-    ceiling = math.min(T.FILE_MAX, ceiling + T.SavedSize(unseen) + #key + 4)
-    keepRoom(legacy, ceiling)                  -- first: the index itself may need the room
-  end
-  if writeRecoveryIndex(names, legacy, ceiling, by) then return true end
-  T.ReserveFile(ACCOUNT, reserve)
-  return false
+  return names, saved
 end
 
 -- Character keys that aren't settings or recovered (B.KEYS, B.RecoverList()); other files append theirs. Every key
@@ -4404,14 +4090,7 @@ function B.MeasureFiles(characterOnly)
     end
   end
   T.MeasureKeys(keys, SCOPE, true)
-  local due = takeCeilingDue()
-  if characterOnly then
-    if due then
-      local _, legacy, index = readRecoveryIndex()
-      keepRoom(legacy, math.min(due, learnedCeiling(index) or due))
-    end
-    return
-  end
+  if characterOnly then return end
   local account, inAccount = { "prices", "welcomed", T.VERSION_SEEN, B.SETUPS, B.RECOVERIES, "farm" }, {}
   local function count(key)
     if not inAccount[key] then
@@ -4426,59 +4105,27 @@ function B.MeasureFiles(characterOnly)
       if e.character then count(recoveryKey(e.name)) end     -- a character known by its shared setup
     end
   end
-  local names, legacy, index = readRecoveryIndex()
+  local names = readRecoveryIndex()
   for _, n in ipairs(names) do count(recoveryKey(n)) end
   if T.settingsFor then count(recoveryKey(T.settingsFor)) end
   T.MeasureKeys(account, ACCOUNT, true)
-  -- no index yet: 1.7.0 ran here if it left anything in the account file (its copies may be there, unlisted)
-  if index == nil then B.legacyInstall = ShroudGetSavedVar("welcomed", ACCOUNT) ~= nil or setups ~= nil end
-  local ceiling = learnedCeiling(index)
-  if due then ceiling = math.min(due, ceiling or due) end
-  keepRoom(legacy or (index == nil and B.legacyInstall), ceiling)
 end
 
--- At start and for another character, before anything reads its settings: writes the recovery copy back when the
--- character's file came back without its number (above). Returns true when it did.
-function B.Recover()
-  local who = T.settingsFor
-  if not who or T.PlayerName() ~= who then return false end
-  if not B.UsesRecovery() then
-    B.DropRecovery()
-    return false
-  end
-  if ShroudGetSavedVar(B.MARK, SCOPE) ~= nil then return false end
-  local copy = B.RecoveryCopy(who)
-  if not copy then return false end
-  local restored, skipped = 0, 0
-  for _, key in ipairs(B.RecoverList()) do
-    local v = copy.keys[key]
-    if v ~= nil then
-      if T.SetSavedVar(key, T.Resaved(v), SCOPE) then restored = restored + 1 else skipped = skipped + 1 end
-    end
-  end
-  T.SetSavedVar(B.MARK, math.floor(copy.n), SCOPE)
-  local flushed = T.Flush() ~= false
-  local when = type(copy.when) == "string" and copy.when ~= "" and (" from " .. copy.when) or ""
-  T.Print("The game couldn't read Toolbox's saved file for " .. who .. " (it started empty), so your settings,"
-    .. " positions and run history were put back from Toolbox's copy" .. when .. "." .. (skipped > 0 and (" "
-    .. skipped .. " part(s) couldn't be put back.") or "") .. " Stats from before then (today's counts, the XP"
-    .. " session) can't be." .. (flushed and "" or " The game couldn't write them to disk yet."))
-  T.recoveryDirty = false
-  return restored > 0
-end
-
--- On a client with backups: the recovery copies leave the account file, once it has a game backup holding them
--- (the new version's, B.UpdateBackup, or one made now; none: tried again at the next start or character). Every
--- copy Toolbox can name (the index's, the shared setups' characters', this character's) and this character's
--- number go; the index stays, emptied, with its `legacy` and learned `ceiling` (1.7.0's unlisted copies can't be
--- named: their room stays kept), marked `dropped`. Returns how many copies went.
+-- At start and for another character: the recovery copies older versions kept leave the account file, once it has
+-- a game backup holding them (the new version's, B.UpdateBackup, or one made now; none: tried again at the next
+-- start or character). Every copy Toolbox can name (the index's, the shared setups' characters', this character's)
+-- goes, with the index, this character's number and its learned size bound. 1.7.0's unlisted copies can't be named:
+-- they stay (owner, 2026-12-09: the room kept for them went too). Returns how many copies went.
 local droppedFor = {}
 function B.DropRecovery()
   local who = T.settingsFor
-  if who and ShroudGetSavedVar(B.MARK, SCOPE) ~= nil then T.DeleteSaved(B.MARK, SCOPE) end
-  local names, legacy, index = readRecoveryIndex()
-  local doneBefore = type(index) == "table" and index.dropped == true
-  if doneBefore and (not who or droppedFor[who:lower()]) then return 0 end
+  if who then
+    if droppedFor[who:lower()] then return 0 end
+    for _, key in ipairs({ B.MARK, B.CEILING_DUE }) do
+      if ShroudGetSavedVar(key, SCOPE) ~= nil then T.DeleteSaved(key, SCOPE) end
+    end
+  end
+  local names, index = readRecoveryIndex()
   local keys, found = {}, {}
   local function addCopy(name)
     local key = type(name) == "string" and name ~= "" and recoveryKey(name)
@@ -4487,25 +4134,17 @@ function B.DropRecovery()
       if ShroudGetSavedVar(key, ACCOUNT) ~= nil then keys[#keys + 1] = key end
     end
   end
-  if not doneBefore then
-    for _, n in ipairs(names) do addCopy(n) end
-    for _, e in ipairs(allSetups()) do
-      if e.character == true then addCopy(e.name) end
-    end
+  for _, n in ipairs(names) do addCopy(n) end
+  for _, e in ipairs(allSetups()) do
+    if e.character == true then addCopy(e.name) end
   end
   if who then addCopy(who) end
-  if #keys == 0 and (doneBefore or index == nil) then
-    if who then droppedFor[who:lower()] = true end
-    return 0
-  end
-  if #keys > 0 then
+  if #keys > 0 or index ~= nil then
     local backed = B.updateBackups ~= nil and B.updateAccount == true
     if not backed and not B.KeepBackup(ACCOUNT) then return 0 end
+    for _, key in ipairs(keys) do T.DeleteSaved(key, ACCOUNT) end
+    if index ~= nil then T.DeleteSaved(B.RECOVERIES, ACCOUNT) end
   end
-  for _, key in ipairs(keys) do T.DeleteSaved(key, ACCOUNT) end
-  local ceiling, by = learnedCeiling(index)
-  T.SetSavedVar(B.RECOVERIES, T.ForSaving({ v = 1, names = {}, legacy = legacy, ceiling = ceiling, by = by,
-    dropped = true }), ACCOUNT)
   if who then droppedFor[who:lower()] = true end
   return #keys
 end
@@ -4630,14 +4269,12 @@ function B.Import(s)
   end
   if type(saved) ~= "table" or type(saved.keys) ~= "table" then return false, "that setup is gone" end
   local values = importValues(saved.keys)
-  B.lastBackup = nil
-  if B.HasBackups() then                 -- the game copies the file on disk: the settings written first (review 52)
-    if B.SaveNow() == false then
-      return false, "the game couldn't write this character's settings to disk first, so no copy of them could be"
-        .. " kept; nothing was imported"
-    end
-    B.lastBackup = B.KeepBackup(SCOPE)   -- this character's settings as they were (the caller says so)
+  -- the game copies the file on disk: the settings written first (review 52)
+  if B.SaveNow() == false then
+    return false, "the game couldn't write this character's settings to disk first, so no copy of them could be"
+      .. " kept; nothing was imported"
   end
+  B.lastBackup = B.KeepBackup(SCOPE)     -- this character's settings as they were (the caller says so)
   local old, written = {}, {}
   for _, key in ipairs(B.KEYS) do old[key] = T.Resaved(ShroudGetSavedVar(key, SCOPE)) end
   for _, key in ipairs(B.KEYS) do
@@ -4850,9 +4487,8 @@ function T.FollowCharacter()
   T.settingsFor = name                 -- (false: started with no character, so read no settings yet)
   step("the saved files' size", function() B.MeasureFiles(true) end)
   local places = T.Hud.Places()        -- before the strips go: kept where this character has none
-  step("the recovery check", T.Backup.Recover)        -- a file the game couldn't read: put back first
+  step("the old recovery copies", T.Backup.DropRecovery)
   step("the settings restore", T.Backup.ApplyPending)
-  T.recoveryDirty = true               -- this character's recovery copy, at the next flush
   step("this character's session and day", followSession)   -- before its windows show them
   startModules(places)
   T.Config.Sync()
@@ -4877,9 +4513,8 @@ function ShroudOnStart()
   step("the update's backup", T.Backup.UpdateBackup)    -- a new version: the files as they were, before any change
   step("the price cache's size", T.Prices.KeepSize)     -- first: an older, bigger cache must not fill the file
   step("the setup names", T.Backup.TidyTagged)          -- copies kept under a tagged name, before the check
-  step("the recovery check", T.Backup.Recover)          -- a file the game couldn't read: put back first
+  step("the old recovery copies", T.Backup.DropRecovery)   -- (copies older versions kept; the game's backups now)
   step("the settings restore", T.Backup.ApplyPending)   -- before anything reads its settings
-  T.recoveryDirty = true               -- this character's recovery copy, at the next flush
   step("today's stats", T.Daily.ReadDay)  -- before the session: a new login re-bases daily gold
   step("the crafting state", T.Daily.ReadCraftingState)
   T.ResumeOrStart()

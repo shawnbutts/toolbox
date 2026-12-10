@@ -1695,14 +1695,12 @@ function C.BackupSection()
     UI.Button{ id = "backup_save", text = "Save now", tooltip = "Write the settings files now, ready to copy",
       onClick = function() C.SaveSettingsNow() end },
   }
-  if T.Backup.CanRestore() then          -- API 39: the game's copies
-    C.restoreDirty, restoreArmed = true, nil
-    saveRow[2] = UI.Button{ id = "bk_now", text = "Back up now", style = { marginLeft = 4 },
-      tooltip = "The game keeps a dated copy of this character's file and the account file (one a minute)",
-      onClick = function() C.BackupNow() end }
-  end
+  C.restoreDirty, restoreArmed = true, nil      -- the game's copies (API 39)
+  saveRow[2] = UI.Button{ id = "bk_now", text = "Back up now", style = { marginLeft = 4 },
+    tooltip = "The game keeps a dated copy of this character's file and the account file (one a minute)",
+    onClick = function() C.BackupNow() end }
   children[#children + 1] = UI.Row{ style = { marginTop = 4 }, children = saveRow }
-  if T.Backup.CanRestore() then
+  do
     children[#children + 1] = UI.Label{ text = "Copies of this character's file, newest first. The game keeps"
       .. " the last five, made by Back up now and before a reset, an import or a new version.", class = "dim",
       style = { whiteSpace = "wrap", marginTop = 6 } }

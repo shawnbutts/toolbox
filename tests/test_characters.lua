@@ -162,7 +162,7 @@ return function(t)
     t.eq(Toolbox.session.player, "Tester")
   end)
 
-  t.test("setup and recovery copies kept under tagged names go to the plain name, once", H.OlderClient(function()
+  t.test("setup copies kept under tagged names go to the plain name, once", function()
     H.boot()
     H.chat("/tbx settings share on")
     Toolbox.BuffBar.SetSize(30)
@@ -170,13 +170,11 @@ return function(t)
     H.advance(31)
     local account = H.S.memory.account
     local mine = account["setup_character:tester"]
-    t.ok(mine and account["recovery:tester"], "Tester's own copies")
+    t.ok(mine, "Tester's own copy")
     -- as 1.7.0 left them (brackets are saved as they are): Tester also under "[PVP]" (dropped: the plain one is
     -- there), and Alt only under "[AFK]" (moved, with its recovery copy)
     account["setup_character:tester[pvp]"] = Toolbox.Resaved(Toolbox.FromSaved(mine))
-    account["recovery:tester[pvp]"] = account["recovery:tester"]
     account["setup_character:alt[404040][afk][-]"] = Toolbox.Resaved(Toolbox.FromSaved(mine))
-    account["recovery:alt[404040][afk][-]"] = account["recovery:tester"]
     local list = account.setups.list
     list[#list + 1] = { name = "Tester[PVP]", character = true, when = "2026-10-07" }
     list[#list + 1] = { name = "Alt[404040][AFK][-]", character = true, when = "2026-10-08" }
@@ -184,14 +182,9 @@ return function(t)
     H.advance(1)
     for key in pairs(account) do t.no(key:find("[", 1, true), "no tagged key left: " .. key) end
     t.ok(account["setup_character:alt"], "Alt's copy under its plain name")
-    t.ok(account["recovery:alt"], "and its recovery copy")
     local listed = {}
     for _, s in ipairs(Toolbox.Backup.Setups()) do listed[#listed + 1] = s.name end
     t.eq(table.concat(listed, ","), "Alt", "Alt once; Tester's own not listed to itself")
     t.eq(#account.setups.list, 2, "Tester and Alt")
-    H.S.char.name, H.S.char.tags = "Alt", "[PVP]"    -- Alt with no file of its own: the moved copy is found
-    H.reload()
-    t.eq(Toolbox.BuffBar.GetSize(), 30, "Alt's recovery copy, put back under its plain name")
-    t.ok(H.logged("put back from Toolbox's copy"))
-  end))
+  end)
 end

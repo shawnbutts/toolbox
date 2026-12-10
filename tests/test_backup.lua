@@ -94,7 +94,7 @@ return function(t)
   end)
 
   -- API 39 (owner, 2026-10-15): the game's own copy of a file before what could lose settings.
-  t.test("the game's backups: before a reset, an import and a new version's first start; not on an older client",
+  t.test("the game's backups: before a reset, an import and a new version's first start",
     function()
     local CH = "character:Tester"
     H.boot()
@@ -151,21 +151,10 @@ return function(t)
     H.clearLogs()
     H.chat("/tbx settings backup")
     t.ok(H.logged("^  character: false rateLimited$"), "the raw answer: " .. table.concat(H.logs(), " | "))
-
-    H.S.noBackups = true
-    H.reload()
-    H.clearLogs()
-    H.chat("/tbx settings backup")
-    t.ok(H.logged("needs Lua API 39"), H.lastLog())
-    H.chat("/tbx settings reset")
-    H.clearLogs()
-    reloadForReal()
-    t.ok(H.logged("back to their defaults%.$"), "an older client: no copy, no note: " .. H.logs()[1])
-    H.S.noBackups = nil
   end)
 
-  -- API 39 (owner, 2026-10-16): the game's backups take the recovery copies' place.
-  t.test("with the game's backups: no recovery copy is written or put back; the old ones go once, after a backup",
+  -- API 39 (owner, 2026-10-16): the game's backups take the recovery copies' place; older versions' copies go.
+  t.test("no recovery copy is written or put back; older versions' copies go once, after a backup",
     function()
     local CH = "character:Tester"
     local copy = { v = 1, n = 3, when = "2026-10-15 10:00", keys = { vitals = { scale = 180 } } }
@@ -179,12 +168,10 @@ return function(t)
     t.ok(H.S.backups.account[1].data["recovery:alt"] ~= nil, "the copies are in it")
     t.eq(ShroudGetSavedVar("recovery:tester", "account"), nil, "this character's copy gone")
     t.eq(ShroudGetSavedVar("recovery:alt", "account"), nil, "and another character's, listed in the index")
-    local index = ShroudGetSavedVar("recovery_index", "account")
-    t.eq(#index.names, 0)
-    t.eq(index.dropped, true)
-    t.eq(index.legacy, true, "1.7.0's unlisted copies' room stays kept")
-    t.eq(index.ceiling, 200000, "and the learned ceiling")
+    t.eq(ShroudGetSavedVar("recovery_index", "account"), nil, "the index goes, its learned bound with it")
     t.eq(ShroudGetSavedVar("save_mark"), nil, "the number goes")
+    local _, room = Toolbox.FileUse("account")
+    t.eq(room, Toolbox.FILE_MAX, "no room kept for 1.7.0's unlisted copies")
     H.chat("/tbx vitals size 120")
     H.advance(Toolbox.flushSeconds + 1)
     t.eq(ShroudGetSavedVar("recovery:tester", "account"), nil, "no copy written at the flush")
@@ -198,7 +185,7 @@ return function(t)
     t.ok(not H.logged("put back from Toolbox's copy"))
   end)
 
-  t.test("with the game's backups: no account backup yet (the game's minute): the copies stay until there is one",
+  t.test("older versions' copies: no account backup yet (the game's minute): they stay until there is one",
     function()
     H.boot()
     local copy = { v = 1, n = 3, when = "2026-10-15 10:00", keys = { vitals = { scale = 180 } } }
@@ -206,11 +193,11 @@ return function(t)
     ShroudSetSavedVar("recovery_index", { v = 1, names = { "tester" } }, "account")
     ShroudFlushSavedVars()
     H.S.backupAt.account = ShroudTime          -- the game copied the account file a moment ago
-    t.eq(H.call(Toolbox.Backup.DropRecovery), 0, "no backup holding them: kept")
-    t.ok(ShroudGetSavedVar("recovery:tester", "account") ~= nil)
+    H.reload()
+    t.ok(ShroudGetSavedVar("recovery:tester", "account") ~= nil, "no backup holding them: kept")
     H.advance(61)
-    t.eq(H.call(Toolbox.Backup.DropRecovery), 1, "once the game makes one")
-    t.eq(ShroudGetSavedVar("recovery:tester", "account"), nil)
+    H.reload()
+    t.eq(ShroudGetSavedVar("recovery:tester", "account"), nil, "once the game makes one")
     t.ok(H.S.backups.account[1].data["recovery:tester"] ~= nil, "the backup holds it")
     t.eq(H.call(Toolbox.Backup.DropRecovery), 0, "once")
   end)
@@ -374,18 +361,6 @@ return function(t)
     t.eq(H.S.disk[CH].vitals.scale, 120, "and the file on disk")
     t.eq(H.S.restores, nil, "nothing restored")
     H.S.flushFails = false
-  end)
-
-  t.test("an older client: no Back up now or Restore; the commands say why", function()
-    H.boot()
-    H.S.noBackups = true
-    H.reload()
-    H.chat("/tbx config")
-    t.eq(H.config():Find("bk_now"), nil)
-    t.eq(H.config():Find("bk_restore"), nil)
-    H.clearLogs()
-    H.chat("/tbx settings backups")
-    t.ok(H.logged("needs Lua API 39"), H.lastLog())
   end)
 
   t.test("cancel drops a waiting reset", function()
@@ -597,32 +572,6 @@ return function(t)
     T.saveRefused = {}
   end)
 
-  local function lose(scope)          -- the game couldn't read a file: the add-on starts without it
-    Toolbox.Flush()                   -- (Toolbox's own flush, as at shutdown: the copy is written there)
-    H.S.disk[scope] = nil
-    H.restart(nil)
-  end
-
-  t.test("recovery: a character file the game couldn't read is put back from the account copy", H.OlderClient(function()
-    H.boot()
-    H.chat("/tbx location on")
-    H.chat("/tbx buffs quiet add Stillness")
-    H.chat("/tbx loot reset")
-    H.advance(120)
-    H.chat("/tbx loot reset")
-    H.advance(2)
-    t.ok(H.S.memory.account["recovery:tester"], "a copy in the account file")
-    lose("character:Tester")
-    t.eq(Toolbox.Location.GetShow(), true, "settings back")
-    t.ok(Toolbox.BuffBar.IsMuted("Stillness"), "muted effects back")
-    t.eq(#Toolbox.Daily.Runs(), 1, "run history back")
-    t.ok(H.logged("couldn't read Toolbox's saved file for Tester"), "said so")
-    H.S.logs = {}
-    H.restart(nil, true)
-    t.no(H.logged("couldn't read"), "once: the file has its number again")
-    t.eq(Toolbox.Location.GetShow(), true)
-  end))
-
   t.test("recovery: a file with its number is left alone, even if older; no copy, nothing to do", function()
     H.boot()
     H.chat("/tbx location on")
@@ -641,23 +590,6 @@ return function(t)
     H.firstBoot()                                       -- a new player: nothing anywhere
     t.no(H.logged("couldn't read"))
   end)
-
-  t.test("recovery: Reset and an import carry into the copy; another character has its own", H.OlderClient(function()
-    H.boot()
-    H.chat("/tbx location on")
-    H.advance(2)
-    H.chat("/tbx settings reset")
-    H.reload()
-    H.advance(2)
-    lose("character:Tester")
-    t.eq(Toolbox.Location.GetShow(), false, "the reset kept: defaults, not the old settings")
-    H.logout()
-    H.S.char.name = "Alt"
-    H.callback("ShroudOnSceneLoaded", "Novia")
-    H.advance(2)
-    t.eq(Toolbox.Location.GetShow(), false, "Alt's own")
-    t.ok(H.S.memory.account["recovery:alt"], "Alt's copy")
-  end))
 
   -- Each file's estimate against what the harness would write: every key counted, never below the real size.
   local function measuredWhole(label)
@@ -701,26 +633,8 @@ return function(t)
     Toolbox.saveRefused.test_big_b = nil
   end)
 
-  t.test("other characters' recovery copies count toward the account file; overlays aren't copied",
-    H.OlderClient(function()
-    H.boot()
-    H.chat("/tbx mark Bank")
-    H.advance(5)
-    H.logout()
-    H.S.char.name = "Alt"
-    H.callback("ShroudOnSceneLoaded", "Novia")
-    H.advance(5)
-    t.ok(H.S.memory.account["recovery:alt"], "Alt's copy")
-    t.eq(H.S.memory.account["recovery:tester"].keys.map_overlays, nil, "Tester's overlays not in the copy")
-    H.logout()
-    H.S.char.name = "Tester"
-    H.restart()
-    t.ok(Toolbox.fileUse.account.keys["recovery:alt"], "Alt's copy measured with Alt not playing")
-    measuredWhole("Tester again")
-  end))
-
   t.test("an older account file with 2,000 prices is cut to 600 at start; the other account writes then fit",
-    H.OlderClient(function()
+    function()
     local items = {}
     for i = 1, 2000 do
       items[string.format("an item with a long name %04d", i)] = { avg = i + 0.37, sold = i, last = "2026-09-20",
@@ -732,361 +646,6 @@ return function(t)
     t.eq(n, Toolbox.Prices.MAX_KEEP)
     H.advance(5)
     t.eq(next(Toolbox.saveRefused), nil, "nothing refused")
-    t.ok(H.S.memory.account["recovery:tester"], "the recovery copy written")
-  end))
-
-  t.test("1.7.0's unlisted recovery copies: room kept for them; a fresh install keeps none (review 36)",
-    H.OlderClient(function()
-    local alt = { v = 1, n = 3, when = "2026-10-12 20:00", keys = { buff_durations = { v = 2, durations = {} } } }
-    for i = 1, 600 do alt.keys.buff_durations.durations[string.format("A_Long_Rune_Name_%04d", i)] = 3600 + i end
-    H.boot({ account = { welcomed = true, ["recovery:alt"] = alt } })
-    local used, max = Toolbox.FileUse("account")
-    t.eq(max, Toolbox.FILE_MAX - B().LEGACY_RESERVE, "room kept for copies it can't see")
-    t.no(Toolbox.fileUse.account.keys["recovery:alt"], "Alt's copy isn't listed anywhere")
-    local fill = { string.rep("x", max - used + B().LEGACY_RESERVE - 2000) }      -- fits only without Alt's room
-    local ok, _, kind = Toolbox.SetSavedVar("test_fill", fill, "account")
-    t.eq(ok, false, "refused before it reaches the game")
-    t.eq(kind, "full")
-    Toolbox.saveRefused.test_fill = nil
-    t.ok(Toolbox.Flush() ~= false)
-    t.eq(H.S.memory.account.recovery_index.legacy, true, "the index remembers this install ran 1.7.0")
-    H.restart()
-    t.eq(select(2, Toolbox.FileUse("account")), Toolbox.FILE_MAX - B().LEGACY_RESERVE, "kept after a restart")
-    H.firstBoot()
-    H.advance(2)
-    t.eq(select(2, Toolbox.FileUse("account")), Toolbox.FILE_MAX, "a new install keeps no room")
-  end))
-
-  t.test("a recovery copy is listed before it's written: a refused index writes no copy", H.OlderClient(function()
-    H.boot()
-    H.advance(5)
-    H.S.refuseKeys = { recovery_index = true }
-    H.logout()
-    H.S.char.name = "Alt"
-    H.callback("ShroudOnSceneLoaded", "Novia")
-    H.advance(5)
-    t.eq(H.S.memory.account["recovery:alt"], nil, "no copy no one could find")
-    H.S.refuseKeys = nil
-    H.chat("/tbx vitals")                        -- a change: the next flush tries again
-    H.advance(Toolbox.flushSeconds + 1)
-    t.ok(H.S.memory.account["recovery:alt"], "written once the index is")
-    t.eq(H.S.memory.account.recovery_index.names[2], "alt")
-  end))
-
-  -- A 1.8.0 development copy with full overlays (review 36's case, 135 KB for ten; thirteen here), unlisted.
-  local function bigLegacyCopy()
-    local overlays = {}
-    for o = 1, 13 do
-      local places = {}
-      for i = 1, 100 do
-        places[i] = { id = i, name = string.format("A long place name %03d", i), raw = "Elsewhere",
-                      scene = "A scene with a long name", x = "%N" .. (-1000.5 - i), y = 12.25, z = 2000 + i,
-                      icon = "diamond", color = "Purple" }
-      end
-      overlays[o] = { id = o, name = "Overlay number " .. o, icon = "star", color = "Blue", nextPlace = 101,
-                      places = places }
-    end
-    return { v = 1, n = 9, when = "2026-10-13 12:00", keys = {
-      map_overlays = { v = 1, shown = 1, nextId = 11, list = overlays, ["%E"] = 1 } } }
-  end
-
-  t.test("an unlisted copy past the room kept: the failed flush teaches the file's ceiling (review 36)", function()
-    local prices = {}
-    for i = 1, 470 do                              -- with the copy, just under 256 KB at the start
-      prices[string.format("loot item %03d", i)] = { avg = i * 3, sold = i, last = "2026-09-20", day = "2026-10-13" }
-    end
-    H.boot({ account = { ["recovery:alt"] = bigLegacyCopy(), prices = { v = 1, items = prices } } })
-    H.S.fileLimitAsGame = true                     -- the game's answer: that file not written, the flush false
-    H.chat("/tbx settings share on")
-    local i = 0
-    repeat                                         -- setups, one at a time, as a player makes them
-      i = i + 1
-      H.chat("/tbx settings export A long setup name " .. i)
-      Toolbox.Flush()
-    until H.logged("couldn't save Toolbox's shared account file") or i >= Toolbox.Backup.SETUP_MAX - 1
-    t.ok(H.logged("Toolbox cleared its remembered prices %(they're looked up again%)"), H.lastLog())
-    t.no(H.logged("set aside this character's recovery copy"), "prices were room enough")
-    t.eq(Toolbox.Prices.Count(), 0)
-    t.ok(H.JsonSize(H.S.disk.account) <= 256 * 1024, "written, under 256 KB")
-    t.ok(H.S.disk.account["setup:a long setup name " .. i], "the setup that tipped it over, saved")
-    local ceiling = H.S.memory.account.recovery_index.ceiling
-    local used, max = Toolbox.FileUse("account")
-    t.ok(ceiling and ceiling > 0 and ceiling < used,
-      "the ceiling learned below what was written (review 36): " .. tostring(ceiling) .. " / " .. used)
-    t.ok(max <= ceiling, "growth stops short of it: " .. max)
-    for k = 1, 20 do H.chat("/tbx settings export Yet another " .. k) end
-    t.ok(Toolbox.Flush() ~= false, "every later flush works")
-    t.ok(select(1, Toolbox.FileUse("account")) <= used, "no growth past it")
-    t.ok(H.JsonSize(H.S.disk.account) <= 256 * 1024)
-    Toolbox.saveRefused = {}
-    H.restart()
-    t.eq(select(2, Toolbox.FileUse("account")), max, "the ceiling kept after a restart")
-    Toolbox.saveRefused = {}                       -- growth refused until the other characters log in
-    H.S.fileLimitAsGame = nil
   end)
 
-  -- Review 36's case with nothing disposable: the unlisted copy and a 130 KB value accepted beside it.
-  local function bigUnlisted()
-    H.boot({ account = { ["recovery:alt"] = bigLegacyCopy() } })
-    H.S.fileLimitAsGame = true
-    H.advance(Toolbox.flushSeconds + 1)            -- this character's copy written and listed
-    local fill = { string.rep("x", 130 * 1024) }
-    t.ok(Toolbox.SetSavedVar("test_fill", fill, "account"), "accepted: Alt's copy can't be measured")
-  end
-
-  t.test("no prices to clear: the account file's latest changes are undone and named, the rest written",
-    H.OlderClient(function()
-    bigUnlisted()
-    local before = H.S.disk.account
-    local ok, why = Toolbox.Flush()
-    t.eq(ok, false, "not everything was saved")
-    t.eq(why, "full")
-    t.ok(H.logged("undid its latest changes to that file, which weren't saved: 'test_fill'"), H.lastLog())
-    t.eq(H.S.memory.account.test_fill, nil, "undone")
-    t.ok(H.S.disk.account ~= before and H.JsonSize(H.S.disk.account) <= 256 * 1024, "the rest written")
-    t.ok(H.S.disk.account["recovery:alt"], "Alt's copy untouched")
-    t.ok(H.S.disk.account["recovery:tester"], "this character's copy kept: the undo was room enough")
-    t.no(H.logged("set aside"))
-    local used, max = Toolbox.FileUse("account")
-    t.ok(max < used, "the ceiling below what's there now")
-    t.eq(Toolbox.SetSavedVar("test_fill", { "small" }, "account") == true, false, "growth refused")
-    Toolbox.saveRefused = {}
-    t.ok(Toolbox.Flush() ~= false, "later flushes work")
-    H.S.fileLimitAsGame = nil
-  end))
-
-  t.test("an export the full account file undid says so", function()
-    bigUnlisted()
-    H.chat("/tbx settings export Last one")
-    t.ok(H.logged("shared account file is full"), H.lastLog())
-    t.eq(H.S.memory.account["setup:last one"], nil)
-    t.eq(H.S.memory.account.test_fill, nil)
-    Toolbox.saveRefused = {}
-    H.S.fileLimitAsGame = nil
-  end)
-
-  t.test("a ceiling learned rises again as an unmeasured copy's character logs in", H.OlderClient(function()
-    bigUnlisted()
-    Toolbox.Flush()
-    Toolbox.saveRefused = {}
-    local _, max = Toolbox.FileUse("account")
-    local ceiling = H.S.memory.account.recovery_index.ceiling
-    H.logout()
-    H.S.char.name = "Alt"
-    H.callback("ShroudOnSceneLoaded", "Novia")
-    H.advance(Toolbox.flushSeconds + 1)
-    local now = H.S.memory.account.recovery_index.ceiling
-    t.ok(now > ceiling + 100000, "Alt's old copy's room given back: " .. ceiling .. " -> " .. now)
-    t.ok(select(2, Toolbox.FileUse("account")) > max)
-    t.ok(H.S.memory.account["recovery:alt"].keys.map_overlays == nil, "Alt's copy rewritten, small")
-    t.ok(Toolbox.Flush() ~= false)
-    t.ok(H.JsonSize(H.S.disk.account) <= 256 * 1024)
-    Toolbox.saveRefused = {}                       -- Tester's copy, refused at its logout while the room was short
-    H.S.fileLimitAsGame = nil
-  end))
-
-  t.test("an undo keeps this character's copy listed: the index is never rolled back past it (review 40)",
-    H.OlderClient(function()
-    H.boot({ account = { ["recovery:alt"] = bigLegacyCopy() } })
-    H.logout()
-    H.S.char.name = "Third"                        -- a character listed for the first time...
-    H.callback("ShroudOnSceneLoaded", "Novia")
-    local index = H.S.memory.account.recovery_index
-    local before = { v = 1, legacy = index.legacy, names = {} }
-    for _, n in ipairs(index.names) do
-      if n ~= "third" then before.names[#before.names + 1] = n end
-    end
-    Toolbox.accountUndo.recovery_index = { old = before }   -- as if listed since the last flush that worked
-    H.S.fileLimitAsGame = true
-    t.ok(Toolbox.SetSavedVar("test_fill", { string.rep("x", 130 * 1024) }, "account"))
-    H.chat("/tbx vitals")                          -- ...in the flush that's refused
-    local ok, why = Toolbox.Flush()
-    t.eq(ok, false)
-    t.eq(why, "full")
-    local disk = H.S.disk.account
-    t.ok(disk["recovery:third"], "the copy kept")
-    local listed = false
-    for _, n in ipairs(disk.recovery_index.names) do listed = listed or n == "third" end
-    t.ok(listed, "and listed")
-    t.no(disk.test_fill, "the big value undone")
-    Toolbox.saveRefused = {}
-    H.S.fileLimitAsGame = nil
-  end))
-
-  local function ceilingKeptThrough(name, fail)
-    t.test(name, H.OlderClient(function()
-      bigUnlisted()
-      local undo = fail()
-      local ok, why = Toolbox.Flush()
-      undo()
-      t.eq(ok, false, tostring(why))
-      t.eq(H.S.disk.account.recovery_index.ceiling, nil, "not on disk yet")
-      local _, max = Toolbox.FileUse("account")
-      t.ok(max < Toolbox.FILE_MAX - Toolbox.Backup.LEGACY_RESERVE, "kept in memory meanwhile")
-      t.ok(Toolbox.Flush() ~= false, "the next flush")
-      local ceiling = H.S.disk.account.recovery_index.ceiling
-      t.ok(ceiling and ceiling > 0, "written then")
-      t.eq(Toolbox.Backup.pendingCeiling, nil)
-      Toolbox.saveRefused = {}
-      H.restart()
-      t.eq(H.S.disk.account.recovery_index.ceiling, ceiling, "the same ceiling after a restart")
-      t.eq(select(2, Toolbox.FileUse("account")), ceiling, "and it rules")
-      t.ok(select(2, Toolbox.FileUse("account")) <= max)
-      Toolbox.saveRefused = {}
-      H.S.fileLimitAsGame = nil
-    end))
-  end
-  ceilingKeptThrough("a refused ceiling write is tried again at every flush until it's on disk (review 41)",
-    function()
-      H.S.refuseKeys = { recovery_index = true }
-      return function() H.S.refuseKeys = nil end
-    end)
-  ceilingKeptThrough("a refused flush after the ceiling: it stays due, written by the next one (review 41)",
-    function()
-      local real, failed = ShroudFlushSavedVars, false
-      ShroudFlushSavedVars = function()
-        local index = H.S.memory.account.recovery_index
-        if not failed and index and index.ceiling then
-          failed = true
-          return false
-        end
-        return real()
-      end
-      return function() ShroudFlushSavedVars = real end
-    end)
-
-  local function ceilingKeptAcrossRestart(name, fail)
-    t.test(name, H.OlderClient(function()
-      bigUnlisted()
-      local undo = fail()
-      t.eq(Toolbox.Flush(), false)
-      undo()
-      local _, max = Toolbox.FileUse("account")
-      t.eq(H.S.disk.account.recovery_index.ceiling, nil, "not in the account file")
-      t.ok(H.S.disk["character:" .. H.S.char.name].ceiling_due, "noted in the character file")
-      Toolbox.saveRefused = {}
-      H.restart()                                  -- the game closed before another flush
-      t.eq(select(2, Toolbox.FileUse("account")), max, "the bound holds after the restart")
-      t.eq(Toolbox.SetSavedVar("test_fill", { "small" }, "account") == true, false, "growth still refused")
-      Toolbox.saveRefused = {}
-      t.ok(Toolbox.Flush() ~= false)
-      t.eq(H.S.disk.account.recovery_index.ceiling, max, "written into the account file now")
-      t.ok(Toolbox.Flush() ~= false)
-      t.eq(H.S.disk["character:" .. H.S.char.name].ceiling_due, nil, "the note dropped once it's there")
-      H.restart()
-      t.eq(select(2, Toolbox.FileUse("account")), max)
-      Toolbox.saveRefused = {}
-      H.S.fileLimitAsGame = nil
-    end))
-  end
-  ceilingKeptAcrossRestart("a refused ceiling write survives a restart before the retry (review 42)", function()
-    H.S.refuseKeys = { recovery_index = true }
-    return function() H.S.refuseKeys = nil end
-  end)
-  ceilingKeptAcrossRestart("a refused flush after the ceiling survives a restart before the retry (review 42)",
-    function()
-      local real, failed = ShroudFlushSavedVars, false
-      ShroudFlushSavedVars = function()
-        local index = H.S.memory.account.recovery_index
-        if not failed and index and index.ceiling then
-          failed = true
-          local account = H.S.disk.account
-          real()                                   -- as the game: the character file written, not the account
-          H.S.disk.account = account
-          return false
-        end
-        return real()
-      end
-      return function() ShroudFlushSavedVars = real end
-    end)
-
-  t.test("the bound kept in memory only: a warning window says so (review 43, an accepted risk)", function()
-    bigUnlisted()
-    H.S.refuseKeys = { recovery_index = true, ceiling_due = true }
-    H.chat("/tbx vitals")
-    H.advance(Toolbox.flushSeconds + 1)            -- the periodic flush (a callback: windows can be made)
-    H.S.refuseKeys = nil
-    local w = H.S.windows.toolbox_warning
-    t.ok(w and w:IsShown(), "the warning window")
-    t.ok(w:Find("warning_text"):GetText():find("log in each of your characters once", 1, true))
-    t.ok(H.logged("couldn't keep a note of how full"), "in chat too")
-    H.click("toolbox_warning", "warning_ok")
-    t.no(H.S.windows.toolbox_warning, "OK closes it")
-    t.ok(Toolbox.Flush() ~= false)
-    t.ok(H.S.disk.account.recovery_index.ceiling, "written at the next flush")
-    Toolbox.saveRefused = {}
-    H.S.fileLimitAsGame = nil
-  end)
-
-  t.test("a note refused but the index written: no warning", function()
-    bigUnlisted()
-    H.S.refuseKeys = { ceiling_due = true }
-    Toolbox.Flush()
-    H.S.refuseKeys = nil
-    t.no(H.S.windows.toolbox_warning)
-    Toolbox.saveRefused = {}
-    H.S.fileLimitAsGame = nil
-  end)
-
-  local function withPrices()
-    local prices = {}
-    for i = 1, 50 do prices["item " .. i] = { avg = i, sold = 1, last = "2026-10-01", day = "2026-10-13" } end
-    H.boot({ account = { welcomed = true, prices = { v = 1, items = prices } } })
-    H.advance(Toolbox.flushSeconds + 1)
-    t.ok(H.S.memory.account["recovery:tester"], "this character's copy")
-    t.ok(Toolbox.fileUse.account.reserve > 0, "an upgraded install: room kept")
-  end
-
-  t.test("a refusal that passes changes nothing: no prices or copy lost, no ceiling (review 39)",
-    H.OlderClient(function()
-    withPrices()
-    local real, refusals = ShroudFlushSavedVars, 1
-    ShroudFlushSavedVars = function()
-      if refusals > 0 then
-        refusals = refusals - 1
-        return false
-      end
-      return real()
-    end
-    H.chat("/tbx vitals")
-    t.ok(Toolbox.Flush() ~= false, "written at the retry")
-    ShroudFlushSavedVars = real
-    t.eq(Toolbox.Prices.Count(), 50, "prices kept")
-    t.ok(H.S.disk.account["recovery:tester"], "the copy kept")
-    t.eq(H.S.memory.account.recovery_index.ceiling, nil, "no ceiling")
-    t.no(H.logged("256 KB a file"))
-  end))
-
-  t.test("a refusal that passes after room was made: everything put back, nothing learned (review 39)",
-    H.OlderClient(function()
-    withPrices()
-    local real, refusals = ShroudFlushSavedVars, 2   -- the first try and the retry; then it passes
-    ShroudFlushSavedVars = function()
-      if refusals > 0 then
-        refusals = refusals - 1
-        return false
-      end
-      return real()
-    end
-    t.ok(Toolbox.Flush() ~= false)
-    ShroudFlushSavedVars = real
-    t.eq(Toolbox.Prices.Count(), 50, "prices put back")
-    t.ok(H.S.disk.account.prices and H.S.disk.account["recovery:tester"], "both on disk")
-    t.eq(H.S.memory.account.recovery_index.ceiling, nil, "no ceiling")
-    t.no(H.logged("256 KB a file"))
-  end))
-
-  t.test("a refusal that keeps on (a disk error) loses nothing and learns nothing (review 39)", H.OlderClient(function()
-    withPrices()
-    local copy = H.S.memory.account["recovery:tester"]
-    H.S.flushFails = true
-    t.eq(Toolbox.Flush(), false)
-    H.S.flushFails = nil
-    t.eq(Toolbox.Prices.Count(), 50, "prices kept")
-    t.eq(H.S.memory.account["recovery:tester"].n, copy.n, "the copy kept")
-    t.eq(H.S.memory.account.recovery_index.ceiling, nil, "no ceiling")
-    t.ok(H.logged("Couldn't write Toolbox's saved settings to disk"), "the usual warning")
-    t.no(H.logged("256 KB a file"))
-    t.ok(Toolbox.Flush() ~= false)
-  end))
 end
