@@ -1041,8 +1041,7 @@ add("loot", "show or hide the Loot Tracker (every item gained today, with counts
   end
   if word == "view" then
     if not DD.SetView(DD.ViewKey(arg)) then
-      T.Print(T.Daily.HasResults() and "Use /" .. T.commands[1] .. " dd view looted, crafted, gathered or runs."
-        or "This game client doesn't report crafting and gathering (it needs Lua API 18).")
+      T.Print("Use /" .. T.commands[1] .. " dd view looted, crafted, gathered or runs.")
       return
     end
     if not DD.IsShown() then DD.SetOpen(true) end
@@ -1440,9 +1439,7 @@ add("buffs", "show or hide the buff bar (move [x y]; group [after <minutes>|off;
     local B, arg = T.BuffBar, name:lower()
     local set = word == "replace" and B.SetReplace or B.SetClickDismiss
     local get = word == "replace" and B.GetReplace or B.GetClickDismiss
-    if (arg == "on" or arg == "off") and not set(arg == "on") then
-      T.Print("This game client can't do that (needs Lua API 16; it has " .. tostring(ShroudLuaApiVersion) .. ").")
-    end
+    if arg == "on" or arg == "off" then set(arg == "on") end
     local what = word == "replace" and "Replace the game's buff bar" or "Click a buff to dismiss it"
     T.Print(what .. ": " .. (get() and "on" or "off") .. ".")
     return
@@ -1724,18 +1721,14 @@ add("vitals", "health, focus & Vigor bars (size; text|bars|vigor|replace on|off;
   local V = T.Vitals
   if word == "replace" then
     local a = args:lower()
-    if (a == "on" or a == "off") and not V.SetReplace(a == "on") then
-      T.Print("This game client can't hide its own health bars for add-ons (it needs Lua API 28).")
-      return
-    end
+    if a == "on" or a == "off" then V.SetReplace(a == "on") end
     T.Print("Replace the game's health bars: " .. (V.GetReplace() and "on" or "off") .. ".")
     return
   end
   if word == "vigor" then
     local a = args:lower()
     if a == "on" or a == "off" then V.SetShowVigor(a == "on") end
-    T.Print("Vigor bar: " .. (V.GetShowVigor() and "on" or "off")
-      .. (V.HasVigor() and "" or " (this game client has no Vigor for add-ons: it needs Lua API 20)") .. ".")
+    T.Print("Vigor bar: " .. (V.GetShowVigor() and "on" or "off") .. ".")
     return
   end
   if word == "text" or word == "bars" then
@@ -1920,8 +1913,7 @@ add("consumables", "food, potions and combat items in effect, on their own bar (
       if K.GetCategory(key) then cats[#cats + 1] = key end
     end
     T.Print("Consumables bar: " .. (K.GetShow() and "on" or "off") .. (K.GetGlue() and ", in the Toolbelt" or "")
-      .. ". Kinds: " .. (#cats > 0 and table.concat(cats, ", ") or "none")
-      .. (K.HasCategories() and "" or " (this client has no buff categories: Food and Potion go by name)") .. ".")
+      .. ". Kinds: " .. (#cats > 0 and table.concat(cats, ", ") or "none") .. ".")
     if #K.Exclude() > 0 then T.Print("Left out: names containing " .. table.concat(K.Exclude(), ", ") .. ".") end
     if #K.Extra() > 0 then T.Print("Always on it: names containing " .. table.concat(K.Extra(), ", ") .. ".") end
     local list = K.Current()
@@ -2485,7 +2477,7 @@ function T.ProbeEvent(key, results, dropped)
   if key ~= "state" then p.lastItem = T.Field(list[#list], "item") end
   if key == "craft" then           -- API 24: the recipe's fixed yield
     local id = T.Field(list[#list], "recipeId")
-    if type(id) == "number" and type(ShroudGetRecipe) == "function" then
+    if type(id) == "number" then
       local ok, recipe = pcall(ShroudGetRecipe, id)
       local res = ok and recipe ~= nil and T.Field(recipe, "results") or nil
       if res == nil then
@@ -2672,7 +2664,6 @@ local function walkNames(list, out)
 end
 function T.PeriodicNames()
   local out = {}
-  if type(ShroudListPeriodics) ~= "function" then return out end
   local ok, list = pcall(ShroudListPeriodics)
   if not ok or list == nil then return out end
   if type(list) == "table" then
@@ -2998,9 +2989,6 @@ end)
 -- longer than", to feed the buff bar's grouping. Without a part: the sections and their counts.
 T.OPTIONS_SHOWN = 40
 function T.OptionLines(part)
-  if type(ShroudGetOptions) ~= "function" then
-    return { "The game's options need a newer game client (Lua API 64)." }
-  end
   local ok, list = pcall(ShroudGetOptions)
   if not ok or type(list) ~= "table" then return { "The game didn't list its options right now." } end
   local function show(v)
@@ -3078,7 +3066,6 @@ T.KEY_ID = "settings"
 T.KEY_SUGGESTIONS = { "Ctrl+Semicolon" }
 
 function T.RegisterKeybind()
-  if not ShroudLuaApiVersion or ShroudLuaApiVersion < 14 then return end
   -- Presses are counted so /toolbox key can tell "the key never arrives" from "it arrives but
   -- nothing happens" (in game, Ctrl+; showed as bound but did nothing).
   T.keyPresses = 0
@@ -3150,10 +3137,6 @@ function T.Dispatch(args)
 end
 
 function T.RegisterCommands()
-  if not ShroudLuaApiVersion or ShroudLuaApiVersion < 14 then
-    T.Print("Slash commands need Lua API 14; this client has " .. tostring(ShroudLuaApiVersion) .. ".")
-    return
-  end
   for _, name in ipairs(T.commands) do
     local ok, reason = Shroud.Command{
       name = name,

@@ -538,7 +538,7 @@ return function(t)
     t.eq(#markersHere(), 1)
   end)
 
-  t.test("runs on the map: a refusal is tried again later; an older client keeps the Compass only", function()
+  t.test("runs on the map: a refusal is tried again later", function()
     H.boot()
     H.chat("/tbx loot reset")
     H.S.pos = { 10, 0, 10 }
@@ -553,13 +553,6 @@ return function(t)
     t.eq(#markersHere(), 0, "not at once")
     H.advance(Toolbox.DailyDetail.MARKER_RETRY)
     t.eq(#markersHere(), 1, "tried again")
-    H.S.noMarkers = true
-    H.reload()
-    H.advance(1)
-    local tip = Toolbox.DailyDetail.RunTooltip(Toolbox.Daily.Runs()[1])
-    t.ok(tip:find("%. Compass points you to it%.$"), tip)
-    H.chat("/tbx config")
-    t.eq(H.config():Find("dd_markers").enabled, false, "greyed out: needs a newer client")
   end)
 
   t.test("runs: a run's ground squares are capped; the busiest stays", function()

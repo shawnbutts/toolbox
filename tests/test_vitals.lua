@@ -482,19 +482,6 @@ return function(t)
     t.ok(vigorRow().visible ~= false)
   end)
 
-  t.test("vigor: an older client without it", function()
-    H.boot()
-    ShroudGetVigor = nil
-    H.chat("/tbx vitals")
-    H.advance(Toolbox.Vitals.VIGOR_POLL)
-    t.eq(vigorRow().visible, false)
-    H.clearLogs()
-    H.chat("/tbx vitals vigor")
-    t.ok(H.logged("needs Lua API 20"))
-    H.clearLogs()
-    H.chat("/tbx vitals debug")
-    t.ok(H.logged("^Vigor: ShroudGetVigor missing"))
-  end)
 
   -- API 28 (owner, 2026-10-04): the game's own health, focus and Vigor bars hidden while ours show.
   t.test("Replace the game's health bars: hidden while ours show, back when ours go; kept after a reload", function()
@@ -540,14 +527,4 @@ return function(t)
     t.no(H.S.vitalBarsHidden, "and after it the game's")
   end)
 
-  t.test("Replace the game's health bars: greyed out and refused on a client before API 28", function()
-    H.boot()
-    H.S.noApi28 = true
-    H.reload()
-    H.chat("/tbx config")
-    t.eq(H.config():Find("vitals_replace").enabled, false)
-    H.clearLogs()
-    H.chat("/tbx vitals replace on")
-    t.ok(H.logged("needs Lua API 28"), H.lastLog())
-  end)
 end

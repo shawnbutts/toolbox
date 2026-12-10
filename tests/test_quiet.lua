@@ -4,9 +4,8 @@ local H = require("harness")
 
 return function(t)
   local B = function() return Toolbox.BuffBar end
-  local function bootWithSounds(older)
+  local function bootWithSounds()
     H.boot()
-    H.S.noSoundHandles = older                   -- a client before API 34: clips told apart by name only
     H.S.files["toolbox_buff_expiring.ogg"] = true
     H.S.files["toolbox_debuff_landed.ogg"] = true
     H.reload()
@@ -350,56 +349,10 @@ return function(t)
     t.eq(B().EffectSound("Heal", "get"), "toolbox_sounds/heal on.ogg", "the other stays")
   end)
 
-  -- Review 25: the game lists clips by base name only, so two files of one name would play one recording.
-  t.test("effect sounds: a second file with a name another sound has is refused: rename it", function()
-    bootWithSounds(true)
-    H.S.files["a/heal.ogg"] = true
-    H.S.files["b/heal.ogg"] = true
-    H.S.files["mine/mail.ogg"] = true
-    t.ok(B().SetEffectSound("One", "a/heal.ogg", "get"))
-    local ok, why = B().SetEffectSound("Two", "b/Heal.ogg", "get")
-    t.no(ok)
-    t.ok(why:find("rename this one", 1, true), why)
-    t.eq(B().EffectSound("Two", "get"), nil)
-    t.ok(B().SetEffectSound("Two", "a/heal.ogg", "end"), "the same file twice is fine")
-    ok, why = B().SetEffectSound("Three", "mine/mail.ogg", "get")
-    t.no(ok, "Toolbox's own mail sound has that name")
-    t.ok(why:find("mail.ogg", 1, true), why)
-  end)
 
-  -- Review 26: a file that never loaded holds no clip name, and a clash already saved is told, not silent.
-  t.test("effect sounds: a missing file's name is free for its corrected path; a saved clash is told once", function()
-    bootWithSounds(true)
-    H.S.files["right/heal.ogg"] = true
-    t.ok(B().SetEffectSound("Heal", "wrong/heal.ogg", "get"))
-    H.advance(1)
-    t.eq(Toolbox.Sounds.FileStatus("wrong/heal.ogg"), "missing")
-    local ok, why = B().SetEffectSound("Heal", "right/heal.ogg", "get")
-    t.ok(ok, why)
-    t.eq(B().EffectSound("Heal", "get"), "right/heal.ogg")
-    H.advance(1)
-    t.eq(Toolbox.Sounds.FileStatus("right/heal.ogg"), "ready")
-    ok, why = B().SetEffectSound("Mend", "wrong/heal.ogg", "get")
-    t.no(ok, "retried while the other file has the name")
-    t.ok(why:find("rename this one", 1, true), why)
-
-    -- two paths of one name saved before the check
-    H.S.files["a/bleed.ogg"], H.S.files["b/bleed.ogg"] = true, true
-    local saved = Toolbox.ReadSaved("buffbar")
-    saved.effectSounds = { One = { shown = "One", get = "a/bleed.ogg" }, Two = { shown = "Two", get = "b/bleed.ogg" } }
-    Toolbox.Save("buffbar", saved)
-    H.clearLogs()
-    H.reload()
-    local told = 0
-    for _, l in ipairs(H.logs()) do
-      if l:find("isn't used: Another sound already has a file named like bleed.ogg", 1, true) then told = told + 1 end
-    end
-    t.eq(told, 1, table.concat(H.logs(), "\n"))
-    t.ok(B().EffectSound("One", "get") and B().EffectSound("Two", "get"), "both kept: the player renames one")
-  end)
 
   -- API 33: the game's file list instead of a pasted path.
-  t.test("file picker: Choose on the Sounds page and for an effect; closed, busy, refused, older clients", function()
+  t.test("file picker: Choose on the Sounds page and for an effect; closed, busy, refused", function()
     bootWithSounds()
     H.S.files["toolbox_sounds/beep.ogg"] = true
     H.S.files["toolbox_sounds/heal.ogg"] = true
@@ -433,17 +386,10 @@ return function(t)
     H.pickFile("toolbox_sounds/heal.ogg")
     t.eq(B().EffectSound("Heal", "get"), "toolbox_sounds/heal.ogg", w:Find("fx_msg").text)
     t.eq(B().EffectSound("Heal", "end"), nil)
-    -- an older client: no Choose buttons, the paths are typed
-    H.S.noPicker = true
-    H.reload()
-    H.chat("/tbx config")
-    t.no(H.config():Find("fx_choose"))
-    t.no(H.config():Find("snd_buff_expiring_choose"))
-    t.ok(H.config():Find("fx_path"))
   end)
 
-  -- API 34: a handle per file, so files of one name each play their own recording.
-  t.test("effect sounds with sound handles: two files of one name each play their own", function()
+  -- A handle per file, so files of one name each play their own recording.
+  t.test("effect sounds: two files of one name each play their own", function()
     bootWithSounds()
     H.S.files["a/heal.ogg"], H.S.files["b/heal.ogg"], H.S.files["mine/mail.ogg"] = true, true, true
     t.ok(B().SetEffectSound("One", "a/heal.ogg", "get"))
@@ -487,7 +433,7 @@ return function(t)
     bootWithSounds()
     local S = Toolbox.Sounds
     for i = 1, S.FILES_MAX do t.ok(S.UseFile("nowhere/gone" .. i .. ".ogg", "x")) end
-    H.advance(S.LOAD_TIMEOUT + 2)
+    H.advance(2)
     t.eq(S.FileStatus("nowhere/gone1.ogg"), "missing")
     H.S.files["right/heal.ogg"] = true
     local ok, why = S.UseFile("right/heal.ogg", "Heal")

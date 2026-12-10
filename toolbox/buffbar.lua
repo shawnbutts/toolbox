@@ -735,18 +735,9 @@ end
 -- The game's buff bar and dismissing (API 16)
 -- ---------------------------------------------------------------------------
 
-function BB.CanReplace()
-  return type(ShroudSetBuffBarVisible) == "function" and type(ShroudIsBuffBarVisible) == "function"
-end
-
-function BB.CanDismiss()
-  return type(ShroudCanDismissBuff) == "function" and type(ShroudDismissBuff) == "function"
-end
-
 -- Hides the game's bar while "replace" is on and ours (or the buff block) is showing; shows it otherwise, so the
 -- player is never left without one. Runs every tick: the game forgets a hide on reload.
 local function applyStock()
-  if not BB.CanReplace() then return end
   local want = prefs.replaceStock == true and ((BB.IsShown() and content ~= nil) or MB.Collecting())
   if want then
     if not stockHidden or ShroudIsBuffBarVisible() == true then
@@ -780,7 +771,7 @@ end
 -- A click on an icon: dismiss that buff if "click to dismiss" is on. The slot's name is from the
 -- last tick, so its index is looked up again now.
 local function clickSlot(slot)
-  if not prefs.clickDismiss or not BB.CanDismiss() or not slot.name then return end
+  if not prefs.clickDismiss or not slot.name then return end
   local i = indexOf(slot.name)
   if not i then return end
   if not ShroudCanDismissBuff(i) then
@@ -1196,7 +1187,7 @@ local function fill(slot, e, left, total, warn, flash, outline, short)
   else
     raw = BB.EffectTooltip(e, ShroudGetBuffTooltip)
   end
-  local dismiss = (prefs.clickDismiss and BB.CanDismiss() and ShroudCanDismissBuff(e.index)) == true
+  local dismiss = (prefs.clickDismiss and ShroudCanDismissBuff(e.index)) == true
   if raw ~= slot.tip or dismiss ~= slot.tipDismiss then
     slot.tip, slot.tipDismiss = raw, dismiss
     local tip = (raw ~= "" and raw) or e.name
@@ -1556,10 +1547,8 @@ function BB.DebugLines()
   local ld = BB.lastDebuff
   lines[#lines + 1] = ld and string.format("Last new debuff: %s, %d s ago: %s.", ld.name,
     math.floor(T.Now() - ld.at), ld.result) or "Last new debuff: none seen since the add-on started."
-  if BB.CanReplace() then
-    lines[#lines + 1] = "Game's buff bar: " .. (ShroudIsBuffBarVisible() and "showing" or "hidden")
-      .. " (Toolbox is " .. (stockHidden and "hiding it" or "not hiding it") .. ")."
-  end
+  lines[#lines + 1] = "Game's buff bar: " .. (ShroudIsBuffBarVisible() and "showing" or "hidden")
+    .. " (Toolbox is " .. (stockHidden and "hiding it" or "not hiding it") .. ")."
   return lines
 end
 
@@ -1897,9 +1886,7 @@ end
 
 function BB.GetReplace() return prefs.replaceStock == true end
 
--- Returns false when this client can't hide the game's bar.
 function BB.SetReplace(on)
-  if on and not BB.CanReplace() then return false end
   prefs.replaceStock = on == true
   savePrefs()
   applyStock()
@@ -1910,7 +1897,6 @@ end
 function BB.GetClickDismiss() return prefs.clickDismiss == true end
 
 function BB.SetClickDismiss(on)
-  if on and not BB.CanDismiss() then return false end
   prefs.clickDismiss = on == true
   savePrefs()
   for _, pool in pairs(slots) do
@@ -2795,9 +2781,6 @@ function K.Categories()
   end
   return BB.CATEGORIES
 end
-
--- Whether this client reports buff categories (API 23); without them only Food and Potion (by name) work.
-function K.HasCategories() return type(ShroudGetBuffCategory) == "function" end
 
 function K.GetCategory(key) return kprefs.cats[key] == true end
 

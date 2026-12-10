@@ -129,11 +129,9 @@ local function soundRows(def)
         if field then S.SetPath(def.key, field:GetText()) end
       end },
   }
-  if S.CanPick() then
-    row[#row + 1] = UI.Button{ id = "snd_" .. def.key .. "_choose", text = "Choose...", style = { marginLeft = 4 },
-      tooltip = "Pick a sound file from your Lua folder for " .. def.label:lower(),
-      onClick = function() C.ChooseSound(def.key) end }
-  end
+  row[#row + 1] = UI.Button{ id = "snd_" .. def.key .. "_choose", text = "Choose...", style = { marginLeft = 4 },
+    tooltip = "Pick a sound file from your Lua folder for " .. def.label:lower(),
+    onClick = function() C.ChooseSound(def.key) end }
   row[#row + 1] = UI.Button{ id = "snd_" .. def.key .. "_test", text = "Test", style = { marginLeft = 4 },
     tooltip = "Play " .. def.label:lower(),
     onClick = function() S.Test(def.key) end }
@@ -289,9 +287,8 @@ function C.XPSection()
     } },
     UI.Label{ id = "dd_values_msg", text = "", class = "dim", style = { whiteSpace = "wrap", marginLeft = 32 } },
     UI.Toggle{ id = "dd_include", text = "Include crafted and gathered items", value = T.DailyDetail.GetInclude(),
-      style = { marginLeft = 16 }, enabled = T.Daily.HasResults(),
-      tooltip = T.Daily.HasResults() and "Off: Loot Tracker's Looted list leaves out what you crafted or"
-        .. " gathered (they have their own views)" or "Needs a newer game client (Lua API 18)",
+      style = { marginLeft = 16 },
+      tooltip = "Off: Loot Tracker's Looted list leaves out what you crafted or gathered (they have their own views)",
       onChange = function(_, value) T.DailyDetail.SetInclude(value) end },
   } }
 end
@@ -340,8 +337,6 @@ end
 -- Planner HUD.
 function C.CraftingSection()
   local PL = T.Planner
-  local has = T.Daily.HasResults()
-  local needs = "Needs a newer game client (Lua API 18)"
   local function names(list) local out = {} for i, c in ipairs(list) do out[i] = c[2] end return out end
   return UI.Column{ children = {
     heading("Crafting planner", true),
@@ -350,12 +345,11 @@ function C.CraftingSection()
       .. " Also the menu's hammer button, or /" .. T.commands[1] .. " plan <recipe>.",
       class = "dim", style = { whiteSpace = "wrap", marginTop = 6 } },
     UI.Row{ style = { marginTop = 4 }, children = {
-      UI.Button{ id = "pl_open", text = "Open the crafting planner", enabled = has,
-        tooltip = has and ("Opens the planner (it shares a window with the Docs and Map overlays;"
-          .. " or /" .. T.commands[1] .. " plan)") or needs,
+      UI.Button{ id = "pl_open", text = "Open the crafting planner",
+        tooltip = "Opens the planner (or /" .. T.commands[1] .. " plan)",
         onClick = function() PL.Open() end },
     } },
-    UI.Toggle{ id = "pl_prices", text = "Market prices (SotANET)", value = PL.GetPrices(), enabled = has,
+    UI.Toggle{ id = "pl_prices", text = "Market prices (SotANET)", value = PL.GetPrices(),
       tooltip = "Under the plan: what the shopping list costs, the materials used and what the craft makes, with"
         .. " the profit, at each item's 90-day average sale price from shroudoftheavatar.net (player-uploaded"
         .. " receipts). Sends item names to that site. Also switch Internet on for Toolbox in the add-on manager.",
@@ -363,7 +357,7 @@ function C.CraftingSection()
     heading(PL.HUD_NAME),
     UI.Label{ text = "A small strip to follow the plan with the planner closed: the shopping list while you gather,"
       .. " then the build order as you craft.", class = "dim", style = { whiteSpace = "wrap", marginTop = 6 } },
-    UI.Toggle{ id = "pl_hud_show", text = "Show the " .. PL.HUD_NAME, value = PL.GetHud(), enabled = has,
+    UI.Toggle{ id = "pl_hud_show", text = "Show the " .. PL.HUD_NAME, value = PL.GetHud(),
       tooltip = "Also the planner's button, or /" .. T.commands[1] .. " plan hud",
       onChange = function(_, on) PL.SetHud(on == true) end },
     dropdownRow("Open it on", { id = "pl_hud_start", choices = names(PL.HUD_STARTS),
@@ -420,15 +414,12 @@ function C.BuffBarSection()
         .. " is open, so you can place it.",
       onChange = function(_, v) B.SetCombatOnly(v) end },
     UI.Toggle{ id = "buff_replace", text = "Replace the game's buff bar", value = B.GetReplace(),
-      enabled = B.CanReplace(), style = { marginLeft = 16 },
-      tooltip = B.CanReplace() and "Hides the game's own buff bar while this one (or the buff block) is showing"
-        or "Needs a newer game client (Lua API 16)",
+      style = { marginLeft = 16 },
+      tooltip = "Hides the game's own buff bar while this one (or the buff block) is showing",
       onChange = function(_, v) C.OnReplace(v) end },
     UI.Toggle{ id = "buff_dismiss", text = "Click a buff to dismiss it", value = B.GetClickDismiss(),
-      enabled = B.CanDismiss(), style = { marginLeft = 16 },
-      tooltip = B.CanDismiss() and "Like the game's right-click Dismiss; only buffs the game lets you dismiss"
-        .. " (on the buff block too)"
-        or "Needs a newer game client (Lua API 16)",
+      style = { marginLeft = 16 },
+      tooltip = "Like the game's right-click Dismiss; only buffs the game lets you dismiss (on the buff block too)",
       onChange = function(_, v) C.OnDismiss(v) end },
     slider("buff_size", "Icon size", B.SIZE_MIN, B.SIZE_MAX, 1, B.GetSize(),
       "Buff icon size in pixels (the consumables and equipment bars use it too)", function(n) B.SetSize(n) end),
@@ -537,8 +528,7 @@ function C.CategoryToggles(prefix, title, get, set)
   local K = T.Consumables
   local children = {
     UI.Label{ text = title, class = "text", style = { marginTop = 6 },
-      tooltip = K.HasCategories() and "The game sorts every buff into one of these"
-        or "This game client has no buff categories (Lua API 23)" },
+      tooltip = "The game sorts every buff into one of these" },
   }
   for _, key in ipairs(K.Categories()) do
     children[#children + 1] = UI.Toggle{ id = prefix .. key, text = key, value = get(key),
@@ -569,13 +559,12 @@ function C.VitalsSection()
         .. " Settings, General, Bar style)",
       onChange = function(_, v) T.Window.SetLook(v) end }),
     UI.Toggle{ id = "vitals_replace", text = "Replace the game's health bars", value = V.GetReplace(),
-      enabled = V.CanReplace(),
-      tooltip = V.CanReplace() and "Hides the health, focus and Vigor bars on the game's player frame while these"
-        .. " show (the name and buffs there stay)" or "Needs a newer game client (Lua API 28)",
+      tooltip = "Hides the health, focus and Vigor bars on the game's player frame while these show (the name and"
+        .. " buffs there stay)",
       onChange = function(_, v) V.SetReplace(v) end },
-    UI.Toggle{ id = "vitals_vigor", text = "Show Vigor", value = V.GetShowVigor(), enabled = V.HasVigor(),
-      tooltip = V.HasVigor() and "A gold Vigor bar under focus (hover it for the regen and crit bonuses);"
-        .. " it hides below the level where Vigor applies" or "Needs a newer game client (Lua API 20)",
+    UI.Toggle{ id = "vitals_vigor", text = "Show Vigor", value = V.GetShowVigor(),
+      tooltip = "A gold Vigor bar under focus (hover it for the regen and crit bonuses); it hides below the level"
+        .. " where Vigor applies",
       onChange = function(_, v) V.SetShowVigor(v) end },
     dropdownRow("Number background", { id = "vitals_bg", choices = V.BackgroundNames(), value = V.GetBackground(),
       tooltip = "A dark or light panel behind the numbers, in your UI theme's colours",
@@ -1049,14 +1038,10 @@ function C.MapSection()
       tooltip = "The compass direction and degrees (0 north, 90 east)",
       onChange = function(_, v) loc.SetFacing(v) end },
     UI.Toggle{ id = "loc_needle", text = "An arrow turning as you do", value = loc.GetNeedle(),
-      enabled = loc.HasNeedle(),
-      tooltip = loc.HasNeedle() and "Before the facing line: points the way you face, as on a map with north up"
-        or "Needs a newer game client (Lua API 38)",
+      tooltip = "Before the facing line: points the way you face, as on a map with north up",
       onChange = function(_, v) loc.SetNeedle(v) end },
     UI.Toggle{ id = "loc_water", text = "Fishable water in this scene", value = loc.GetWater(),
-      enabled = loc.HasWater(),
-      tooltip = loc.HasWater() and "The kinds of water you can fish in here (salt, fresh...): what to expect"
-        .. " on your line" or "Needs a newer game client (Lua API 32)",
+      tooltip = "The kinds of water you can fish in here (salt, fresh...): what to expect on your line",
       onChange = function(_, v) loc.SetWater(v) end },
     shadeSlider("loc_shade", loc.GetShade(), "the location strip", function(n) loc.SetShade(n) end),
     UI.Toggle{ id = "loc_pin", text = "Map overlays button", value = loc.GetPin(),
@@ -1070,9 +1055,8 @@ function C.MapSection()
     C.OverlayRows(),
     heading("Loot Tracker runs"),
     UI.Toggle{ id = "dd_markers", text = "Show runs on the map", value = T.DailyDetail.GetMarkers(),
-      enabled = T.DailyDetail.HasMarkers(),
-      tooltip = T.DailyDetail.HasMarkers() and "A flag on your map and minimap where each Loot Tracker run was played"
-        .. " most, in its scene; hover it for what the run brought in" or "Needs a newer game client (Lua API 30)",
+      tooltip = "A flag on your map and minimap where each Loot Tracker run was played most, in its scene; hover it"
+        .. " for what the run brought in",
       onChange = function(_, value) T.DailyDetail.SetMarkers(value) end },
   }
   return UI.Column{ children = children }
@@ -1086,9 +1070,7 @@ function C.OverlayRows()
     heading("Map overlays"),
     UI.Label{ text = "Sets of places you mark in a scene, one set on its map at a time: one for loot, one for"
       .. " gathering... Each scene has its own: up to " .. OV.MAX .. ", " .. OV.SCENE_MAX .. " places each. Make"
-      .. " them, mark and pick the one shown in the Map overlays window (also the pin on the location strip)."
-      .. (OV.HasMarkers() and "" or " Your game client can't show them on the map yet (Lua API 30): Compass points"
-        .. " you to a place."),
+      .. " them, mark and pick the one shown in the Map overlays window (also the pin on the location strip).",
       class = "dim", style = { whiteSpace = "wrap", marginTop = 6 } },
     UI.Row{ style = { marginTop = 4 }, children = {
       UI.Button{ id = "ov_window", text = "Open the Map overlays window",
@@ -1096,9 +1078,9 @@ function C.OverlayRows()
           .. T.commands[1] .. " overlay window)", onClick = function() T.Overlays.ToggleWindow() end },
     } },
     UI.Toggle{ id = "ov_death", text = "Show your last death on the map", value = T.Location.GetDeath(),
-      enabled = OV.HasMarkers(), style = { marginTop = 4 },
-      tooltip = OV.HasMarkers() and ("A magenta diamond where you last died, in its scene, beside any overlay (/"
-        .. T.commands[1] .. " death compass points you back)") or "Needs a newer game client (Lua API 30)",
+      style = { marginTop = 4 },
+      tooltip = "A magenta diamond where you last died, in its scene, beside any overlay (/" .. T.commands[1]
+        .. " death compass points you back)",
       onChange = function(_, v) T.Location.SetDeath(v) end },
     UI.Toggle{ id = "ov_auto_new", text = "Auto map adventure areas", value = T.Location.GetAutoNew(),
       style = { marginTop = 4 },
@@ -1459,13 +1441,11 @@ function C.EffectSoundRows()
     } },
     UI.Label{ id = "fx_msg", text = "", class = "dim", style = { whiteSpace = "wrap" } },
   }
-  if T.Sounds.CanPick() then             -- API 33: the game's file list, under the path's row
-    table.insert(rows, 4, UI.Row{ style = { alignItems = "center", marginTop = 2 }, children = {
-      UI.Button{ id = "fx_choose", text = "Choose a file...", style = { flexGrow = 1, flexShrink = 1 },
-        tooltip = "Pick the sound from your Lua folder in the game's file list, for the effect and time picked above",
-        onClick = function() C.ChooseEffectSound() end },
-    } })
-  end
+  table.insert(rows, 4, UI.Row{ style = { alignItems = "center", marginTop = 2 }, children = {   -- the file list
+    UI.Button{ id = "fx_choose", text = "Choose a file...", style = { flexGrow = 1, flexShrink = 1 },
+      tooltip = "Pick the sound from your Lua folder in the game's file list, for the effect and time picked above",
+      onClick = function() C.ChooseEffectSound() end },
+  } })
   return UI.Column{ style = { marginTop = 6 }, children = rows }
 end
 
@@ -2380,13 +2360,9 @@ function C.ThresholdLabels()
 end
 
 -- The buff bar's API 16 options: refused on an older client, so put the box back.
-function C.OnReplace(value)
-  if not T.BuffBar.SetReplace(value == true) then setValue("buff_replace", T.BuffBar.GetReplace()) end
-end
+function C.OnReplace(value) T.BuffBar.SetReplace(value == true) end
 
-function C.OnDismiss(value)
-  if not T.BuffBar.SetClickDismiss(value == true) then setValue("buff_dismiss", T.BuffBar.GetClickDismiss()) end
-end
+function C.OnDismiss(value) T.BuffBar.SetClickDismiss(value == true) end
 
 function C.OnShowCombatDetail(value)
   if not T.Combat.Detail.SetOpen(value == true) then setValue("combat_detail", T.Combat.Detail.IsOpen()) end
@@ -2496,12 +2472,12 @@ function C.Sync()
     setEnabled(id, buffsOn)
   end
   setEnabled("buff_flash", buffsOn or T.BuffBlock.GetShow())          -- the buff block flashes too
-  setEnabled("buff_replace", (buffsOn or T.BuffBlock.GetShow()) and B.CanReplace())
+  setEnabled("buff_replace", buffsOn or T.BuffBlock.GetShow())
   for _, key in ipairs(T.Consumables.Categories()) do
     setValue("buff_cat_" .. key, B.GetGroupCategory(key))
-    setEnabled("buff_cat_" .. key, buffsOn and T.Consumables.HasCategories())
+    setEnabled("buff_cat_" .. key, buffsOn)
   end
-  setEnabled("buff_dismiss", (buffsOn or T.BuffBlock.GetShow()) and B.CanDismiss())
+  setEnabled("buff_dismiss", buffsOn or T.BuffBlock.GetShow())
   -- the buff block
   local MB = T.BuffBlock
   setValue("show_buffblock", MB.GetShow())
@@ -2518,7 +2494,7 @@ function C.Sync()
   setEnabled("cons_max", K.GetShow())
   for _, key in ipairs(K.Categories()) do
     setValue("cons_cat_" .. key, K.GetCategory(key))
-    setEnabled("cons_cat_" .. key, K.GetShow() and (K.HasCategories() or key == "Food" or key == "Potion"))
+    setEnabled("cons_cat_" .. key, K.GetShow())
   end
   local left = K.Exclude()
   setText("cons_exclude", "Left out by name: " .. (#left > 0 and table.concat(left, ", ") or "none"))
@@ -2544,7 +2520,7 @@ function C.Sync()
                         "vitals_flash", "vitals_flash_below", "vitals_flash_test" }) do
     setEnabled(id, vitalsOn)
   end
-  setEnabled("vitals_vigor", vitalsOn and V.HasVigor())
+  setEnabled("vitals_vigor", vitalsOn)
   setValue("notify_compact", T.Notify.GetCompact())
   -- Combat
   local combatOn = M.IsShown()
@@ -2654,7 +2630,7 @@ function C.Sync()
   setValue("loc_show", T.Location.GetShow())
   setValue("loc_facing", T.Location.GetFacing())
   setValue("loc_needle", T.Location.GetNeedle())
-  setEnabled("loc_needle", T.Location.HasNeedle() and T.Location.GetShow() and T.Location.GetFacing())
+  setEnabled("loc_needle", T.Location.GetShow() and T.Location.GetFacing())
   setEnabled("loc_facing", T.Location.GetShow())
   setValue("loc_water", T.Location.GetWater())
   setValue("loc_pin", T.Location.GetPin())
@@ -2662,7 +2638,7 @@ function C.Sync()
   setEnabled("loc_overlay", T.Location.GetShow())
   setValue("ov_death", T.Location.GetDeath())
   setValue("ov_auto_new", T.Location.GetAutoNew())
-  setEnabled("loc_water", T.Location.GetShow() and T.Location.HasWater())
+  setEnabled("loc_water", T.Location.GetShow())
   sliderValue("loc_shade", T.Location.GetShade())
   setEnabled("loc_shade", T.Location.GetShow())
   sliderValue("xp_shade", T.Compact.GetShade())

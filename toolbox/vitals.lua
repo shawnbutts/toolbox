@@ -126,7 +126,6 @@ function V.FormatVigor(v)
   return fill, math.floor(v.percent) .. "%", tip
 end
 
-function V.HasVigor() return type(ShroudGetVigor) == "function" end
 
 -- From ShroudOnVigorChanged (core.lua), and the periodic re-read.
 function V.OnVigorChanged(v)
@@ -136,11 +135,6 @@ function V.OnVigorChanged(v)
 end
 
 local function readVigorNow()
-  if not V.HasVigor() then
-    if vigor then V.OnVigorChanged(nil) end
-    lastVigorRead = T.Now()
-    return
-  end
   local ok, v = pcall(ShroudGetVigor)
   V.OnVigorChanged(ok and v or nil)
 end
@@ -362,14 +356,13 @@ end
 -- sets. The game takes the hide back when Toolbox reloads or stops, and nothing is saved: applied again from every
 -- tick while wanted, as the buff bar's is.
 local stockHidden = false
-function V.CanReplace() return type(ShroudSetPlayerVitalBarsVisible) == "function" end
 function V.GetReplace() return prefs.replaceStock == true end
 
 local function applyStock()
-  if not V.CanReplace() then return end
   local want = prefs.replaceStock == true and prefs.show == true and content ~= nil and T.Hud.PartOnScreen("vitals")
   if want then
-    local visible = type(ShroudIsPlayerVitalBarsVisible) == "function" and ShroudIsPlayerVitalBarsVisible()
+    local okV, visible = pcall(ShroudIsPlayerVitalBarsVisible)
+    visible = okV and visible
     if not stockHidden or visible == true then
       pcall(ShroudSetPlayerVitalBarsVisible, false)
       stockHidden = true
@@ -381,7 +374,6 @@ local function applyStock()
 end
 
 function V.SetReplace(on)
-  if not V.CanReplace() then return false end
   prefs.replaceStock = on == true
   T.Save("vitals", prefs)
   applyStock()
@@ -477,15 +469,12 @@ function V.DebugLines()
   local lines = {}
   for _, bar in ipairs(V.BARS) do
     if bar.vigor then
-      local raw = nil
-      if V.HasVigor() then
-        local ok, v = pcall(ShroudGetVigor)
-        raw = ok and v or nil
-      end
+      local ok, v = pcall(ShroudGetVigor)
+      local raw = ok and v or nil
       local fill, text = V.FormatVigor(vigor)
       lines[#lines + 1] = string.format("Vigor: ShroudGetVigor %s; vigor %s, percent %s, max %s, rested %s; "
         .. "bonuses health %s, focus %s, crit %s; showing \"%s\", fill %.2f, setting %s",
-        V.HasVigor() and type(raw) or "missing (needs API 20)", tostring(T.Field(raw, "vigor")),
+        type(raw), tostring(T.Field(raw, "vigor")),
         tostring(T.Field(raw, "percent")), tostring(T.Field(raw, "max")), tostring(T.Field(raw, "rested")),
         tostring(T.Field(raw, "healthRegenBonus")), tostring(T.Field(raw, "focusRegenBonus")),
         tostring(T.Field(raw, "critBonus")), text, fill, prefs.vigor ~= false and "on" or "off")

@@ -247,7 +247,7 @@ return function(t)
     t.ok(H.logged("On now: Call to Arms: Just Begun"), table.concat(H.logs(), "\n"))
   end)
 
-  t.test("world events: off, no clock, an older client; /toolbox events says what's on and next", function()
+  t.test("world events: off, no clock; /toolbox events says what's on and next", function()
     H.boot()
     H.S.clock = NOW
     H.S.calendar = { status = "ready", rows = { calRow{ key = "cta:a", title = "Defend the Keep", inMin = 10 },
@@ -268,11 +268,6 @@ return function(t)
     H.callback("ShroudOnCalendarChanged")
     t.ok(H.logged("On now: Call to Arms: Third"), "without a clock: what's on now")
     H.S.noClock = nil
-    H.S.noCalendar = true
-    H.reload()
-    H.clearLogs()
-    H.chat("/tbx events")
-    t.ok(H.logged("needs a newer game client"), H.lastLog())
   end)
 
   t.test("a compact Notifications window: switched with what it shows kept; saved", function()

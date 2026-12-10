@@ -625,16 +625,6 @@ return function(t)
     t.eq(Toolbox.Config.PageOf("pl_open"), "crafting", "not on XP & Loot any more")
   end)
 
-  t.test("an older client: no recipe calls, so no planner", function()
-    H.boot()
-    H.S.noCrafting = true
-    H.reload()
-    H.clearLogs()
-    H.chat("/tbx plan")
-    t.ok(H.logged("no recipe calls for add%-ons"), H.lastLog())
-    t.no(win())
-    H.S.noCrafting = nil
-  end)
 
   -- API 50 and 55 (the QA preview, 2026-10-27; owner: "update the existing stuff to the new APIs"). `api` for the
   -- whole test, put back after it whatever happens.

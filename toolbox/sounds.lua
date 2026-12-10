@@ -7,22 +7,15 @@
 -- Paths are relative to the Lua root (ShroudLuaPath is the Lua folder in game).
 -- The first that loads is used; if none do, the sound stays silent.
 --
--- ShroudLoadSound is asynchronous and "true" only means the request was accepted, so a
--- candidate counts as loaded when a new clip shows up in ShroudListSound(); after
--- LOAD_TIMEOUT seconds the next candidate is tried. Clip ids are positions in that list
--- (and ShroudListSoundReset clears it), so the clip's name is remembered and looked up
--- just before playing.
---
--- From API 34 (our request 22) ShroudLoadSoundHandle gives the clip's id at the call, refuses a missing file at once,
--- and tells two files of one name apart; ShroudGetSoundState says when it is ready or failed. Used when present
--- (S.Handles()); the name matching above stays for older clients.
+-- ShroudLoadSoundHandle (API 34, our request 22) gives the clip's id at the call, refuses a missing file at once, and
+-- tells two files of one name apart; ShroudGetSoundState says when it is ready or failed (then the next candidate is
+-- tried). A clip cleared by ShroudListSoundReset (any add-on's) is loaded again at its next play.
 
 local T = Toolbox
 local S = {}
 Toolbox.Sounds = S
 
-S.LOAD_TIMEOUT = 2          -- seconds to wait for a candidate to appear (local files load fast)
-S.HANDLE_TIMEOUT = 20       -- with a handle (API 34) the game says when a load failed: this is only a backstop
+S.HANDLE_TIMEOUT = 20       -- the game says when a load failed: this is only a backstop
 -- A sound none of whose files loaded is tried again when it's wanted (Test, an alert), at most every S.RETRY_GAP s: on
 -- a fresh install every sound stayed silent until /lua reload, owner 2026-10-20; the cause unknown: a first start
 -- before the files or the game's audio were ready, perhaps.
@@ -49,7 +42,7 @@ S.DEFS = {
   { key = "craft_done", file = "craft_done.ogg", label = "Crafting plan done" },   -- the Crafting Planner HUD
 }
 
--- state[key] = { candidates = {...}, at = index, since = t, before = n, clip = name|nil,
+-- state[key] = { candidates = {...}, at = index, since = t, id = the handle, clip = name|nil,
 --               path = path|nil, status = "loading"|"ready"|"missing" }
 local state = {}
 local prefs = { v = S.VOLUME_FORMAT, volume = S.VOLUME_DEFAULT, paths = {}, levels = {}, base = S.LEVEL_NEW }
@@ -62,10 +55,6 @@ local function listSounds()
   local out = {}
   for i, v in ipairs(raw) do out[i] = type(v) == "string" and v or "" end
   return out
-end
-
-function S.Handles()
-  return type(ShroudLoadSoundHandle) == "function" and type(ShroudGetSoundState) == "function"
 end
 
 local function audioType(path)
@@ -98,22 +87,15 @@ local function candidates(def)
   return list
 end
 
--- Asks the game to load one candidate; true when it took the request. A handle (API 34) is kept in st.id.
+-- Asks the game to load one candidate; true when it took the request. The handle is kept in st.id.
 local function startOne(st, path)
   st.log = st.log or {}
   st.id = nil
-  if S.Handles() then
-    local ok, id, reason = pcall(ShroudLoadSoundHandle, path, audioType(path))
-    st.log[#st.log + 1] = path .. " -> " .. (ok and (type(id) == "number" and ("id " .. id) or tostring(reason))
-      or ("error " .. tostring(id)))
-    if ok and type(id) == "number" then st.id = id end
-    return st.id ~= nil
-  end
-  st.before = #listSounds()
-  local ok, accepted = pcall(ShroudLoadSound, path, audioType(path))
-  -- What the game said about each path (docs: true = "the path exists inside the addon folder").
-  st.log[#st.log + 1] = path .. " -> " .. (ok and tostring(accepted) or ("error " .. tostring(accepted)))
-  return ok and accepted == true
+  local ok, id, reason = pcall(ShroudLoadSoundHandle, path, audioType(path))
+  st.log[#st.log + 1] = path .. " -> " .. (ok and (type(id) == "number" and ("id " .. id) or tostring(reason))
+    or ("error " .. tostring(id)))
+  if ok and type(id) == "number" then st.id = id end
+  return st.id ~= nil
 end
 
 -- Starts loading candidate number st.at (or gives up).
@@ -144,32 +126,13 @@ end
 -- Checks pending loads (from Toolbox.Tick, once a second).
 local function poll(def)
   local st = state[def.key]
-  if st and st.status == "loading" and st.id then           -- a handle (API 34): the game says
+  if st and st.status == "loading" and st.id then
     local ok, now = pcall(ShroudGetSoundState, st.id)
     if ok and now == "ready" then
       st.status, st.path = "ready", st.candidates[st.at]
       st.clip = listSounds()[st.id]
     elseif not ok or now == "failed" or now == "none" or T.Now() - st.since >= S.HANDLE_TIMEOUT then
       st.log[#st.log + 1] = "    id " .. st.id .. ": " .. tostring(now)
-      st.at = st.at + 1
-      tryNext(st)
-    end
-  elseif st and st.status == "loading" then
-    local list = listSounds()
-    local stem = def.file:gsub("%.%w+$", "")
-    -- `= nil` matters: in game, a bare `local found` here seemed to keep a table from an earlier
-    -- use of the slot (both sounds "ready" with the same table as their clip, the list empty).
-    local found = nil
-    for i = st.before + 1, #list do
-      if type(list[i]) == "string" and list[i]:find(stem, 1, true) then found = list[i] end
-    end
-    for i = st.before + 1, #list do         -- the exact name first: "heal" isn't "heal on" (effect sounds)
-      if list[i] == stem then found = list[i] end
-    end
-    if not found and #list == st.before + 1 and list[#list] ~= "" then found = list[#list] end   -- name didn't say
-    if type(found) == "string" and found ~= "" then
-      st.status, st.clip, st.path = "ready", found, st.candidates[st.at]
-    elseif T.Now() - st.since >= S.LOAD_TIMEOUT then
       st.at = st.at + 1
       tryNext(st)
     end
@@ -257,10 +220,7 @@ S.PICK_REASONS = {
   tooOften = "too often; wait a few seconds",
 }
 
-function S.CanPick() return type(ShroudPickFile) == "function" end
-
 function S.Pick(title, done)
-  if not S.CanPick() then return false, "this game client can't show a file list (Lua API 33): type the path" end
   local called, opened, reason = pcall(ShroudPickFile, "sound", function(path)
     if path == nil then return end                  -- the player closed the list
     local ok, err = pcall(function() done(S.CleanPath(path)) end)
@@ -269,27 +229,6 @@ function S.Pick(title, done)
   if not called then return false, "the game raised an error" end
   if opened ~= true then return false, S.PICK_REASONS[reason] or tostring(reason) end
   return true
-end
-
--- The name the game gives a file's clip: its base name without the extension (any case, to be safe).
-local function clipName(file) return (file:match("([^/]+)$") or file):gsub("%.%w+$", ""):lower() end
-
--- Whether another sound's clip would have the same name as `path`'s: the game lists clips by base name only, so
--- two would play one recording (review 25). Returns the other's path or file, or nil. A file that couldn't be
--- loaded ("missing") has no clip and holds no name: a corrected path for it is fine (review 26).
-local function sameName(path)
-  if S.Handles() then return nil end      -- API 34: a handle tells them apart
-  local name = clipName(path)
-  for other, def in pairs(files) do
-    local st = state[def.key]
-    if other ~= path and clipName(other) == name and not (st and st.status == "missing") then return other end
-  end
-  for _, def in ipairs(S.DEFS) do
-    if clipName(def.file) == name or clipName("toolbox_" .. def.file) == name then return def.file end
-    local own = prefs.paths[def.key]
-    if type(own) == "string" and own ~= "" and clipName(own) == name then return own end
-  end
-  return nil
 end
 
 -- How many player files hold a clip or may still get one (not "missing").
@@ -306,21 +245,13 @@ local function tooMany()
   return "Too many sound files loaded this session (" .. S.FILES_MAX .. "): /lua reload, then try again."
 end
 
-local function nameTaken(path, other)
-  return "Another sound already has a file named like " .. (path:match("([^/]+)$") or path) .. " (" .. other
-    .. "), and the game tells sounds apart by name only: rename this one."
-end
-
 -- Starts loading a player's file (a path from S.CleanPath) for an effect labelled `label`, unless it already is;
--- `again`: try a file that wasn't found once more. Returns true, or false and why (past S.FILES_MAX, or a file
--- whose name another sound already has).
+-- `again`: try a file that wasn't found once more. Returns true, or false and why (past S.FILES_MAX).
 function S.UseFile(path, label, again)
   local def = files[path]
   if def then
     local st = state[def.key]
     if again and st and st.status == "missing" then
-      local other = sameName(path)          -- another file took the name while this one was missing
-      if other then return false, nameTaken(path, other) end
       if filesInUse() >= S.FILES_MAX then return false, tooMany() end
       def.told = false
       startLoading(def)
@@ -328,8 +259,6 @@ function S.UseFile(path, label, again)
     return true
   end
   if filesInUse() >= S.FILES_MAX then return false, tooMany() end
-  local other = sameName(path)
-  if other then return false, nameTaken(path, other) end
   def = { key = "file:" .. path, file = path:match("([^/]+)$") or path, label = label or path, custom = path }
   files[path] = def
   startLoading(def)
@@ -384,23 +313,6 @@ end
 
 -- Plays a sound by key. Returns true when it started, and a table saying what happened:
 -- { reason = "ok" | "notLoaded" | "muted" | "cleared" | "refused", clip, index, channel }.
--- The clip's position in the game's list: the recorded name exactly, else any clip whose name
--- contains the file's base name (loads match that way; in game the exact name went missing).
-local function findClip(st, def)
-  local list = listSounds()
-  for i, name in ipairs(list) do
-    if name == st.clip then return i, name end
-  end
-  local stem = def.file:gsub("%.%w+$", "")
-  for i, name in ipairs(list) do
-    if name == stem then return i, name end
-  end
-  for i, name in ipairs(list) do
-    if type(name) == "string" and name:find(stem, 1, true) then return i, name end
-  end
-  return nil
-end
-
 function S.Play(key, levelKey)
   local st = state[key]
   if st and st.status == "missing" and st.def and T.Now() >= (st.retryAt or 0) then
@@ -413,12 +325,8 @@ function S.Play(key, levelKey)
   local volume = S.EffectiveVolume(key, levelKey)
   if volume <= 0 then return false, { reason = "soundMuted" } end
   local index, name = nil, nil
-  if st.id then                           -- a handle (API 34): its id, while the game still has it
-    local ok, now = pcall(ShroudGetSoundState, st.id)
-    if ok and now == "ready" then index, name = st.id, listSounds()[st.id] end
-  else
-    index, name = findClip(st, defFor(key))
-  end
+  local okS, now = pcall(ShroudGetSoundState, st.id)   -- its id, while the game still has it
+  if okS and now == "ready" then index, name = st.id, listSounds()[st.id] end
   if not index then
     -- Not in the game's list any more (ShroudListSoundReset, from any add-on, clears it):
     -- load it again for next time.

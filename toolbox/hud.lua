@@ -599,9 +599,8 @@ function Hud.Tick()
   end
 end
 
--- The UI's size (API 31's uiWidth / uiHeight), or nil on an older client or a bad reading.
+-- The UI's size (API 31's uiWidth / uiHeight), or nil on a bad reading.
 local function screenSize()
-  if type(ShroudGetScreenInfo) ~= "function" then return nil end
   local ok, info = pcall(ShroudGetScreenInfo)
   if not ok then return nil end
   local sw, sh = T.Field(info, "uiWidth"), T.Field(info, "uiHeight")
@@ -914,10 +913,6 @@ local locWater = { scene = nil, since = -math.huge, at = -math.huge, line = nil 
 -- longest: stepping through moves nothing, owner 2026-10-18)
 local locOv = { key = nil, line = nil, chars = 0 }
 
-function LOC.HasWater()
-  return type(ShroudGetSceneWaterTypes) == "function"
-end
-
 -- A kind as players say it ("Salt water"; an unknown one as the game names it).
 function LOC.WaterName(kind)
   return LOC.WATER_NAMES[kind] or (tostring(kind):gsub("^%l", string.upper) .. " water")
@@ -949,12 +944,10 @@ function LOC.Read()
     x, y, z = nil, nil, nil
   end
   local heading = nil
-  if type(ShroudGetPlayerCompassHeading) == "function" then
-    t0 = T.PerfT()
-    local okH, h = pcall(ShroudGetPlayerCompassHeading)
-    T.PerfAdd("location:compass", t0)
-    if okH and type(h) == "number" and h == h then heading = h end
-  end
+  t0 = T.PerfT()
+  local okH, h = pcall(ShroudGetPlayerCompassHeading)
+  T.PerfAdd("location:compass", t0)
+  if okH and type(h) == "number" and h == h then heading = h end
   return scene, x, y, z, heading
 end
 
@@ -971,12 +964,10 @@ function LOC.FacingText(deg)
   return "Facing " .. LOC.POINTS[math.floor((d + 22.5) / 45) % 8 + 1] .. " (" .. d .. ")"
 end
 
--- The hover text: /loc's line (API 29), else the scene and the position.
+-- The hover text: /loc's line (API 29), else (loading) the scene and the position.
 function LOC.LocLine(scene, x, y, z)
-  if type(ShroudGetLocationText) == "function" then
-    local ok, line = pcall(ShroudGetLocationText)
-    if ok and type(line) == "string" and line ~= "" then return line end
-  end
+  local ok, line = pcall(ShroudGetLocationText)
+  if ok and type(line) == "string" and line ~= "" then return line end
   if not x then return scene end
   return scene .. " (" .. string.format("%.2f, %.2f, %.2f", x, y, z) .. ")"
 end
@@ -991,9 +982,7 @@ local function locStyle()
     paddingRight = 0, whiteSpace = "nowrap" }
 end
 
-LOC.NEEDLE_API = 38
-function LOC.HasNeedle() return type(ShroudLuaApiVersion) == "number" and ShroudLuaApiVersion >= LOC.NEEDLE_API end
-local function needleShown() return locPrefs.facing ~= false and locPrefs.needle ~= false and LOC.HasNeedle() end
+local function needleShown() return locPrefs.facing ~= false and locPrefs.needle ~= false end
 
 function LOC.Wanted() return locPrefs.show == true end
 function LOC.IsShown() return locPrefs.show == true end
@@ -1148,7 +1137,7 @@ end
 -- The water line: the scene's kinds (API 32, with `water` on). The strip refits when the line comes, goes or changes.
 function LOC.UpdateWater(scene)
   local line = locWater.line
-  if not (LOC.HasWater() and locPrefs.water ~= false) then
+  if locPrefs.water == false then
     line = nil
   else
     local now = T.Now()
@@ -1396,8 +1385,7 @@ T.AddCommand("location", "the location strip: your scene, position, facing and i
       return
     end
     T.Print("Location strip: " .. (locPrefs.show and "on" or "off") .. "; facing "
-      .. (LOC.GetFacing() and "shown" or "hidden") .. (LOC.HasNeedle() and ("; arrow " .. (LOC.GetNeedle() and "shown"
-      or "hidden")) or "") .. ".")
+      .. (LOC.GetFacing() and "shown" or "hidden") .. "; arrow " .. (LOC.GetNeedle() and "shown" or "hidden") .. ".")
   end)
 
 -- ---------------------------------------------------------------------------
@@ -1468,7 +1456,6 @@ local ovMarks = { raw = nil, who = nil, version = nil, retryAt = -math.huge, hol
 local ovPvp = { raw = nil, at = -math.huge, scene = false, refusedRaw = nil, told = {} }
 OV.PVP_EVERY = 5
 
-function OV.HasMarkers() return T.DailyDetail.HasMarkers() end
 
 local function knownColor(name)
   for _, c in ipairs(OV.COLORS) do
@@ -2823,8 +2810,7 @@ local deathCheckAt = -math.huge
 function OV.DeathIcon()
   if deathShape then return deathShape end
   deathShape = OV.DEATH_ICON
-  local ok, list = false, nil
-  if type(ShroudListMapMarkerIcons) == "function" then ok, list = pcall(ShroudListMapMarkerIcons) end
+  local ok, list = pcall(ShroudListMapMarkerIcons)
   local offered = {}
   for _, name in ipairs(ok and T.List(list) or {}) do
     if type(name) == "string" then offered[name:lower()] = name end
@@ -2876,7 +2862,7 @@ function OV.OnDeath(isDead)
     T.Print("Couldn't keep where you died: " .. why .. ".")
     return nil
   end
-  if LOC.GetDeath() and OV.HasMarkers() then
+  if LOC.GetDeath() then
     T.Print("Your death is marked on the map (" .. OV.DEATH_LABEL .. "): /" .. T.commands[1]
       .. " death compass points you back.")
   end
@@ -3035,7 +3021,6 @@ end
 function OV.MarkerId(ov, p) return "ov" .. ov.id .. "-" .. p.id end
 
 function OV.Sync()
-  if not OV.HasMarkers() then return end
   local raw = hereRaw()
   if not raw or T.Now() < ovMarks.holdUntil then return end
   local who = T.CharacterName()
@@ -3099,14 +3084,13 @@ local function readPvp()
   return okInfo and T.Field(info, "isPvp") == true
 end
 function OV.MarkersHidden()
-  if not OV.HasMarkers() then return false end
   local raw = hereRaw()
   if not raw then return false end
   if OV.markerFailed == "pvp" and ovPvp.refusedRaw == raw then return true end
   local now = T.Now()
   if ovPvp.raw ~= raw or now - ovPvp.at >= OV.PVP_EVERY then
     ovPvp.raw, ovPvp.at = raw, now
-    ovPvp.scene = type(ShroudGetSceneInfo) == "function" and readPvp() or false
+    ovPvp.scene = readPvp()
   end
   return ovPvp.scene
 end
@@ -3130,8 +3114,8 @@ end
 function OV.DebugLines()
   local out = {}
   local raw = hereRaw()
-  out[#out + 1] = "Scene: " .. tostring(raw) .. "; map markers " .. (OV.HasMarkers() and "available" or "MISSING")
-    .. "; last refusal: " .. tostring(OV.markerFailed) .. "; PvP area: " .. tostring(readPvp())
+  out[#out + 1] = "Scene: " .. tostring(raw) .. "; last refusal: " .. tostring(OV.markerFailed) .. "; PvP area: "
+    .. tostring(readPvp())
   local ov = OV.Shown()
   local places = ov and OV.Places(ov) or {}
   out[#out + 1] = "Shown: " .. (ov and (ov.name .. " (" .. #places .. " places, id " .. tostring(ov.id) .. ")")
@@ -3141,7 +3125,6 @@ function OV.DebugLines()
     tostring(ovMarks.raw), tostring(ovMarks.version), tostring(OV.version),
     ovMarks.retryAt > now and string.format("%.0f", ovMarks.retryAt - now) or "0",
     ovMarks.holdUntil > now and string.format("%.1f", ovMarks.holdUntil - now) or "0")
-  if not OV.HasMarkers() then return out end
   ovMarks.raw, ovMarks.retryAt, ovMarks.holdUntil = nil, -math.huge, -math.huge   -- sync now, whatever the state
   local okSync, err = pcall(OV.Sync)
   out[#out + 1] = "Sync now: " .. (okSync and (OV.markerFailed and ("refused (" .. tostring(OV.markerFailed) .. ")")
@@ -3185,7 +3168,6 @@ end
 OV.TITLE_MAX = 60
 local ovTitle = { raw = nil, text = nil, retryAt = -math.huge }
 
-function OV.HasTitle() return type(ShroudSetMapTitle) == "function" end
 
 -- The title for scene `raw`: the shown overlay (with places), the run flags and your last death, or nil.
 function OV.TitleText(raw)
@@ -3202,7 +3184,6 @@ function OV.TitleText(raw)
 end
 
 function OV.SyncTitle()
-  if not (OV.HasTitle() and OV.HasMarkers()) then return end
   local raw = hereRaw()
   if not raw or T.Now() < ovTitle.retryAt or T.Now() < ovMarks.holdUntil then return end
   local text = OV.TitleText(raw)
@@ -3503,7 +3484,6 @@ T.AddCommand("mark", "mark where you stand in this scene's shown map overlay: ma
       return
     end
     T.Print("Marked " .. p.name .. " in " .. ov.name .. ": " .. p.scene .. " " .. T.DailyDetail.LocText(p) .. "."
-      .. (OV.HasMarkers() and "" or " (Your game client can't show it on the map yet; mark compass points you to it.)")
       .. OV.RoomNote())
   end)
 

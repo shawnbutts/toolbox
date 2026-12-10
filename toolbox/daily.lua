@@ -864,10 +864,6 @@ D.itemsVersion = 0
 -- A crafting window is open (ShroudOnCraftingStateChanged; read at start where the client has it).
 D.stationOpen = false
 
--- Whether this client reports crafting and gathering results (API 18). The result callbacks can't be
--- probed, so this goes by the crafting getter the same group added.
-function D.HasResults() return type(ShroudGetCraftingState) == "function" end
-
 local function changed()
   D.unsaved = true
   D.itemsVersion = D.itemsVersion + 1
@@ -902,7 +898,6 @@ end
 
 -- ShroudGetSkills as { key, level } (game objects read by field).
 local function readSkills()
-  if type(ShroudGetSkills) ~= "function" then return nil end
   local ok, list = pcall(ShroudGetSkills)
   if not ok or list == nil then return nil end
   local out = {}
@@ -1008,9 +1003,7 @@ function D.OnItems(items, dropped)
 end
 
 function D.OnCraftResults(results, dropped)
-  local getRecipe = nil
-  if type(ShroudGetRecipe) == "function" then getRecipe = ShroudGetRecipe end
-  if D.day and D.AddCraftResults(D.day, results, getRecipe, dropped) then changed() end
+  if D.day and D.AddCraftResults(D.day, results, ShroudGetRecipe, dropped) then changed() end
 end
 
 function D.OnGatherResults(results, dropped)
@@ -1023,7 +1016,6 @@ end
 
 -- At start: whether a crafting window is already open (a /lua reload at a station).
 function D.ReadCraftingState()
-  if not D.HasResults() then return end
   local ok, state = pcall(ShroudGetCraftingState)
   if ok then D.OnCraftingState(state) end
 end
@@ -1525,9 +1517,6 @@ end
 local function number(v) if type(v) == "number" then return v end return nil end
 
 function D.RecipeLines(text)
-  if type(ShroudGetKnownRecipes) ~= "function" or type(ShroudGetRecipe) ~= "function" then
-    return { "This game client has no recipe calls for add-ons (they need Lua API 18)." }
-  end
   local ok, book = pcall(ShroudGetKnownRecipes)
   local known = ok and T.List(book) or {}
   if #known == 0 then return { "No known recipes yet (the recipe book may still be loading)." } end
@@ -2204,10 +2193,10 @@ end
 -- Before a plan is worked out again: its recipes read fresh, for their counts.
 local function plStartRefresh() plFresh = {} end
 
--- Works the plan out again (nil without a recipe or a game client with the recipe calls).
+-- Works the plan out again (nil without a recipe).
 function PL.Plan()
   local id = plRecipeId()
-  if not id or type(ShroudGetRecipe) ~= "function" or not plRecipe(id) then return nil end
+  if not id or not plRecipe(id) then return nil end
   return PL.Expand(id, PL.Remaining(), {
     recipe = plRecipe, makers = plMakers,
     makes = type(plPrefs.makes) == "table" and plPrefs.makes or {},
@@ -2914,7 +2903,7 @@ function PL.PerfRunning() return plPerf ~= nil end
 function PL.PerfStart(clock)
   if plPerf then return false, "Already timing the crafting planner's calls: the lines come in chat." end
   if not clock then return false, "This game client doesn't let add-ons time anything (no os.clock)." end
-  if not plRecipeId() or type(ShroudGetRecipe) ~= "function" then
+  if not plRecipeId() then
     return false, "Plan a recipe in the crafting planner first (some I'll craft ticked): the timing"
       .. " uses its recipes and ingredients."
   end
@@ -3177,10 +3166,6 @@ function PL.Open(text)
     plWin:Hide()
     return false
   end
-  if type(ShroudGetRecipe) ~= "function" or type(ShroudGetKnownRecipes) ~= "function" then
-    T.Print("This game client has no recipe calls for add-ons (the planner needs Lua API 18; material choices 37).")
-    return false
-  end
   D.TraceStart()
   D.TraceMark("opening the planner")
   if not plWin then
@@ -3422,10 +3407,6 @@ function FA.Tick()
 end
 
 function FA.Start(seconds)
-  if type(ShroudGetKindUnderMouse) ~= "function" then
-    T.Print("This game client can't read what's under the mouse.")
-    return false
-  end
   if probe then FA.Stop(true) end
   local s = math.max(5, math.min(FA.MAX_SECONDS, math.floor(seconds or FA.SECONDS)))
   probe = { untilAt = T.Now() + s, last = nil, list = {} }
@@ -4118,9 +4099,6 @@ function FA.Open()
     return false
   end
   if not faWin then
-    if not (type(ShroudLuaApiVersion) == "number" and ShroudLuaApiVersion >= 41) then
-      T.TakeSharedWindow("farm", faDrop)               -- an older client: the shared 8th window
-    end
     local ok, err = pcall(T.BuildOrDrop, faBuild)
     if not ok then
       faDrop()

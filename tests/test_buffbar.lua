@@ -461,17 +461,6 @@ return function(t)
     t.eq(path, "my sounds/ding.ogg", "Set uses the typed path")
   end)
 
-  t.test("sounds: a request that is accepted but never loads times out to the next place", function()
-    H.boot()
-    H.S.acceptMissing = true                       -- the game accepts paths it can't load
-    H.S.files["toolbox/buff_expiring.ogg"] = true
-    H.reload()
-    t.eq(Toolbox.Sounds.Status("buff_expiring"), "loading")
-    H.advance(2 * Toolbox.Sounds.LOAD_TIMEOUT + 2)            -- the loose .ogg, then the .wav, time out
-    local status, path = Toolbox.Sounds.Status("buff_expiring")
-    t.eq(status, "ready")
-    t.eq(path, "toolbox/buff_expiring.ogg")
-  end)
 
   t.test("sounds: a cleared clip list is reloaded rather than playing the wrong clip", function()
     bootWithSounds()
@@ -964,43 +953,10 @@ return function(t)
       .. "recorded clip toolbox_buff_expiring %(string%)"))
   end)
 
-  t.test("sounds: when the .ogg never loads, the .wav beside it is used", function()
-    H.boot()
-    H.S.acceptMissing = true                          -- the .ogg is accepted but never shows up
-    H.S.files["toolbox_buff_expiring.wav"] = true
-    H.reload()
-    H.advance(Toolbox.Sounds.LOAD_TIMEOUT + 2)
-    local status, path = Toolbox.Sounds.Status("buff_expiring")
-    t.eq(status, "ready")
-    t.eq(path, "toolbox_buff_expiring.wav")
-    t.ok(Toolbox.Sounds.Play("buff_expiring"))
-  end)
 
-  t.test("sounds: never 'ready' without a real clip name", function()
-    H.boot()
-    H.S.acceptMissing = true                          -- nothing ever loads
-    H.reload()
-    H.advance(Toolbox.Sounds.LOAD_TIMEOUT * 5 + 2)
-    t.eq(Toolbox.Sounds.Status("buff_expiring"), "missing")
-    t.eq(Toolbox.Sounds.Status("debuff_landed"), "missing")
-  end)
 
-  t.test("sounds: debug lists every path tried and what the game answered", function()
-    H.boot()
-    H.S.noSoundHandles = true                         -- before API 34: true / false for each path
-    H.S.files["toolbox_buff_expiring.wav"] = true     -- only a replacement, and only as .wav
-    H.reload()
-    H.advance(2 * Toolbox.Sounds.LOAD_TIMEOUT + 2)
-    local status, path = Toolbox.Sounds.Status("buff_expiring")
-    t.eq(status, "ready")
-    t.eq(path, "toolbox_buff_expiring.wav")
-    H.clearLogs()
-    H.chat("/tbx sounds debug")
-    t.ok(H.logged("^    tried toolbox_buff_expiring%.ogg %-> false$"), "paths the game refused")
-    t.ok(H.logged("^    tried toolbox_buff_expiring%.wav %-> true$"), "and the one it accepted")
-  end)
 
-  t.test("sounds with handles (API 34): debug shows the game's reason or the id for each path", function()
+  t.test("sounds: debug shows the game's reason or the id for each path", function()
     H.boot()
     H.S.files["toolbox_buff_expiring.wav"] = true
     H.reload()
@@ -1019,7 +975,7 @@ return function(t)
     H.S.files["toolbox/debuff_landed.ogg"] = true      -- the default
     H.S.files["toolbox_debuff_landed.wav"] = true      -- the player's replacement
     H.reload()
-    H.advance(2 * Toolbox.Sounds.LOAD_TIMEOUT + 2)
+    H.advance(2)
     local _, path = Toolbox.Sounds.Status("debuff_landed")
     t.eq(path, "toolbox_debuff_landed.wav")
   end)
@@ -1184,23 +1140,6 @@ return function(t)
     t.eq(H.S.stockCalls, calls)
   end)
 
-  t.test("an older client: both options refused and disabled in settings", function()
-    H.boot()
-    H.S.noApi16 = true
-    H.reload()
-    H.clearLogs()
-    H.chat("/tbx buffs replace on")
-    t.ok(H.logged("needs Lua API 16"))
-    t.no(Toolbox.BuffBar.GetReplace())
-    H.chat("/tbx buffs dismiss on")
-    t.no(Toolbox.BuffBar.GetClickDismiss())
-    H.chat("/tbx config")
-    t.eq(H.config():Find("buff_replace").enabled, false)
-    t.eq(H.config():Find("buff_dismiss").enabled, false)
-    H.chat("/tbx buffs")                               -- even with the bar on: the client can't
-    t.eq(H.config():Find("buff_replace").enabled, false)
-    t.no(pcall(H.change, "toolbox_config", "buff_replace", true), "greyed out: can't be ticked")
-  end)
 
   t.test("the settings toggles follow the commands", function()
     H.boot()
@@ -1822,14 +1761,6 @@ return function(t)
     t.ok(Toolbox.BuffBar.GetGroupCategory("Blessing"), "kept across a reload")
   end)
 
-  t.test("category grouping is greyed out on a client without categories", function()
-    H.boot()
-    H.S.noCategories = true
-    H.reload()
-    H.chat("/tbx buffs")
-    H.chat("/tbx config")
-    t.eq(H.config():Find("buff_cat_Blessing").enabled, false)
-  end)
 
   -- seconds left near the end ------------------------------------------------------------
 

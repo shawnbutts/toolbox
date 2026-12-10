@@ -158,12 +158,10 @@ function DD.RunSpot(r)
   return p
 end
 
--- A position as /loc writes it ("(123.45, 8.2, -90.12)"; pasted in chat it becomes a link), on API 29.
+-- A position as /loc writes it ("(123.45, 8.2, -90.12)"; pasted in chat it becomes a link).
 function DD.LocText(p)
-  if type(ShroudFormatLocation) == "function" then
-    local ok, loc = pcall(ShroudFormatLocation, p.x, p.y, p.z)
-    if ok and type(loc) == "string" and loc ~= "" then return loc end
-  end
+  local ok, loc = pcall(ShroudFormatLocation, p.x, p.y, p.z)
+  if ok and type(loc) == "string" and loc ~= "" then return loc end
   return string.format("(%d, %d, %d)", math.floor(p.x + 0.5), math.floor(p.y + 0.5), math.floor(p.z + 0.5))
 end
 
@@ -208,11 +206,6 @@ DD.MARKER_COLOR = "#e8c060"             -- the game takes #rgb only (no theme to
 DD.MARKER_RETRY = 30
 local markers = { raw = nil, who = nil, version = nil, on = nil, retryAt = -math.huge, count = 0 }
 
-function DD.HasMarkers()
-  return type(ShroudSetMapMarker) == "function" and type(ShroudGetMapMarkers) == "function"
-    and type(ShroudRemoveMapMarker) == "function"
-end
-
 -- A run's marker id ("run-2026-10-12-1432"; [A-Za-z0-9_.-], at most 32), or "run-<n>" for one without a time.
 function DD.MarkerId(r, i)
   local id = "run-" .. tostring(r.date or "") .. "-" .. tostring(r.at or ""):gsub(":", "")
@@ -240,7 +233,6 @@ local function markerOptions(r)
 end
 
 function DD.SyncMarkers()
-  if not DD.HasMarkers() then return end
   local okRaw, raw = pcall(T.SceneRaw)
   if not okRaw or type(raw) ~= "string" or raw == "" then return end
   local who, version, on = T.CharacterName(), T.Daily.runsVersion, DD.GetMarkers()
@@ -317,7 +309,7 @@ function DD.RunTooltip(r)
   local p = DD.RunSpot(r)
   if p then
     lines[#lines + 1] = "Played most around " .. DD.LocText(p) .. (p.scene ~= "" and (" in " .. p.scene) or "")
-      .. (DD.HasMarkers() and DD.GetMarkers() and ". A flag marks it on your map there; Compass points you to it."
+      .. (DD.GetMarkers() and ". A flag marks it on your map there; Compass points you to it."
         or ". Compass points you to it.")
   end
   if type(r.value) == "number" then
@@ -586,18 +578,15 @@ local function fillRuns()
   T.SetVisible(el.more, totals ~= "")
 end
 
--- The view in use: the saved one, or Looted where the client has no crafting results.
-function DD.View()
-  if not T.Daily.HasResults() then return "looted" end
-  return prefs.view
-end
+-- The view in use.
+function DD.View() return prefs.view end
 
 -- name -> count for a view of a day (Looted leaves crafted and gathered items out unless included).
 function DD.Counts(day, view, include)
   if view == "runs" then return {} end   -- (the Runs view lists runs, not items: fillRuns)
   if view == "crafted" then return day.crafted end
   if view == "gathered" then return day.gathered end
-  if include or not T.Daily.HasResults() then return day.items end
+  if include then return day.items end
   local out = {}
   for name in pairs(day.items) do
     local n = T.Daily.Looted(day, name)
@@ -688,7 +677,7 @@ makeWindow = function()
           UI.Button{ id = "dd_today", text = "Show all of today", visible = false, style = { marginTop = 2 },
             tooltip = "Back to everything since midnight", onClick = function() DD.EndRun() end },
           text("summary", "text"),
-          UI.Row{ id = "view_row", visible = T.Daily.HasResults(), style = { alignItems = "center", marginTop = 3 },
+          UI.Row{ id = "view_row", style = { alignItems = "center", marginTop = 3 },
             children = {
               UI.Label{ text = "Show", class = "text", style = T.Window.TextStyle{ flexGrow = 1 } },
               T.Window.Dropdown(UI, { id = "dd_view", choices = DD.ViewLabels(), value = DD.ViewLabel(DD.View()),
@@ -903,7 +892,7 @@ local function viewNote(day, view)
   local lines = {}
   local kinds = T.Daily.KindsText(T.Daily.ByKind(shown, day.types), T.Daily.KINDS_SHOWN)   -- API 52's item kinds
   if kinds then lines[#lines + 1] = kinds .. "." end
-  if T.Daily.HasResults() and not prefs.include and (next(day.crafted) or next(day.gathered)) then
+  if not prefs.include and (next(day.crafted) or next(day.gathered)) then
     lines[#lines + 1] = "Crafted and gathered items are left out (see Crafted and Gathered)."
   end
   return table.concat(lines, "\n")
@@ -1011,7 +1000,7 @@ function DD.Refresh(force)
   DD.RefreshValues()
   local hidden = kinds - rowCount
   local words = SUMMARY[view]
-  if view == "looted" and (prefs.include or not T.Daily.HasResults()) then words = SUMMARY.gained end
+  if view == "looted" and prefs.include then words = SUMMARY.gained end
   T.SetText(el.items_summary, kinds == 0 and words[2]
     or (words[1] .. T.FormatNumber(total) .. " (" .. kinds .. (kinds == 1 and " kind)" or " kinds)")))
   local note = viewNote(day, view)
@@ -1120,7 +1109,6 @@ end
 -- client has no crafting results.
 function DD.SetView(view)
   if not view or not DD.ViewKey(view) then return false end
-  if view ~= "looted" and not T.Daily.HasResults() then return false end
   prefs.view = view
   DD.SavePrefs()
   if el.dd_view then el.dd_view:SetValue(DD.ViewLabel(view)) end
@@ -1229,7 +1217,6 @@ local startedAt = nil         -- T.Now() of the first tick (the card prices' wai
 
 local STATUS = {
   needs_permission = "Estimated values: switch Internet on for Toolbox in the add-on manager",
-  unavailable = "Estimated values: this game client can't reach the internet",
   disabled = "Estimated values: internet access is switched off on this server",
   quota = "Estimated values: too many lookups this session; they resume after a restart",
   failed = "Estimated values: SotANET didn't answer; trying again in a minute",
@@ -1390,8 +1377,7 @@ local otherLanguage = nil      -- nil = not read yet; false = English or unknown
 function P.OtherLanguage()
   if otherLanguage == nil then
     otherLanguage = false
-    local ok, info = false, nil
-    if type(ShroudGetClientInfo) == "function" then ok, info = pcall(ShroudGetClientInfo) end
+    local ok, info = pcall(ShroudGetClientInfo)
     local code = ok and T.Field(info, "languageCode") or nil
     if type(code) == "string" and code ~= "" and code:lower():sub(1, 2) ~= "en" then
       local name = T.Field(info, "language")
@@ -1531,10 +1517,6 @@ function P.Tick()
     if not fromCards(now) then return end              -- the game's list isn't in yet: wait for it
   end
   if #queue == 0 or now < nextAt then return end
-  if type(ShroudHttpGet) ~= "function" then
-    status = "unavailable"
-    return
-  end
   local batch, url = P.NextBatch(queue)
   local ok, id, reason = pcall(ShroudHttpGet, url)
   if not ok then id, reason = nil, "failed" end
@@ -1623,10 +1605,6 @@ local REFUSALS = {
 function P.Test(name)
   name = T.Trim(name)
   if name == "" then name = P.TEST_ITEM end
-  if type(ShroudHttpGet) ~= "function" then
-    testSay("this game client has no internet access for add-ons (no ShroudHttpGet).")
-    return
-  end
   if inflight then
     testSay("a lookup is already running; try again in a few seconds.")
     return

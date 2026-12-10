@@ -1027,10 +1027,6 @@ N.EVENT_READ = 30
 N.EVENT_KEEP = 86400
 local events = { rows = nil, now = nil, at = -math.huge, dirty = true }
 
-function N.HasCalendar()
-  return type(ShroudGetCalendarEvents) == "function" and type(ShroudGetCalendarSummary) == "function"
-end
-
 -- From ShroudOnCalendarChanged (core.lua): read again at the next check.
 function N.CalendarChanged()
   events.dirty = true
@@ -1076,7 +1072,6 @@ local function eventRows()
 end
 
 function N.EventsCheck(seen)
-  if not N.HasCalendar() then return nil end
   local rows, now = eventRows()
   local before = type(seen) == "table" and seen or {}
   local keep, lines, fresh, listed = {}, {}, false, {}
@@ -1107,7 +1102,6 @@ end
 
 -- /toolbox events: what's on now and next, from the calendar as loaded.
 function N.EventsLines()
-  if not N.HasCalendar() then return { "The world calendar needs a newer game client (Lua API 35)." } end
   local ok, summary = pcall(ShroudGetCalendarSummary)
   if not ok then return { "The calendar can't be read right now." } end
   local status = T.Field(summary, "status")
@@ -1752,14 +1746,12 @@ local function context(fresh)
   ctxKept, ctxAt = ctx, T.Now()
   local ok, social = pcall(ShroudGetSocialSummary)
   if ok and type(social) == "table" then ctx.social = social end
-  if type(ShroudGetGuildMotd) == "function" then
-    local okMotd, motd = pcall(ShroudGetGuildMotd)
-    if okMotd and type(motd) == "string" then
-      guildSocial.guildMotd = motd
-      guildSocial.inGuild = (ctx.social ~= nil and ctx.social.inGuild == true) or motd ~= ""
-      guildSocial.guildName = ctx.social ~= nil and ctx.social.guildName or ""
-      ctx.social = guildSocial
-    end
+  local okMotd, motd = pcall(ShroudGetGuildMotd)
+  if okMotd and type(motd) == "string" then
+    guildSocial.guildMotd = motd
+    guildSocial.inGuild = (ctx.social ~= nil and ctx.social.inGuild == true) or motd ~= ""
+    guildSocial.guildName = ctx.social ~= nil and ctx.social.guildName or ""
+    ctx.social = guildSocial
   end
   local ok2, notes = pcall(ShroudGetNotifications)
   if ok2 and type(notes) == "table" then ctx.notes = notes end

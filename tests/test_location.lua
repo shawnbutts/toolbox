@@ -183,10 +183,6 @@ return function(t)
     t.eq(text("loc_water"), "Fishable water: salt", "on again: read at once")
     ShroudGetNearestWaterType = ask
     t.eq(nearest, 0, "the slow nearest-water call isn't made")
-    H.S.noWater = true
-    H.reload()
-    H.chat("/tbx config")
-    t.eq(H.config():Find("loc_water").enabled, false, "an older client: greyed out")
   end)
 
   -- API 31: a smaller game window (or a bigger UI scale) can leave a strip past the edge.

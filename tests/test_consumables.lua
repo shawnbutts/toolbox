@@ -306,20 +306,6 @@ return function(t)
     t.ok(H.config():Find("consumables_extra_msg").text ~= "", "an empty add says why")
   end)
 
-  t.test("an older client without categories: food and potions by name; other kinds greyed out", function()
-    H.boot()
-    H.S.noCategories = true
-    H.reload()
-    H.chat("/tbx buffs")
-    H.addBuffs({ { name = "RuneFood_Stew_Dragon", remaining = 600, icon = 590 },
-                 { name = "Caltrops", remaining = 60, icon = 81 } })
-    H.advance(1)
-    t.eq(textures(consSlots()), "590")
-    t.eq(#H.slots("buffs"), 1, "caltrops can't be told apart without categories")
-    H.chat("/tbx config")
-    t.eq(H.config():Find("cons_cat_Consumable").enabled, false)
-    t.ok(H.config():Find("cons_cat_Food").enabled ~= false)
-  end)
 
   t.test("a save from before categories keeps the defaults", function()
     H.boot({ ["character:Tester"] = { consumables = { show = true, extra = { "Venom" } } } })

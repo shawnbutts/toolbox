@@ -92,10 +92,6 @@ SK.TRACK_REASONS = {
   unknownSkill = "not a skill you have",
   notNow = "not right now (no skill column: loading, or no character)",
 }
--- API 27: the game's skill advancement column.
-function SK.HasTracking()
-  return type(ShroudGetTrackedSkills) == "function" and type(ShroudSetSkillTracked) == "function"
-end
 -- A skill's mode, as its frame's colour and in words (the game's triangle; ShroudGetSkills `mode`). The game's
 -- retired "Maintaining" (2026-11-14) reads as NotLearning: SK.Mode.
 SK.MODES = {
@@ -438,11 +434,7 @@ local function size() return prefs.size or SK.SIZE_DEFAULT end
 local function slotCount() return prefs.slots or SK.SLOTS_DEFAULT end
 local function stay() return prefs.stay or SK.STAY_DEFAULT end
 -- "tracked" needs API 27's column: on an older client it reads as "levels".
-local function trigger()
-  local t = prefs.trigger or "levels"
-  if t == "tracked" and not SK.HasTracking() then return "levels" end
-  return t
-end
+local function trigger() return prefs.trigger or "levels" end
 -- The entries the strip shows from: the game's tracked column, or the skills that changed.
 local function shownList()
   if trigger() == "tracked" then return trackedShown end
@@ -475,7 +467,7 @@ local function pauseFrameStyle(s)
 end
 function SK.IsPaused() return #paused.list > 0 end
 -- The tile shows with the setting on, and always while paused (the way back).
-function SK.PauseShown() return SK.HasModes() and (prefs.pause ~= false or SK.IsPaused()) end
+function SK.PauseShown() return prefs.pause ~= false or SK.IsPaused() end
 function SK.IsShown()
   if prefs.show ~= true then return false end
   -- empty while settings are open: its name, to place it
@@ -520,7 +512,6 @@ local function placeholderStyle(s)
 end
 
 local function openSkills()
-  if type(ShroudToggleWindow) ~= "function" then return end   -- (an Image's click passes it; unused)
   local ok, done, reason = pcall(ShroudToggleWindow, "skills", true)
   if ok and not done and reason ~= "ok" then
     T.Print("The Skills window can't open right now (" .. tostring(reason) .. ").")
@@ -530,9 +521,7 @@ end
 -- Training markers ---------------------------------------------------------------
 
 local markTex = -1
--- Whether this client can set a skill's mode (API 27).
-function SK.HasModes() return type(ShroudSetSkillMode) == "function" and type(ShroudCanSetSkillMode) == "function" end
-function SK.ShowMarks() return prefs.marks ~= false and SK.HasModes() end
+function SK.ShowMarks() return prefs.marks ~= false end
 
 -- The click areas' sizes for icon size s: the left half, the right half, and the bands' heights (one a marker,
 -- the last taking what's left).
@@ -558,7 +547,7 @@ end
 function SK.SetMode(i, mark)
   local slot = slots[i]
   local e = slot and state.active[slot.at or i]
-  if not e or not SK.HasModes() then return end
+  if not e then return end
   local r = e.data
   if r.mode == mark.mode then return end                       -- already: nothing to do
   if slot.can and slot.can[mark.mode] == false then return end  -- the game won't take it (a rule, not "not now")
@@ -616,7 +605,7 @@ end
 function SK.BuildContent()
   local s = size()
   local slotS, frameS, barS = slotStyles(s)
-  if (SK.ShowMarks() or SK.HasModes()) and markTex < 0 then
+  if markTex < 0 then
     local ok, tex = pcall(ShroudLoadTexture, SK.MARK_PATH)
     if ok and type(tex) == "number" then markTex = tex end
   end
@@ -626,7 +615,7 @@ function SK.BuildContent()
     style = placeholderStyle(s) }
   children[1] = placeholder
   pauseTile = nil
-  if SK.HasModes() then                 -- Pause skills: first, so it stays put as skills come and go
+  do                                    -- Pause skills: first, so it stays put as skills come and go
     local iw, ih = SK.PausePicSize(s)
     local pic = UI.Image(picture(iw, ih, { tint = SK.PAUSE_PICS.run.color, uv = SK.PAUSE_PICS.run.uv,
       onClick = function() SK.TogglePause() end }))
@@ -876,7 +865,7 @@ function SK.Tick()
       SK.Fill()
     end
   end
-  if next(pendingPin) ~= nil and SK.HasTracking() then SK.RetryPins() end
+  if next(pendingPin) ~= nil then SK.RetryPins() end
   if needRead or (xpDirty and now - lastRead >= every) then readNow(now) end
   local fading = false                                -- a new level's gold due to fade
   local list = shownList()
@@ -920,7 +909,6 @@ end
 
 -- "Fireball (pinned), Archery", or "none", from the last read.
 function SK.TrackedText()
-  if not SK.HasTracking() then return "Needs a newer game client (Lua API 27)." end
   SK.ReadTracked(T.Now())
   local parts = {}
   for i, id in ipairs(tracked.ids) do
@@ -941,7 +929,6 @@ end
 
 -- Puts a skill on the game's column, pinned when the game allows. Returns ok, a message.
 function SK.Track(text)
-  if not SK.HasTracking() then return false, "This game client can't do that (needs Lua API 27)." end
   local r, why = SK.FindSkill(readAll(), text)
   if not r then return false, why end
   local ok, a, reason = pcall(ShroudSetSkillTracked, r.id, true, true)
@@ -968,7 +955,6 @@ end
 
 -- Takes a skill off the game's column. Returns ok, a message.
 function SK.Untrack(text)
-  if not SK.HasTracking() then return false, "This game client can't do that (needs Lua API 27)." end
   local r, why = SK.FindSkill(readAll(), text)
   if not r then return false, why end
   pendingPin[r.id] = nil
@@ -1016,10 +1002,6 @@ end
 
 -- Pauses: every skill spending experience to Off, in one call (needs the player's gesture).
 function SK.Pause()
-  if not SK.HasModes() then
-    T.Print("Pausing skills needs a newer game client (Lua API 27).")
-    return false
-  end
   if SK.IsPaused() then return false end
   local readings = readSkills()
   if not readings then
@@ -1084,10 +1066,6 @@ end
 function SK.Resume()
   if not SK.IsPaused() then
     T.Print("Your skills aren't paused.")
-    return false
-  end
-  if not SK.HasModes() then
-    T.Print("Resuming skills needs a newer game client (Lua API 27).")
     return false
   end
   local readings = readSkills()
@@ -1250,7 +1228,6 @@ end
 function SK.GetTrigger() return trigger() end
 function SK.SetTrigger(which)
   if not SK.TRIGGER_LABELS[which] then return false end
-  if which == "tracked" and not SK.HasTracking() then return false end
   prefs.trigger = which
   save()
   tracked.sig, tracked.at = "", -math.huge          -- the column read at the next tick
@@ -1263,14 +1240,8 @@ function SK.SetTrigger(which)
   return true
 end
 
--- The "Show a skill on" choices this client has.
-function SK.Triggers()
-  local out = {}
-  for _, key in ipairs(SK.TRIGGERS) do
-    if key ~= "tracked" or SK.HasTracking() then out[#out + 1] = key end
-  end
-  return out
-end
+-- The "Show a skill on" choices.
+function SK.Triggers() return SK.TRIGGERS end
 
 function SK.Init()
   local saved = T.ReadSaved("skills")
@@ -1310,7 +1281,7 @@ function SK.DebugLines()
   lines[1] = string.format("Skills read: %d; on the strip: %d; setting %s, %s, %s; %s", #readings,
     #(state and state.active or {}), prefs.show and "on" or "off", SK.GetVertical() and "vertical" or "horizontal",
     trigger(), T.Hud.Debug("skills"))
-  if SK.HasTracking() then lines[#lines + 1] = SK.TrackedText() end
+  lines[#lines + 1] = SK.TrackedText()
   lines[#lines + 1] = string.format("Pause skills: %s, tile %s", SK.IsPaused() and ("paused, " ..
     SK.Count(#paused.list)) or "not paused", SK.GetPauseTile() and "on" or "off")
   for i, e in ipairs(paused.list) do
@@ -1337,16 +1308,10 @@ function SK.ConfigSection(h)
   local stays, triggers = {}, {}
   for i, c in ipairs(SK.STAY_CHOICES) do stays[i] = c[2] end
   for i, key in ipairs(SK.Triggers()) do triggers[i] = SK.TRIGGER_LABELS[key] end
-  local track = nil
-  if SK.HasTracking() then
-    track = h.nameList("skills_track", "The skills on the game's skill advancement column (Track Advancement on"
-      .. " HUD), top to bottom", SK.Track, SK.Untrack, { add = "Track", remove = "Untrack",
-      placeholder = "a skill's name, or part of one",
-      fieldTip = "Track puts it on the game's skill column, pinned (six pins at most); Untrack takes it off" })
-  else
-    track = ui.Label{ id = "skills_track", text = "Tracking skills needs a newer game client (Lua API 27).",
-      class = "dim", style = { whiteSpace = "wrap" } }
-  end
+  local track = h.nameList("skills_track", "The skills on the game's skill advancement column (Track Advancement on"
+    .. " HUD), top to bottom", SK.Track, SK.Untrack, { add = "Track", remove = "Untrack",
+    placeholder = "a skill's name, or part of one",
+    fieldTip = "Track puts it on the game's skill column, pinned (six pins at most); Untrack takes it off" })
   return ui.Column{ children = {
     h.heading(SK.PAGE, true),
     ui.Label{ text = "Your skills' icons pop up on a strip of their own as they level, with the level on the"
@@ -1375,17 +1340,12 @@ function SK.ConfigSection(h)
     h.slider("skills_size", "Icon size", SK.SIZE_MIN, SK.SIZE_MAX, 2, size(), "The icons' size in pixels",
       function(n) SK.SetSize(n) end),
     ui.Toggle{ id = "skills_marks", text = "Training controls on the icons", value = SK.GetMarks(),
-      enabled = SK.HasModes(),
-      tooltip = SK.HasModes() and ("The right half of each icon: train (green arrow up), not training (gold"
-        .. " square), unlearn (red arrow down); click one to set it. The left half opens the Skills window")
-        or "Needs a newer game client (Lua API 27)",
+      tooltip = "The right half of each icon: train (green arrow up), not training (gold square), unlearn (red"
+        .. " arrow down); click one to set it. The left half opens the Skills window",
       onChange = function(_, v) SK.SetMarks(v) end },
     ui.Toggle{ id = "skills_pause", text = "Pause skills button on the strip", value = SK.GetPauseTile(),
-      enabled = SK.HasModes(),
-      tooltip = SK.HasModes() and ("A tile at the start of the strip: one click sets every skill to Off"
-        .. " (so the pool keeps what you earn), another puts them back as they were. Off: the"
-        .. " tile shows only while paused")
-        or "Needs a newer game client (Lua API 27)",
+      tooltip = "A tile at the start of the strip: one click sets every skill to Off (so the pool keeps what you"
+        .. " earn), another puts them back as they were. Off: the tile shows only while paused",
       onChange = function(_, v) SK.SetPauseTile(v) end },
     ui.Toggle{ id = "skills_number", text = "Show the level on the icon", value = SK.GetNumber(),
       tooltip = "The skill's level over its icon (gold just after it levels); its tooltip has it either way",
@@ -1416,17 +1376,17 @@ function SK.ConfigSync(h)
   h.sliderValue("skills_size", size())
   h.setValue("skills_number", SK.GetNumber())
   h.setValue("skills_marks", SK.GetMarks())
-  h.setEnabled("skills_marks", prefs.show == true and SK.HasModes())
+  h.setEnabled("skills_marks", prefs.show == true)
   h.setValue("skills_sound_up", SK.GetSoundUp())
   h.setValue("skills_sound_down", SK.GetSoundDown())
   h.setValue("skills_pause", SK.GetPauseTile())
-  h.setEnabled("skills_pause", prefs.show == true and SK.HasModes())
+  h.setEnabled("skills_pause", prefs.show == true)
   for _, id in ipairs({ "skills_vertical", "skills_trigger", "skills_stay", "skills_slots", "skills_size",
                         "skills_number" }) do
     h.setEnabled(id, prefs.show == true)
   end
   h.setEnabled("skills_stay", prefs.show == true and trigger() ~= "tracked")   -- the column's stay
-  if SK.HasTracking() then h.setText("skills_track", SK.TrackedText()) end
+  h.setText("skills_track", SK.TrackedText())
 end
 
 -- ---------------------------------------------------------------------------
