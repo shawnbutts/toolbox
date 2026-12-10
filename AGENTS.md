@@ -275,12 +275,18 @@ into one if a new file is ever needed).
   planted or watered between two readings, or by Add planters near me (`fa_add`, `/toolbox farm add`, `FA.ADD_NEAR`);
   `FA.ApplyCrops` (records by spot, `crop`; hovered ones of before taken over within `FA.MIGRATE_NEAR` m; empty or gone in
   range drops; `ripe`, `paused`); only `FA.NEAR` m is read in a scene with nothing of yours; Forget gives the planters up.
-  Harness: `H.S.crops`, `H.S.cropReads`, `H.S.cropRadius`. Harness: `H.S.clock` set
+  Harness: `H.S.crops`, `H.S.cropReads`, `H.S.cropRadius`.
+  The Farm HUD (owner, 2026-12-10; `FA.Strip`, Hud key "farm", `toolbox_farmhud`, off at first: `fa_hud`, `/toolbox
+  farm hud`): `FA.HudLines` (pure: `FA.Lines`' plants flattened across places, the most urgent first, at most
+  `FA.HUD_LINES` 5, with the place's name), built only while something is due within the Remind me lead or Settings is
+  open (`Wanted`, checked by `FA.HudUpdate` every `FA.CHECK_EVERY` s from `FA.ViewTick`: `Hud.Build(true)` when it
+  changes), texts set in place; its place and shade in the account's `farm` (`fa_hud_shade`, the "fahud" Position row
+  on the Crafting page). The stress test turns it on (1,523 elements, the 1,530 margin). Harness: `H.S.clock` set
   AFTER `H.boot` (it starts afresh), `H.craftingState{ open, station }`, `H.S.inventory`, `H.S.underMouse`.
   At the end, `Toolbox.Planner` (PL; owner, 2026-10-15,
   the 1.9.0 feature; header comment): the crafting planner, `/toolbox plan [recipe]`, its own window, taking turns
   with Map overlays (`PL.Drop` / `OV.DropWindow`; owner, 2026-12-09: Docs and the version notes take turns on another;
-  four apart passed the stress test's text budget, two pairs 48,477 of the 50,000 margin and 1,513 elements of 1,520). Pure model: `PL.Expand(rootId, crafts, ctx)` (rows, shopping list, build
+  four apart passed the stress test's text budget, two pairs 48,477 of the 50,000 margin and 1,513 elements of 1,520; 1,530 since the Farm HUD, owner 2026-12-10). Pure model: `PL.Expand(rootId, crafts, ctx)` (rows, shopping list, build
   order; your bags shared across the plan, a tool not used up and a craft's surplus left for the next rows, reviews
   49-50; no recipe inside itself), `PL.PickChoice` (the player's pick, else the first you
   have enough of; the "Use what I have" / "Stats I care about" modes and watched stats were dropped the same day,
@@ -865,7 +871,7 @@ owner 2026-10-19, a player's request), x, y }` (a saved place "left", from beta 
 | `notify` | `{ v = 1, compact = bool (the window), font = 9..32 (the window; unset: the theme's), sources = { [key] = { on = bool, seen = last value delivered, via = "window"/"hud"/"chat"/"banner" (API 60), sound = bool, soundKey = one of N.SOUNDS (default "notify") } } }`; durability's `seen` is `{ [item key] = "low"/"broken" }`, events' `{ [occurrence] = start (UTC seconds, as text) }`; friends / guild don't keep `seen`; the older `guild_motd` `{ show, seen }` is read once to take over |
 | `notify_hud` | `{ shade = 0..90 (% black behind the HUD strip; default T.SHADE_DEFAULT, 60, every strip alike), hideAfter = seconds (0 never, 5..60), font = 9..32, spacing = 0..12 (each unset: the XP windows'), x, y }` |
 | `notify_history` | `{ v = 1, list = { { when = "HH:MM", title, text } } }`, newest first, at most 20 (which are new, `fresh`, is kept in memory only) |
-| `farm` (ACCOUNT scope) | `{ v = 1, on = bool (default true), lead = minutes (`FA.LEADS`, default 5), x, y (the Farm window), nextId, plants = { { id, plant, raw, scene, x, y, z (where you stood), planted = clock or nil, found = true (first seen by hovering), stage = "sprout"/"plant"/"mature", stageText, water = "needs"/"watered"/nil, due = clock of the next watering or nil, rate, seen = clock, by = character, told = the due last told, toldReady, crop = the spot's id (API 59), ripe = clock when grown, paused } }, planters = { [planter id] = scene id } (API 59, at most `FA.PLANTERS_MAX`) }`, at most `FA.MAX` (150) plants; kept by a reset (data, not a setting) |
+| `farm` (ACCOUNT scope) | `{ v = 1, on = bool (default true), lead = minutes (`FA.LEADS`, default 5), x, y (the Farm window), hud = bool (the Farm HUD, default off), hx, hy (its place), shade = 0..90, nextId, plants = { { id, plant, raw, scene, x, y, z (where you stood), planted = clock or nil, found = true (first seen by hovering), stage = "sprout"/"plant"/"mature", stageText, water = "needs"/"watered"/nil, due = clock of the next watering or nil, rate, seen = clock, by = character, told = the due last told, toldReady, crop = the spot's id (API 59), ripe = clock when grown, paused } }, planters = { [planter id] = scene id } (API 59, at most `FA.PLANTERS_MAX`) }`, at most `FA.MAX` (150) plants; kept by a reset (data, not a setting) |
 | `prices` (ACCOUNT scope) | `{ v = 1, items = { [lower item name] = { avg = n or false (no sales), sold, last, day, at, game = true (the item card's price, API 63), quest = true (a quest item, API 52's `isQuest` on `ShroudOnItemsGained`: never looked up, kept by a refresh, cleared by a gain saying false) } } }`, at most `P.MAX_KEEP` (600, about 70 KB; 2,000 before 1.8.0, cut at start by `P.KeepSize`) |
 | `welcomed` (ACCOUNT scope) | set after the first-run welcome |
 | `version_seen` (ACCOUNT scope) | the last `T.version` started on this install: another one opens the version window once (`T.WhatsNew`, after the welcome's delay; a new install only notes it; absent = 1.7.0 or before) |

@@ -15,7 +15,9 @@ ones included).
   lists your plants by place, the most urgent first, with when each needs water or will be ready, a Compass button
   for each place and Forget for plants that aren't yours. A Farm notification says when plants need water (when it's
   due or up to 30 minutes before: Settings, Crafting, Remind me), when one is ready to harvest, and as you log in
-  what came due while you were away. Your crops are shared by every character on this computer. `/toolbox farm`.
+  what came due while you were away. The Farm HUD (Settings, Crafting) is a small strip that shows only while
+  something needs water, is ready or comes due: the next five jobs across all your places, the most urgent first.
+  Your crops are shared by every character on this computer. `/toolbox farm`.
 - Notifications can show on the game's center-screen banner, over every window: Settings, Notifications, the dropdown
   beside each, Banner (or `/toolbox notify via banner`).
 - Estimated values: an item still in your bags takes the price its item card shows (what players paid in the last

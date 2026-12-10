@@ -61,7 +61,8 @@ A Shroud of the Avatar Lua add-on. It needs Lua API 65 (`min_api_version` in the
   language): the planters you plant in or water are followed, or those near you (the window's Add planters near me,
   `/toolbox farm add`); the Farm window (the menu's sprout button, `/toolbox farm`) lists them by place, most urgent
   first, and a Farm notification says when plants need water (Settings, Crafting: Remind me), are ready, or came due
-  while you were away.
+  while you were away. The Farm HUD (Settings, Crafting; `/toolbox farm hud`) shows only while something is due: the
+  next five jobs across every place, the most urgent first.
 - **Map overlays**: sets of places you mark in a scene, one set shown on its region map and
   minimap at a time: one for loot, one for gathering... Each scene has its own (up to 10, 39 places each)
   and remembers the one it shows; each place in its own shape and color, with a Compass button; the window shows how
@@ -126,7 +127,7 @@ there; the commands in this table do the same from chat, for those who'd rather 
 | `/toolbox gear` (`bar` / `glue` / `repair <%>` / `move` / `debug`) | worn items' durability; the equipment bar's options |
 | `/toolbox notify` (`<name> on\|off` / `via window\|hud\|chat` / `sound on\|off` / `show` / `hud ...`) and `/toolbox motd` | notifications; the guild message of the day |
 | `/toolbox events` | what's on in the world now and next, and the Cabalist Stronghold (the game's calendar) |
-| `/toolbox farm` (`list` / `forget <plant>` / `add` / `on\|off` / `debug`) | the Farm window: your crops by place, the most urgent first; `list` prints them in chat |
+| `/toolbox farm` (`list` / `forget <plant>` / `add` / `hud [on\|off]` / `on\|off` / `debug`) | the Farm window: your crops by place, the most urgent first; `list` prints them in chat |
 | `/toolbox farm probe` (`[seconds]` / `stop`) | for a farming helper being planned: for two minutes (or as long as given), chat shows what the game says about whatever is under your mouse, such as your crops, what leaves or reaches your bags (a seed you plant) and a decoration you pick up to place, each with where you stood; the readings also go to `farm-probe.json` in Toolbox's data folder |
 | `/toolbox buffalert <1-60>` / `on` / `off` | alert this many seconds before a buff runs out (default 10) |
 | `/toolbox debuffalert on` / `off` | alert when a debuff lands |

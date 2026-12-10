@@ -318,4 +318,94 @@ return function(t)
     H.advance(F.CROPS_EVERY + F.SAVE_EVERY + 1)
     t.eq(H.saved("farm", "account").plants[1].rate, 2, "a real change of rate is saved")
   end)
+
+  t.test("farm HUD: lines (pure), the most urgent first across places, with the place's name", function()
+    local now = T0
+    local plants = {
+      { plant = "Carrot", raw = "A", scene = "Owl's Head", stage = "plant", due = now + 3600 },
+      { plant = "Red Rose Bush", raw = "B", scene = "Brittany Lot", stage = "plant", due = now + 600 },
+      { plant = "Cotton", raw = "A", scene = "Owl's Head", stage = "mature" },
+      { plant = "Wheat", raw = "B", scene = "Brittany Lot", stage = "plant", due = now - 60 },
+      { plant = "Wheat", raw = "B", scene = "Brittany Lot", stage = "plant", due = now + 60 },
+    }
+    local lines, more, due = FA().HudLines(plants, now, 5 * 60)
+    t.eq(lines[1], "Wheat x2: 1 need water, water in 1m (Brittany Lot)")
+    t.eq(lines[2], "Cotton: ready (Owl's Head)")
+    t.eq(lines[3], "Red Rose Bush: water in 10m (Brittany Lot)")
+    t.eq(lines[4], "Carrot: water in 1h 0m (Owl's Head)")
+    t.eq(more, 0)
+    t.ok(due, "something due")
+    local _, _, soon = FA().HudLines({ plants[2] }, now, 5 * 60)
+    t.no(soon, "10 minutes off with Remind me 5 minutes before: not due")
+    _, _, soon = FA().HudLines({ plants[2] }, now, 15 * 60)
+    t.ok(soon, "within 15 minutes")
+    local many = {}
+    for i = 1, 7 do many[i] = { plant = "Plant " .. i, raw = "A", scene = "Owl's Head", stage = "mature" } end
+    lines, more = FA().HudLines(many, now, 0)
+    t.eq(#lines, FA().HUD_LINES)
+    t.eq(more, 2)
+  end)
+
+  t.test("farm HUD: off at first; on, a strip only while something is due; with settings open to place it", function()
+    lot()
+    adopt({ growing("aaaaaaaaaaaa", 1, 121, "Red Rose Bush", { watered = true, nextWaterIn = 3600 }) })
+    local wait = FA().CROPS_EVERY + FA().CHECK_EVERY + 1
+    H.advance(wait)
+    t.eq(H.S.frames.toolbox_farmhud, nil, "off at first")
+    H.chat("/tbx farm hud")
+    t.ok(H.logged("^Farm HUD: on"), H.lastLog())
+    t.ok(H.saved("farm", "account").hud == true, "saved")
+    t.eq(H.S.frames.toolbox_farmhud, nil, "nothing due: no strip")
+    H.S.crops[1].watered, H.S.crops[1].nextWaterIn, H.S.crops[1].needsWater = false, 0, true
+    H.advance(wait)
+    local f = H.S.frames.toolbox_farmhud
+    t.ok(f and f.visible ~= false, "shown: it needs water")
+    t.eq(f:Find("fh_title").text, "Farm")
+    t.eq(f:Find("fh_1").text, "Red Rose Bush: need water (Brittany Lot)")
+    t.ok(f:Find("fh_2").visible == false, "one line")
+    H.S.crops[2] = spot("aaaaaaaaaaaa", 2, 122, { stage = "mature", name = "Cotton" })
+    H.advance(wait)
+    t.eq(f:Find("fh_2").text, "Cotton: ready (Brittany Lot)", "a line added in place")
+    t.ok(f:Find("fh_2").visible ~= false)
+    H.S.crops[1].watered, H.S.crops[1].nextWaterIn, H.S.crops[1].needsWater = true, 7200, false
+    H.S.crops[2] = spot("aaaaaaaaaaaa", 2, 122)        -- harvested
+    H.advance(wait)
+    t.eq(H.S.frames.toolbox_farmhud, nil, "watered and harvested: taken down")
+    H.chat("/tbx config")
+    H.advance(1)
+    f = H.S.frames.toolbox_farmhud
+    t.ok(f and f.visible ~= false, "with settings open, to place it")
+    t.eq(f:Find("fh_title").text, "Farm: nothing due")
+    t.eq(f:Find("fh_1").text, "Red Rose Bush: water in 2h 0m (Brittany Lot)")
+    H.closeWindow("toolbox_config")
+    H.advance(1)
+    t.eq(H.S.frames.toolbox_farmhud, nil, "settings closed: gone again")
+    H.chat("/tbx farm hud off")
+    t.no(FA().GetHud())
+  end)
+
+  t.test("farm HUD: settings: the Crafting page's toggle, shade and position row; kept across a restart", function()
+    lot()
+    H.chat("/tbx config")
+    local c = H.config()
+    t.ok(c:Find("fa_hud").value == false, "off")
+    H.change("toolbox_config", "fa_hud", true)
+    t.ok(FA().GetHud())
+    H.change("toolbox_config", "fa_hud_shade", 30)
+    t.eq(FA().GetHudShade(), 30)
+    H.advance(1)
+    t.ok(H.S.frames.toolbox_farmhud ~= nil, "shown to place it")
+    H.click("toolbox_config", "fahud_right")
+    local x = FA().Strip.GetPosition()
+    t.eq(x, FA().HUD_HOME[1] + 10)
+    H.change("toolbox_config", "fa_on", false)
+    t.ok(c:Find("fa_hud").enabled == false, "greyed out with the tracker off")
+    H.advance(1)
+    t.eq(H.S.frames.toolbox_farmhud, nil, "the tracker off: no strip")
+    H.change("toolbox_config", "fa_on", true)
+    H.advance(FA().SAVE_EVERY + 1)
+    H.restart(nil, true)
+    t.ok(FA().GetHud(), "kept")
+    t.eq(FA().GetHudShade(), 30)
+  end)
 end

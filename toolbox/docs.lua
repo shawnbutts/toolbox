@@ -119,7 +119,11 @@ D.SECTIONS = {
     "The Farm notification (Notifications page; on the notification HUD with a ping at first) says when "
       .. "plants need water (Settings, Crafting, Remind me: when it's due, or 5, 15 or 30 minutes before), when "
       .. "one is ready to harvest, and as you log in what came due while you were away. Your crops are shared "
-      .. "by every character on this computer. It needs the computer's clock (every current client gives it)." },
+      .. "by every character on this computer. It needs the computer's clock (every current client gives it).",
+    "The Farm HUD (Settings, Crafting, Show the Farm HUD while something is due) is a small strip that shows "
+      .. "up only when there's something to do: up to five lines, the most urgent first whatever the place, "
+      .. "such as \"Red Rose Bush x3: need water (Brittany Lot)\". It goes once everything is watered and "
+      .. "harvested. With Settings open it shows anyway, to move it (its Position row is on that page)." },
   { "Crafting planner",
     "Plan a craft from the recipes you know: the menu's hammer button (Crafting planner) opens the "
       .. "planner, or the button under Settings, Crafting. Type part of a recipe's name: the Recipe list fills "

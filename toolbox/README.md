@@ -229,8 +229,9 @@ Toolbox keeps track of your crops: the game lists the crops near you, and Toolbo
 water, or the ones beside you when you click **Add planters near me** in the Farm window. The **Farm** window (the
 menu's sprout button) lists your plants by place, the most urgent first, with a Compass button for each place, and a
 Farm notification tells you when plants need water (a few minutes early, as you choose under Settings, **Crafting**),
-when one is ready to harvest, and as you log in what came due while you were away. Shared by every character on this
-computer.
+when one is ready to harvest, and as you log in what came due while you were away. The **Farm HUD** (Settings,
+**Crafting**) is a small strip that shows up only while something needs water, is ready or comes due: the next five
+jobs, the most urgent first, each with its place. Shared by every character on this computer.
 
 ## Commands
 

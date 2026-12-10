@@ -381,9 +381,10 @@ function C.CraftingSection()
     shadeSlider("pl_hud_shade", PL.GetHudShade(), "the " .. PL.HUD_NAME, function(n) PL.SetHudShade(n) end),
     C.PositionRows("plhud", PL.Strip, "Position"),
     heading("Farm"),
-    UI.Label{ text = "Your crops, for every character on this computer: Toolbox notes a seed you plant at a planter,"
-      .. " and reads a plant's stage and next watering as you hover it. The Farm window lists them; a Farm"
-      .. " notification says when one needs water or is ready (Notifications page).", class = "dim",
+    UI.Label{ text = "Your crops, for every character on this computer: a planter is yours once you plant in or water"
+      .. " it (or Add planters near me, in the Farm window), and Toolbox reads its crops' stage and next watering"
+      .. " while you're near. The Farm window lists them; a Farm notification says when one needs water or is ready"
+      .. " (Notifications page).", class = "dim",
       style = { whiteSpace = "wrap", marginTop = 6 } },
     UI.Toggle{ id = "fa_on", text = "Track your crops", value = T.Farm.GetOn(), enabled = T.Farm.Has(),
       tooltip = T.Farm.Has() and "Off: nothing is noted, and no Farm notification"
@@ -398,6 +399,14 @@ function C.CraftingSection()
         tooltip = "Also the menu's sprout button, or /" .. T.commands[1] .. " farm",
         onClick = function() T.Farm.Open() end },
     } },
+    UI.Toggle{ id = "fa_hud", text = "Show the " .. T.Farm.HUD_NAME .. " while something is due",
+      value = T.Farm.GetHud(), enabled = T.Farm.GetOn() and T.Farm.Has(),
+      tooltip = "A strip of your crops, the most urgent first: it shows while one needs water, is ready, or comes"
+        .. " due within Remind me (and while Settings is open, to place it). Also /" .. T.commands[1] .. " farm hud",
+      onChange = function(_, on) T.Farm.SetHud(on == true) end },
+    shadeSlider("fa_hud_shade", T.Farm.GetHudShade(), "the " .. T.Farm.HUD_NAME,
+      function(n) T.Farm.SetHudShade(n) end),
+    C.PositionRows("fahud", T.Farm.Strip, "Position"),
   } }
 end
 
@@ -883,6 +892,7 @@ local POSITIONED = {
   { "target", T.Target, "Target HUD" }, { "buffblock", T.BuffBlock, "Buff block" },
   { "location", T.Location, "Location strip", "map" }, { "launcher", T.Launcher, "Menu" },
   { "plhud", T.Planner.Strip, T.Planner.HUD_NAME, "crafting" },
+  { "fahud", T.Farm.Strip, T.Farm.HUD_NAME, "crafting" },
 }
 if T.SkillBar then POSITIONED[#POSITIONED + 1] = { "skills", T.SkillBar, T.SkillBar.PAGE } end
 POSITIONED[#POSITIONED + 1] = { "party", T.Party, "Party Toolbelt", "party" }
@@ -1775,7 +1785,7 @@ end
 local ALL_IDS = { "loc_show", "loc_facing", "loc_needle", "hud_lock",
   "loc_water", "loc_pin", "loc_overlay", "ov_window", "ov_death",
   "ov_auto_new",
-  "pl_open", "pl_prices", "pl_hud_close", "fa_on", "fa_lead", "fa_open",
+  "pl_open", "pl_prices", "pl_hud_close", "fa_on", "fa_lead", "fa_open", "fa_hud", "fa_hud_shade", "fa_hud_shade_value",
   "pl_hud_show", "pl_hud_start",
   "pl_hud_auto", "pl_hud_shade", "pl_hud_shade_value",
   "xp_shade", "xp_shade_value", "daily_shade", "daily_shade_value", "nhud_shade", "nhud_shade_value",
@@ -2615,6 +2625,9 @@ function C.Sync()
   setValue("fa_on", T.Farm.GetOn())
   setValue("fa_lead", T.Farm.LeadName(T.Farm.GetLead()))
   setEnabled("fa_lead", T.Farm.GetOn() and T.Farm.Has())
+  setValue("fa_hud", T.Farm.GetHud())
+  setEnabled("fa_hud", T.Farm.GetOn() and T.Farm.Has())
+  sliderValue("fa_hud_shade", T.Farm.GetHudShade())
   setValue("pl_hud_start", T.Planner.HudStartName(T.Planner.GetHudStart()))
   setValue("pl_hud_auto", T.Planner.GetHudAuto())
   sliderValue("pl_hud_shade", T.Planner.GetHudShade())

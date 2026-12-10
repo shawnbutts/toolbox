@@ -4116,6 +4116,163 @@ end
 
 local function faWinPosition() return faWin:GetPosition() end   -- (one function, not a closure a second)
 
+-- ---------------------------------------------------------------------------
+-- The Farm HUD (owner, 2026-12-10): a strip of your crops, the most urgent first across every place (a line a kind of
+-- plant in a place, with the place's name; at most FA.HUD_LINES), shown only while one needs water, is ready, or
+-- comes due within the Remind me lead (or with settings open, to place it). Built only then (Wanted): a title and
+-- FA.HUD_LINES labels. Off at first; `hud`, its place `hx` / `hy` and `shade` in the account's "farm".
+-- ---------------------------------------------------------------------------
+FA.HUD_KEY = "farm"
+FA.HUD_FRAME = "toolbox_farmhud"
+FA.HUD_HOME = { 600, 300 }
+FA.HUD_NAME = "Farm HUD"
+FA.HUD_LINES = 5
+FA.HUD_CHARS = { 24, 64 }              -- the strip's width in characters: at least, at most
+
+local function fhOrder(a, b)
+  if a.urgency ~= b.urgency then return a.urgency < b.urgency end
+  return a.n < b.n
+end
+
+-- The strip's lines (pure): the FA.Lines plants, most urgent first whatever the place, "Red Rose Bush x3: need water
+-- (Brittany Lot)". Returns the lines (at most FA.HUD_LINES), how many more, and whether anything is due within
+-- `lead` s (water needed or coming, a plant ready).
+function FA.HudLines(plants, now, lead)
+  local flat, where = {}, ""
+  for _, l in ipairs(FA.Lines(plants, now)) do
+    if l.kind == "place" then
+      where = l.text or ""
+    else
+      flat[#flat + 1] = { text = l.text .. ": " .. l.status .. (where ~= "" and (" (" .. where .. ")") or ""),
+                          urgency = l.urgency, n = #flat }
+    end
+  end
+  table.sort(flat, fhOrder)
+  local out = {}
+  for i = 1, math.min(#flat, FA.HUD_LINES) do out[i] = flat[i].text end
+  return out, math.max(0, #flat - FA.HUD_LINES), flat[1] ~= nil and flat[1].urgency <= lead + 2
+end
+
+local FH = { FRAME_ID = FA.HUD_FRAME, HOME = FA.HUD_HOME }
+FA.Strip = FH
+local fhEl = {}                        -- column, title, lines (empty until built)
+local function fhFresh() return { title = "Farm", lines = {}, due = false, chars = FA.HUD_CHARS[1] } end
+local fhState = fhFresh()
+local fhWanted, fhAt, fhPlacing = false, -math.huge, false
+
+function FA.GetHud() return faPrefs.hud == true end
+function FA.GetHudShade() return T.ShadeOf(faPrefs.shade) end
+
+local function fhWants()
+  return FA.GetHud() and FA.GetOn() and FA.Has() and (fhState.due or T.Config.IsShown())
+end
+
+local function fhWidth() return math.ceil(T.Window.GetFont() * T.Location.CHAR_W * fhState.chars) end
+local function fhStyle()
+  return T.Window.TextStyle{ width = fhWidth(), marginLeft = 0, marginRight = 0, paddingLeft = 0, paddingRight = 0,
+    whiteSpace = "nowrap" }
+end
+
+function FH.BuildContent()
+  local pad = T.Hud.STRIP_PAD
+  local built = { lines = {} }
+  built.title = UI.Label{ id = "fh_title", text = fhState.title, class = "title", style = fhStyle() }
+  local children = { built.title }
+  for i = 1, FA.HUD_LINES do
+    built.lines[i] = UI.Label{ id = "fh_" .. i, text = fhState.lines[i] or "", class = "text", style = fhStyle(),
+      visible = fhState.lines[i] ~= nil }
+    children[#children + 1] = built.lines[i]
+  end
+  built.column = UI.Column{ id = "fh_strip", tooltip = FA.HUD_NAME .. ": your crops, the most urgent first (the"
+      .. " menu's sprout button opens the Farm window)",
+    style = { paddingLeft = pad, paddingRight = pad, paddingTop = pad, paddingBottom = pad,
+              marginLeft = 0, marginRight = 0, marginTop = 0, marginBottom = 0, borderRadius = 3,
+              backgroundColor = T.ShadeColor(FA.GetHudShade()) },
+    children = children }
+  built.size = #fhState.lines .. "," .. fhState.chars
+  fhEl = built
+  return built.column
+end
+
+function FH.ContentSize()
+  local pad, line = T.Hud.STRIP_PAD, T.Window.LineHeight()
+  return fhWidth() + 2 * pad, (1 + #fhState.lines) * line + 2 * pad
+end
+
+function FH.Wanted() return fhWanted end
+function FH.IsShown() return fhWanted end
+function FH.Unbuilt() fhEl = {} end
+function FH.GetSavedPosition() return faPrefs.hx, faPrefs.hy end
+local fhMover = nil
+local function fhMove() fhMover = fhMover or T.Hud.MoverFor(FA.HUD_KEY, FA.HUD_HOME) return fhMover end
+function FH.GetPosition() return fhMove().Get() end
+function FH.Nudge(dx, dy) return fhMove().Nudge(dx, dy) end
+function FH.ResetPosition() return fhMove().Reset() end
+function FH.SavePosition(x, y)
+  if x ~= faPrefs.hx or y ~= faPrefs.hy then faPrefs.hx, faPrefs.hy, faDirty = x, y, true end
+end
+
+-- The strip follows the crops: its lines worked out again every FA.CHECK_EVERY s (or at once: `force`), built when
+-- something comes due and taken down when nothing is, texts set in place.
+function FA.HudUpdate(force)
+  local placing = T.Config.IsShown()
+  local now = T.Now()
+  if not force and placing == fhPlacing and now - fhAt < FA.CHECK_EVERY then return end
+  fhAt, fhPlacing = now, placing
+  local clock = faClock()
+  if FA.GetHud() and FA.GetOn() and clock then
+    local lines, more, due = FA.HudLines(faPrefs.plants, clock, (faPrefs.lead or 0) * 60)
+    local st = { lines = lines, due = due }
+    st.title = #lines == 0 and "Farm: nothing planted yet"
+      or ("Farm" .. (due and "" or ": nothing due") .. (more > 0 and (" (+" .. more .. " more)") or ""))
+    local most = #st.title
+    for _, l in ipairs(lines) do most = math.max(most, #l) end
+    st.chars = math.max(FA.HUD_CHARS[1], math.min(FA.HUD_CHARS[2], most))
+    fhState = st
+  else
+    fhState = fhFresh()
+  end
+  local want = fhWants() == true
+  if want ~= fhWanted then
+    fhWanted = want
+    T.Hud.Build(true)                  -- built or taken down (missing ones only)
+    return
+  end
+  if not fhEl.column then return end
+  local style = fhStyle()
+  T.SetText(fhEl.title, fhState.title)
+  T.SetStyle(fhEl.title, style)
+  for i, label in ipairs(fhEl.lines) do
+    local text = fhState.lines[i]
+    T.SetText(label, text or "")
+    T.SetVisible(label, text ~= nil)
+    T.SetStyle(label, style)
+  end
+  local size = #fhState.lines .. "," .. fhState.chars
+  if fhEl.size ~= size then             -- lines came or went, or the width changed: the strip refitted
+    fhEl.size = size
+    T.Hud.Refresh()
+  end
+end
+
+-- Shows the strip (while something is due) or not: settings, /toolbox farm hud.
+function FA.SetHud(on)
+  faPrefs.hud = on == true
+  faSave()
+  FA.HudUpdate(true)
+  T.Config.Sync()
+end
+
+-- The background shade (0..T.SHADE_MAX %), set in place.
+function FA.SetHudShade(n)
+  if type(n) ~= "number" or T.ShadeOf(n) ~= n then return false end
+  faPrefs.shade = n
+  faSave()
+  if fhEl.column then T.SetStyle(fhEl.column, { backgroundColor = T.ShadeColor(n) }) end
+  T.Config.Sync()
+  return true
+end
+
 -- From T.ViewsTick: the window's times, the due checks, a pending save.
 function FA.ViewTick()
   local now = T.Now()
@@ -4124,6 +4281,7 @@ function FA.ViewTick()
     faCheckedAt = now
     FA.Check()
   end
+  FA.HudUpdate()
   if faWin and faWin.GetPosition then
     local ok, x, y = pcall(faWinPosition)
     if ok and type(x) == "number" and type(y) == "number" and (x ~= faPrefs.x or y ~= faPrefs.y) and x >= 0
@@ -4139,6 +4297,7 @@ end
 function FA.SetOn(on)
   faPrefs.on = on == true
   faSave()
+  FA.HudUpdate(true)
   T.Config.Sync()
 end
 function FA.GetLead() return faPrefs.lead or 0 end
@@ -4151,6 +4310,7 @@ function FA.SetLead(v)
     if c[1] == v or c[2] == v then faPrefs.lead = c[1] end
   end
   faSave()
+  FA.HudUpdate(true)
   T.Config.Sync()
 end
 
@@ -4162,6 +4322,9 @@ function FA.Init()
     faPrefs.on = saved.on ~= false
     for _, c in ipairs(FA.LEADS) do if c[1] == saved.lead then faPrefs.lead = c[1] end end
     if type(saved.x) == "number" and type(saved.y) == "number" then faPrefs.x, faPrefs.y = saved.x, saved.y end
+    if type(saved.hx) == "number" and type(saved.hy) == "number" then faPrefs.hx, faPrefs.hy = saved.hx, saved.hy end
+    if saved.hud == true then faPrefs.hud = true end
+    if type(saved.shade) == "number" and T.ShadeOf(saved.shade) == saved.shade then faPrefs.shade = saved.shade end
     if type(saved.nextId) == "number" then faPrefs.nextId = math.floor(saved.nextId) end
     for _, r in ipairs(type(saved.plants) == "table" and saved.plants or {}) do
       if type(r) == "table" and type(r.id) == "number" and type(r.plant) == "string" and r.plant ~= ""
@@ -4182,6 +4345,12 @@ function FA.Init()
   faFullAt, faFullRaw = -math.huge, nil
   faDirty, faSavedAt, faCheckedAt = false, -math.huge, -math.huge
   if faWin then faDrop() end
+  fhEl, fhState, fhWanted, fhAt, fhPlacing = {}, fhFresh(), false, -math.huge, false
+  local listed = false
+  for _, k in ipairs(T.Hud.ORDER) do if k == FA.HUD_KEY then listed = true end end
+  if not listed then table.insert(T.Hud.ORDER, #T.Hud.ORDER, FA.HUD_KEY) end   -- before the target, built last
+  T.Hud.NAMES[FA.HUD_KEY] = FA.HUD_NAME
+  T.Hud.Register(FA.HUD_KEY, FH)
   T.RegisterPeriodic("toolbox_farm", FA.Watch, FA.CROPS_EVERY, true)
 end
 
@@ -4201,7 +4370,8 @@ function FA.DebugLines()
 end
 
 T.AddCommand("farm", "the farm tracker: your crops and when they need water (farm: the Farm window; farm list; farm"
-  .. " forget <plant>; farm add (planters near you, API 59); farm on|off; farm debug; farm probe [seconds|stop])",
+  .. " forget <plant>; farm add (planters near you, API 59); farm hud [on|off]; farm on|off; farm debug; farm probe"
+  .. " [seconds|stop])",
   function(rest)
   local word, args = T.ParseArgs(rest)
   word = word:lower()
@@ -4232,10 +4402,15 @@ T.AddCommand("farm", "the farm tracker: your crops and when they need water (far
   elseif word == "on" or word == "off" then
     FA.SetOn(word == "on")
     T.Print("Farm tracker: " .. (FA.GetOn() and "on" or "off") .. ".")
+  elseif word == "hud" then
+    local a = args:lower()
+    FA.SetHud(a == "on" or (a ~= "off" and not FA.GetHud()))
+    T.Print(FA.HUD_NAME .. ": " .. (FA.GetHud() and "on (it shows while a crop needs water, is ready, or comes due)"
+      or "off") .. ".")
   elseif word == "debug" then
     for _, l in ipairs(FA.DebugLines()) do T.Print(l) end
   else
-    T.Print("Use /" .. T.commands[1] .. " farm (the window), farm list, farm forget <plant>, farm add, farm on|off,"
-      .. " farm debug or farm probe.")
+    T.Print("Use /" .. T.commands[1] .. " farm (the window), farm list, farm forget <plant>, farm add, farm hud"
+      .. " [on|off], farm on|off, farm debug or farm probe.")
   end
 end)

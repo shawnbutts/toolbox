@@ -411,6 +411,9 @@ return function(t)
     H.chat("/tbx plan augmented masterwork")
     H.change("toolbox_planner", "pl_view", "Plan")
     H.chat("/tbx farm")                            -- the Farm window (its own from API 41): its rows are built empty
+    H.chat("/tbx farm hud on")                     -- the Farm HUD, built with settings open (to place it): its five
+    H.advance(1)                                   -- lines hidden with nothing planted
+    t.ok(H.S.frames.toolbox_farmhud ~= nil, "the Farm HUD built")
     H.advance(2)
     noErrors("settings, the guide, the version, Map overlays and planner windows")
     if os.getenv("STRESS_PRINT") then
@@ -444,8 +447,9 @@ return function(t)
       LIMITS.text, H.S.textPeak))
     -- elements: 1,400 measured 2026-10-03 with the buff block's 60 slots built, 1,490 after the skill strip's
     -- markers; the block has 40 slots since (the game counts MORE than the harness, against its 2,000: keep a
-    -- margin); 1,520 since 2026-12-09 (owner): the version notes open beside the planner, 1,513 measured
-    t.ok(H.S.live <= 1520, "at most 1,520 live elements with everything open: " .. H.S.live)
+    -- margin); 1,520 since 2026-12-09 (owner): the version notes open beside the planner, 1,513 measured; 1,530
+    -- since 2026-12-10 (owner): the Farm HUD, 1,523 measured
+    t.ok(H.S.live <= 1530, "at most 1,530 live elements with everything open: " .. H.S.live)
     t.ok(H.S.frames.toolbox_party ~= nil, "the party strip built")
     t.ok(H.S.frames.toolbox_aggro ~= nil and H.S.frames.toolbox_aggro:Find("ag_row_6").visible ~= false,
       "the aggro meter built, its six rows shown")
