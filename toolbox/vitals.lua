@@ -3630,11 +3630,8 @@ end
 local function iconOf(name)
   local tex = peIcon[name]
   if tex == nil then
-    tex = -1
-    if type(ShroudGetSkillIcon) == "function" then
-      local ok, v = pcall(ShroudGetSkillIcon, name)
-      if ok and type(v) == "number" then tex = v end
-    end
+    local ok, v = pcall(ShroudGetSkillIcon, name)
+    tex = (ok and type(v) == "number") and v or -1
     peIcon[name] = tex
   end
   return tex
