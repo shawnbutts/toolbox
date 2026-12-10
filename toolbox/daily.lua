@@ -1758,7 +1758,7 @@ local function plNum(v) if type(v) == "number" and v == v then return v end retu
 
 local function plSave() T.Save(PL.KEY, plPrefs) end
 
--- An item's key (API 37: "item:" + 32 hex), or its name on an older client.
+-- An item's key (API 37: "item:" + 32 hex), or its name when it has none.
 function PL.KeyOf(item)
   local key = T.Field(item, "key")
   if type(key) == "string" and key ~= "" then return key end

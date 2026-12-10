@@ -1540,7 +1540,7 @@ function TG.Init()
     if saved.place == "bottom" then tprefs.place = "bottom" end
     tprefs.mirror = saved.mirror == true or saved.place == "left"   -- beta 7 saved the mirror as place "left"
     if saved.effects == "debuffs" or saved.effects == "none" or saved.effects == "mine" then
-      tprefs.effects = saved.effects             -- "mine" on an older client shows them all (TG.Poll)
+      tprefs.effects = saved.effects
     end
     if type(saved.icons) == "number" and saved.icons >= 1 and saved.icons <= TG.SLOTS then
       tprefs.icons = math.floor(saved.icons)

@@ -81,18 +81,18 @@ D.SECTIONS = {
       .. "(what the nodes you harvested held, the nodes, failed harvests and gathering XP). What you make is "
       .. "counted as it reaches your bags from a station and is named like a recipe you crafted; other things "
       .. "you take off a station (materials back, salvage returns) are listed apart. Crafted also lists the "
-      .. "materials your crafts used (from each recipe's ingredients; tools and optional ones left out). On a "
-      .. "newer game client Looted also says what kinds you looted (By kind: 30 materials, 22 reagents, 1 "
+      .. "materials your crafts used (from each recipe's ingredients; tools and optional ones left out). "
+      .. "Looted also says what kinds you looted (By kind: 30 materials, 22 reagents, 1 "
       .. "armor; hover it for every kind), and a run keeps that too.",
     "Estimated values (optional): switch on Estimated values (SotANET) under Settings, XP & Loot, and "
       .. "switch Internet on for Toolbox in the add-on manager. The Loot Tracker then shows each item's count "
       .. "times its 90-day average sale price from shroudoftheavatar.net (player-uploaded receipts) and a "
       .. "total; hover a value for the price each (or switch on Show the price each: \"40 x 5g\"). Items with no "
       .. "recent sales show --, and ... while their price is looked up; quest items show quest and aren't "
-      .. "looked up (with a newer game client, Lua API 52). Only item names are sent, and each "
+      .. "looked up. Only item names are sent, and each "
       .. "price is kept for 3 days. Test connection, beside it, checks the connection. SotANET lists items "
       .. "by their English names: with the game in another language most items show --, and Toolbox says so. "
-      .. "On a game client with Lua API 63 or later, an item still in your bags takes the price its item card "
+      .. "An item still in your bags takes the price its item card "
       .. "shows (what players paid in the last month), in any language, and isn't sent to SotANET.",
     "SotANET's price estimates come from receipt data retrieved from shroudoftheavatar.net. Submit your "
       .. "receipts today.",
@@ -102,37 +102,32 @@ D.SECTIONS = {
       .. "Runs lists your last 10 with where, how long, and gold and loot value per hour, to compare farming "
       .. "spots, under a bar chart of them (the best bar green); hover a run or a bar for its numbers.",
     "A run also keeps where you played most in it: its Compass button points your compass at that spot (it's "
-      .. "the game's beacon, so it replaces yours) when you're in that run's scene. On a newer game client each "
+      .. "the game's beacon, so it replaces yours) when you're in that run's scene. Each "
       .. "run also shows as a gold flag on your map and minimap in its scene (hover it for what the run brought "
       .. "in); switch that off with Show runs on the map (Settings, Map & location).",
-    "On the newest game client every run is also kept in a file in Toolbox's data folder (up to 500; it opens "
+    "Every run is also kept in a file in Toolbox's data folder (up to 500; it opens "
       .. "in a spreadsheet too): Runs then lists your last 20, with a line of totals for all of them (play time, "
       .. "gold, items, loot value per hour); the chart and flags stay the last 10. Save runs to a file (under the "
       .. "runs) adds the runs from before to it." },
   { "Farm",
-    "Toolbox keeps track of your crops and tells you when they need water. There's nothing to set up: plant a "
-      .. "seed at a planter and Toolbox notes it (chat says \"Farm: planted Red Rose Bush\"). After you water a "
-      .. "plant, rest the pointer on it: its tooltip says when it next needs water (Next watering in: 7h 59m), "
-      .. "and Toolbox reads that and reminds you then (the game doesn't tell add-ons you watered). Plants you "
-      .. "planted before also count once you hover them. On a game client with Lua API 59 or later the game "
-      .. "lists your crops itself, so there's no hovering: Toolbox follows a planter once you plant in it or "
-      .. "water one of its plants, or click Add planters near me in the Farm window while standing by yours.",
+    "Toolbox keeps track of your crops and tells you when they need water. The game lists the crops near you, "
+      .. "your neighbors' too, so Toolbox follows a planter once you plant in it or water one of its plants (chat "
+      .. "says \"Farm: planted Red Rose Bush\"), or once you click Add planters near me in the Farm window while "
+      .. "standing by yours.",
     "The Farm window (the menu's sprout button, or the button under Settings, Crafting) lists your plants by "
       .. "place, the most urgent first: need water, ready, or water in 2h 10m. Compass points your compass at a "
       .. "place's plants (in that scene); Forget (click twice) drops plants you dug up or don't tend. A plant "
-      .. "you harvest goes when its spot reads Unused soil.",
+      .. "you harvest goes when its spot is empty.",
     "The Farm notification (Notifications page; on the notification HUD with a ping at first) says when "
       .. "plants need water (Settings, Crafting, Remind me: when it's due, or 5, 15 or 30 minutes before), when "
       .. "one is ready to harvest, and as you log in what came due while you were away. Your crops are shared "
-      .. "by every character on this computer. Before Lua API 59 Toolbox only knows what you've hovered: a plant "
-      .. "someone else watered still reads as due until you hover it, and it reads the game's English words. It "
-      .. "needs the computer's clock (every current client gives it)." },
+      .. "by every character on this computer. It needs the computer's clock (every current client gives it)." },
   { "Crafting planner",
     "Plan a craft from the recipes you know: the menu's hammer button (Crafting planner) opens the "
       .. "planner, or the button under Settings, Crafting. Type part of a recipe's name: the Recipe list fills "
       .. "as you type (Find plans the first). Pick one there, and how many Crafts. Each ingredient gets a "
       .. "line: how many you need, how many you have and how many you're short.",
-    "A slot that takes a choice of material (Metal Sheet, Metal Binding, a strap...; a newer game client) "
+    "A slot that takes a choice of material (Metal Sheet, Metal Binding, a strap...) "
       .. "gets a list of them, each with how many you have, starting on the first you have enough of. Under "
       .. "each slot, a line shows what the picked material adds to the item (a slot that doesn't pass its "
       .. "bonus on: only its weight), so you can pick for your build. Pick a material yourself and that slot "
@@ -144,8 +139,7 @@ D.SECTIONS = {
       .. "under it, as deep as it goes, instead of it going on the shopping list. Toolbox never crafts "
       .. "anything. When two recipes make it (Iron Ingot, Iron Ingot from Metal Scraps), the one named like "
       .. "the item is used, and made by changes it. The game tells Toolbox which of your recipes make each "
-      .. "item (Lua API 55), and a recipe you learn counts at once. An older game client knows only the "
-      .. "recipes named like the item.",
+      .. "item, and a recipe you learn counts at once.",
     "Show switches between the Shopping list (everything to buy or gather, added up; shown first), the "
       .. "Plan and the Build order: the crafts grouped by station, the ones that make materials first. Each is "
       .. "ticked off as you craft (what's on the crafting table counts), with how many you made. The planner "
@@ -186,9 +180,9 @@ D.SECTIONS = {
       .. "details.",
     "Its bars are the size of yours (Health bars: Size, Bar length). Settings, Toolbelt, Target bars give "
       .. "it the health bars' options: bars, numbers, background, flash when low; Target effects picks all, "
-      .. "debuffs only, only the ones you cast (a newer game client) or none; Show the target's name puts "
+      .. "debuffs only, only the ones you cast or none; Show the target's name puts "
       .. "its name above the bars (mirrored: right-aligned over its icons and bars, your bars moving down a "
-      .. "line to stay level), on a newer game client in the color the game gives a hostile creature's "
+      .. "line to stay level), in the color the game gives a hostile creature's "
       .. "difficulty (the tier in the tooltip); Leave out your pet hides it when the game targets it. With "
       .. "your health bars in "
       .. "the Toolbelt too, it runs across the whole Toolbelt: its bars start where yours do and its icons "
@@ -211,7 +205,7 @@ D.SECTIONS = {
   { "Aggro",
     "Your target's aggro list, the one the game's /verbose aggro shows over a creature: who it's attacking and "
       .. "the (up to six) it holds threat against, highest first. Settings, Toolbelt, What goes where: Aggro, "
-      .. "In Toolbelt or Own strip (a newer game client, Lua API 54).",
+      .. "In Toolbelt or Own strip.",
     "In the Toolbelt it's one line under everything: \"On you; next phil 82%\" (its bar: how close the next "
       .. "one is to taking it from you) or \"On phil; you 2nd, 64%\" (its bar, in red: how close you are to "
       .. "pulling it). Hover it for the whole list. On its own strip it's the aggro meter: the creature, then a "
@@ -228,7 +222,7 @@ D.SECTIONS = {
       .. "name, a health bar with the percent, and its effects as their skill icons at their own size (Icon "
       .. "size), debuffs outlined red and first, then the soonest to end, each with the game's wedge for the "
       .. "time left. Hover an icon for its name and time left.",
-    "On newer game clients (Lua API 49) a click on one of your pet commands (Pet Speed, Pet Strength, Pet "
+    "A click on one of your pet commands (Pet Speed, Pet Strength, Pet "
       .. "Taunting Training) dismisses it, as the pet bar's right-click does; its tooltip says \"Click to "
       .. "dismiss\". Other effects can't be dismissed. Only during combat hides it out of a fight. Move it on "
       .. "HUD layout (Pet strip), or by its grip. /toolbox pet debug (chat only) shows what the game reports." },
@@ -252,7 +246,7 @@ D.SECTIONS = {
     "Only during combat shows the bar only while you're in combat and for a few seconds after, so it can "
       .. "sit in your line of sight without being in the way. It also shows while the settings window is open, "
       .. "so you can place it. It's the Toolbelt's base, so the whole Toolbelt hides and shows with it.",
-    "Two settings on newer game clients: Replace the game's buff bar hides the game's own bar while this "
+    "Two more settings: Replace the game's buff bar hides the game's own bar while this "
       .. "one is showing (it comes back whenever this one is off), and Click a buff to dismiss it works like "
       .. "the game's right-click Dismiss. /toolbox buffs debug (chat only) shows the buffs' names and where "
       .. "each duration came from." },
@@ -279,7 +273,7 @@ D.SECTIONS = {
     "4. Open Settings, Buffs, and scroll down to Muted effects (or the Sounds page's Go to effect sounds). "
       .. "Pick the effect in the first list there. Don't press Mute.",
     "5. In the list below it, pick When it's about to run out (or When you get it).",
-    "6. Press Choose a file... and pick your file (a newer game client), or type its path in the box, "
+    "6. Press Choose a file... and pick your file, or type its path in the box, "
       .. "such as toolbox_sounds/atos.ogg, and press Set. A full path is fine: Toolbox keeps the part after "
       .. "Lua. A line below says what was set.",
     "7. Pick it in the list under the path and press Test to hear it. Remove goes back to the usual sound.",
@@ -302,16 +296,16 @@ D.SECTIONS = {
       .. "hides it.",
     "Options: size (75-250%), bar length, show bars and/or numbers, a dark or light panel behind the "
       .. "numbers, and a flash when a value drops below a percentage (Test flash shows it). They can join the "
-      .. "Toolbelt, beside the buffs (the Toolbelt page). Replace the game's health bars (newer game clients) "
+      .. "Toolbelt, beside the buffs (the Toolbelt page). Replace the game's health bars "
       .. "hides the health, focus and Vigor bars on the game's own player frame while these show." },
   { "Party Toolbelt",
-    "Settings, Party, Show the Party Toolbelt (newer game clients, Lua API 55): your party on a strip of its own, "
+    "Settings, Party, Show the Party Toolbelt: your party on a strip of its own, "
       .. "apart from your Toolbelt, while you're in a party. Each member has a row: the name, a red health bar, a "
       .. "blue focus bar and their health in percent (dead, away or offline otherwise). The lowest health's name is "
       .. "red. A member in another scene is dimmed (the game only knows the health of members in your scene), and one "
       .. "farther than your reach a little (Dim members farther than: 30 m, or off). Hover a row for the numbers, or "
       .. "where the member is. The member your target is attacking has \"> \" before their name (Mark who your "
-      .. "target is attacking, on by default; a newer game client, Lua API 54: its aggro list).",
+      .. "target is attacking, on by default: its aggro list).",
     "Effects: after the bars, each member's debuffs (outlined red) and the buffs you watch, with the time left as "
       .. "a sweep, the soonest to end first. Settings, Party, Watched buffs: add a buff's name (or part of one), say "
       .. "a heal over time you keep up; Only the watched buffs you cast leaves out another healer's copy. Choose how "
@@ -337,7 +331,7 @@ D.SECTIONS = {
       .. "damage done up and damage taken down; and healing with how much was wasted as overheal; your targets "
       .. "(damage to each creature and how long each took to kill); and damage types, a bar split by element "
       .. "for damage done and one for damage taken. Switch between this fight and the whole session with the "
-      .. "dropdown. Reset fight (Combat page) clears both. In a party (newer game clients, Lua API 55) a Party "
+      .. "dropdown. Reset fight (Combat page) clears both. In a party a Party "
       .. "section lists each member's damage and healing done; hover one for the rates, the damage they took, "
       .. "their deaths and the last hits before their last death.",
     "Block, parry & dodge (Settings, Combat, Shout blocks, parries and dodges): when you block, parry or "
@@ -384,10 +378,9 @@ D.SECTIONS = {
       .. "combat stats), all 60% at first." },
   { "Location strip",
     "A small strip showing where you are: the scene, your position (x, height, z, in whole numbers, as "
-      .. "/loc gives them) and which way you face (the compass direction and degrees, 0 north, 90 east; on a "
-      .. "newer game client an arrow before it turns as you do, pointing your way on a map with north up; "
-      .. "it can be hidden). It "
-      .. "follows you as you move. Hover it for the whole /loc line. On a newer game client it also names the "
+      .. "/loc gives them) and which way you face (the compass direction and degrees, 0 north, 90 east; an "
+      .. "arrow before it turns as you do, pointing your way on a map with north up; it can be hidden). It "
+      .. "follows you as you move. Hover it for the whole /loc line. It also names the "
       .. "kinds of water you can fish in this scene (Fishable water: salt, fresh), so you know what to expect "
       .. "on your line. It's off by default: switch it on with the menu's Location button or under Settings, "
       .. "Map & location (Show where you are), where you can also hide the facing and water lines and place "
@@ -401,10 +394,10 @@ D.SECTIONS = {
     "Sets of places you mark in a scene, shown on its map one set at a time: one for loot, one for "
       .. "gathering, one for vendors... Each scene has its own overlays (a place is only good on its own map), "
       .. "and remembers which one it shows: a Loot overlay in every scene you farm, say. Each place is a mark "
-      .. "on the region map and minimap (a newer game client), in the shape and color you picked for it, named "
+      .. "on the region map and minimap, in the shape and color you picked for it, named "
       .. "as you named it. Up to 10 overlays a scene, 39 places each. They're this character's own. The Loot "
-      .. "Tracker's run flags stay their own setting and show beside any overlay. On the newest game client "
-      .. "the full map's corner names what Toolbox shows there (Toolbox: Gathering, loot runs, last death).",
+      .. "Tracker's run flags stay their own setting and show beside any overlay. "
+      .. "The full map's corner names what Toolbox shows there (Toolbox: Gathering, loot runs, last death).",
     "The Map overlays window (the pin on the location strip, or the button under Settings, Map & "
       .. "location) holds it all. Pick the overlay shown (or None); type a name and press New (shown at once), "
       .. "or Rename or Delete (click twice) the shown one. Pick a shape and color under New marks, then stand "
@@ -412,7 +405,7 @@ D.SECTIONS = {
       .. "2); marks made before keep their look. The list holds the shown overlay's places: Compass points the "
       .. "game's compass at one (it's the game's beacon, so it replaces any you set), Set look gives it the "
       .. "shape and color above, Remove takes it out.",
-    "Share one (a newer game client, Lua API 51): Export saves the shown overlay as a file in Toolbox's data "
+    "Share one: Export saves the shown overlay as a file in Toolbox's data "
       .. "folder (Lua/AddonData, beside SavedVariables; Folder opens it). Give the file to a friend, who puts it in "
       .. "their own Toolbox data folder, picks it in the list beside Export and presses Import. It goes to its "
       .. "own scene from wherever you are, under a free name.",
@@ -422,7 +415,7 @@ D.SECTIONS = {
       .. "no longer use; in chat only, /toolbox overlay scenes lists what each scene takes, and /toolbox "
       .. "overlay forget <scene> (typed twice) deletes a scene's overlays." },
   { "Last death",
-    "When you die, Toolbox keeps where you stood, and on a newer game client your last death shows on the "
+    "When you die, Toolbox keeps where you stood, and your last death shows on the "
       .. "map and minimap in its scene: a magenta diamond named Last death (hover it for when), beside any "
       .. "overlay. Only the last one: the next death moves it. It clears itself when you come back to the spot "
       .. "(once you've been 30 m away), or once it's an hour old and you're in another scene. Last death in "
@@ -456,11 +449,10 @@ D.SECTIONS = {
   { "Moving the HUD strips",
     "The buff bar, health & focus bars, combat stats, the consumables bar and the equipment bar are HUD "
       .. "strips. Drag the grip at a strip's top-left corner (untick Lock HUD Positions, in Options > Interface "
-      .. "or your portrait's menu, to see it), or use the Position buttons in settings (HUD layout). On "
-      .. "newer game clients (Lua API 58) a strip keeps room for the grip only while the HUD is unlocked, on "
-      .. "its left: locking or unlocking doesn't move what's on it, and a strip against the screen's left edge "
-      .. "sits flush against it while locked. From Lua API 61 the HUD layout page has a button that locks or "
-      .. "unlocks the HUD for you." },
+      .. "or your portrait's menu, to see it, or the button on the HUD layout page), or use the Position buttons "
+      .. "in settings (HUD layout). A strip keeps room for the grip only while the HUD is unlocked, on its left: "
+      .. "locking or unlocking doesn't move what's on it, and a strip against the screen's left edge sits flush "
+      .. "against it while locked." },
   { "Notifications",
     "A Notifications window tells you what's new since you last saw it: your guild's message of the day, "
       .. "new mail, mail about to expire, ransoms, new rewards, guild applications and gear needing repair. It "
@@ -468,10 +460,10 @@ D.SECTIONS = {
       .. "menu's Notifications button shows the news now). Nothing already seen shows again.",
     "Switch each one on or off under Settings, Notifications. Friends and guild members coming online "
       .. "arrive as chat lines by default (guild: off).",
-    "Party comings and goings (newer game clients, Lua API 55), a chat line by default: who joins or leaves your "
+    "Party comings and goings, a chat line by default: who joins or leaves your "
       .. "party, who leaves your scene (and for where) or comes into it, and a friend or guild member going offline "
       .. "or back online. Members' scene changes aren't told for a few seconds after you change scenes yourself.",
-    "World events (a newer game client): from the game's calendar, a chat line 15 minutes before a Call "
+    "World events: from the game's calendar, a chat line 15 minutes before a Call "
       .. "to Arms or an official event starts, or when one is on as you log in, and for featured community "
       .. "events; each date once. In chat, /toolbox events says what's on now and next and whether the "
       .. "Cabalist Stronghold is open; the game's /calendar has every date and your reminders.",
@@ -501,20 +493,17 @@ D.SECTIONS = {
       .. "else's on this computer, pick it under Setups (Settings, Menu, setups, backup & reset) and press "
       .. "Import twice. A character's setup is listed once its player ticks List this character's setup (off "
       .. "at first); Export saves yours under a name (Raid layout). An import is a copy: later changes stay "
-      .. "each character's own. To take a setup to another computer (a newer game client, Lua API 51): type a "
+      .. "each character's own. To take a setup to another computer: type a "
       .. "name and press Save to a file, then copy the file from Toolbox's data folder (Open folder) to that "
       .. "folder on the other computer: it's listed there under Setups, to import.",
     "Your settings are in the game's files in Lua/SavedVariables: toolbox.<character>.character.json for "
       .. "each character, and toolbox.account.json (the setups). To back up, press Save now and copy them. To "
       .. "restore or move computers, quit the game and copy them back.",
-    "On the newest game client (Lua API 39), the game keeps dated copies too: press Back up now, and "
+    "The game keeps dated copies too: press Back up now, and "
       .. "Toolbox has one made before a reset, an import and the first start of a new version (chat names it). "
       .. "To go back, pick a copy under Back up now and press Restore twice: this character's settings and "
       .. "positions come back at once, and the file as it was is kept as a copy too. Today's counts and the XP "
       .. "session carry on. The game keeps the last five copies of each file.",
-    "On an older client, Toolbox keeps its own copy of each character's settings, positions and run "
-      .. "history in toolbox.account.json instead. If the game ever can't read a character's file (it then "
-      .. "starts Toolbox with nothing), Toolbox puts them back from that copy at once and says so in chat.",
     "Reset all settings applies at the next /lua reload; stats are kept." },
 }
 
@@ -1176,18 +1165,17 @@ N.SOURCES = {
     Check = onlineCheck("guild", "Guild members online") },
   { key = "party", label = "Party comings and goings", default = true, via = "chat", transient = true,
     tip = "Members joining or leaving your party, or leaving and coming back to your scene; a friend or guild member"
-      .. " going offline (newer game clients, Lua API 55)",
+      .. " going offline",
     Check = function(seen) return T.Party.EventsCheck(seen) end },
   { key = "party_alerts", label = "Party alerts", default = true, via = "hud", sound = true, soundKey = "ping",
     transient = true,
     tip = "A party member dropping below the health level you set, or a debuff you name landing on one (Settings,"
-      .. " Party; the Party Toolbelt on; newer game clients, Lua API 55)",
+      .. " Party; the Party Toolbelt on)",
     Active = function() return T.Party.AlertsSet() end,
     Check = function(seen) return T.Party.AlertsCheck(seen) end },
   { key = "aggro", label = "Aggro alerts", default = true, via = "hud", sound = true, soundKey = "ping",
     transient = true,
-    tip = "Your target turning to you, or away from you (Settings, Toolbelt: Aggro on; newer game clients, Lua API"
-      .. " 54)",
+    tip = "Your target turning to you, or away from you (Settings, Toolbelt: Aggro on)",
     Active = function() return T.Aggro.AlertsSet() end,
     Check = function(seen) return T.Aggro.AlertsCheck(seen) end },
   { key = "farm", label = "Farm", default = true, via = "hud", sound = true, soundKey = "ping", transient = true,
@@ -1201,7 +1189,7 @@ N.SOURCES = {
 }
 
 -- /toolbox events
-T.AddCommand("events", "what's on in the world now and next (the game's calendar, Lua API 35)", function()
+T.AddCommand("events", "what's on in the world now and next (the game's calendar)", function()
   for _, line in ipairs(N.EventsLines()) do T.Print(line) end
 end)
 

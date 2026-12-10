@@ -1091,10 +1091,7 @@ end)
 
 -- Loot Tracker on its Crafted / Gathered view.
 local function openView(view)
-  if not T.DailyDetail.SetView(view) then
-    T.Print("This game client doesn't report crafting and gathering (it needs Lua API 18).")
-    return
-  end
+  T.DailyDetail.SetView(view)
   if not T.DailyDetail.IsShown() then T.DailyDetail.SetOpen(true) end
 end
 
@@ -3014,7 +3011,7 @@ function T.OptionLines(part)
   return lines
 end
 
-add("lock", "lock or unlock the HUD's positions, the game's Lock HUD Positions (Lua API 61): lock on|off, or lock"
+add("lock", "lock or unlock the HUD's positions, the game's Lock HUD Positions: lock on|off, or lock"
   .. " alone to flip it", function(rest)
   local a = T.Trim(rest or ""):lower()
   if a == "on" then T.Hud.SetLocked(true)
@@ -3023,7 +3020,7 @@ add("lock", "lock or unlock the HUD's positions, the game's Lock HUD Positions (
   else T.Print("Use /" .. T.commands[1] .. " lock on|off, or lock alone to flip it.") end
 end)
 
-add("options", "list the game's own settings (Lua API 64), e.g. /toolbox options buff", function(rest)
+add("options", "list the game's own settings, e.g. /toolbox options buff", function(rest)
   for _, line in ipairs(T.OptionLines(rest)) do T.Print(line) end
 end)
 

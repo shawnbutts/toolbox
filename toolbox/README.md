@@ -21,7 +21,7 @@ DPS and combat stats, and notifications.
 - **Combat stats:** DPS, damage taken, healing, crits, each skill's share, per-target damage and a fight timeline.
 - **Crafting planner:** a recipe's materials, what you're short of and what to craft from scratch, with a shopping list and a build order by station, and the cost and profit at SotANET's market prices if you like.
 - **Map overlays:** mark places on your map, or let the auto map mark every resource node you gather and every creature you kill; your last death shows there too.
-- **Notifications:** guild message, mail, rewards, gear needing repair and friends coming online, in a window, on the HUD, in chat or (on a newer game client) on the game's center-screen banner, with an optional sound.
+- **Notifications:** guild message, mail, rewards, gear needing repair and friends coming online, in a window, on the HUD, in chat or on the game's center-screen banner, with an optional sound.
 - **A one-click menu:** a column of gold buttons that opens any Toolbox window, lit while it's open.
 - **All set up in one settings window,** with a search to find any setting and a guide to every feature in the game. No files to edit.
 - **Back up your setup** by copying its settings files (the settings window shows where), or reset everything to the defaults.
@@ -71,8 +71,7 @@ member with their name, health and focus bars and health in percent. The lowest 
 another scene is dimmed, and one beyond your reach a little. Each row shows the member's debuffs and the buffs you
 watch (only yours, if you like), with the time left. The member your target is attacking is marked "> ". Party order or lowest health first, only during combat,
 and yourself left out unless you want your row (Settings, Party). A notification tells who joins or leaves the party
-or your scene, and an alert when a member drops below a health level or a debuff you name lands on one. Needs a newer
-game client (Lua API 55).
+or your scene, and an alert when a member drops below a health level or a debuff you name lands on one.
 
 ## Target HUD
 
@@ -83,7 +82,7 @@ the Toolbelt above your buffs, under everything, or mirrored to the left of your
 fill from the right, level with yours), with bars sized like yours, or has its own strip. Like your health
 bars, it can show numbers beside its bars, a background behind them, and flash when low, or just its effect
 icons (settings, Toolbelt, Target bars). "Show the target's name" puts its name above the bars (mirrored, over
-its icons and bars, right-aligned), so you can see which one you have targeted; on a newer game client it takes
+its icons and bars, right-aligned), so you can see which one you have targeted; it takes
 the color the game gives a hostile creature's difficulty. "Leave out your pet" keeps it empty when the game targets your pet
 after a fight. Above the buffs and on the left its space is always kept, so nothing jumps when you pick up a
 target; on the left that leaves a transparent blank area between the Toolbelt's grip and your bars
@@ -95,12 +94,12 @@ Your target's aggro list, the one the game's /verbose aggro shows. Set it In Too
 that says who the creature is on and how close the next one is to taking it (or you are to pulling it), with the
 whole list when you hover it, or on its Own strip for the aggro meter: a row a name with a bar, who it's on in red.
 It shows in a group fight (alone it is always you). An alert when you pull aggro, and one for tanks when you lose it
-(Settings, Toolbelt). Needs a newer game client (Lua API 54).
+(Settings, Toolbelt).
 
 ## Pet strip
 
 Your pet on a strip of its own while it's out: its name and health, and its effects as big skill icons with the
-game's wedge for the time left, debuffs outlined red. On a newer game client (Lua API 49), click one of your pet
+game's wedge for the time left, debuffs outlined red. Click one of your pet
 commands (Pet Speed, Pet Strength, Pet Taunting Training) to dismiss it. Settings, Health bars, Pet.
 
 ## Gear repair
@@ -128,8 +127,8 @@ game client Looted also adds them up by kind ("By kind: 30 materials, 22 reagent
 Its **Reset** button counts from now, for one hunt or run, with gold, kills and loot value per hour of play
 ("Since 14:32 (47m)"); the Today window keeps the whole day, and **Show all of today** brings it back. Finished
 runs are kept: the **Runs** view lists your last 10 with where, how long and gold and loot value per hour, to
-compare farming spots. A run's **Compass** button points your compass at where you played most, and on a newer game client
-each run shows as a flag on your map. On the newest game client (Lua API 51) every run is also kept in a file in
+compare farming spots. A run's **Compass** button points your compass at where you played most, and
+each run shows as a flag on your map. Every run is also kept in a file in
 Toolbox's data folder (up to 500): the Runs view then lists your last 20 with a line of totals for them all (play time,
 gold, items and loot value per hour), and the file opens in a spreadsheet.
 
@@ -137,18 +136,18 @@ gold, items and loot value per hour), and the file opens in a spreadsheet.
 settings and the Loot Tracker adds each item's value (its count times its 90-day average sale price at
 shroudoftheavatar.net, built from receipts players upload) and a total for the day. It is off by
 default and needs **Internet** switched on for Toolbox in the add-on manager too. Toolbox then sends only
-item names to shroudoftheavatar.net (not quest items, on a game client with Lua API 52), remembers each price for
+item names to shroudoftheavatar.net (not quest items), remembers each price for
 3 days, and contacts no other site. Like
 any website, that site can see your IP address. **Test connection** in the settings checks it works.
 SotANET lists items by their English names, so with the game in another language most items show "--";
-Toolbox says so. With Lua API 63 or later, an item still in your bags takes the price its item card shows (what
+Toolbox says so. An item still in your bags takes the price its item card shows (what
 players paid in the last month), in any language, and isn't sent to SotANET.
 
 ## Combat stats
 
 A small HUD with your fight timer, DPS, damage taken and healing per second, crit and avoid rates, and up
 to 8 character stats you choose in settings (search, pick, Add), such as magic resistance. **Combat Detailed** adds each skill's damage
-(your pet's as one "Your pet" bar), per-target damage, damage types, a timeline, your recent fights and, in a party on a newer game client, each
+(your pet's as one "Your pet" bar), per-target damage, damage types, a timeline, your recent fights and, in a party, each
 member's damage and healing (rest the pointer on the HUD, or the menu's Combat Detailed button). Its options are under **Combat** in the settings.
 
 **Block, parry & dodge:** when you block, parry or dodge an attack, the word pops up over the middle of the
@@ -159,7 +158,7 @@ sounds.
 ## Notifications
 
 Your guild's message of the day, unread and expiring mail, ransoms, new rewards, guild applications and
-gear needing repair, friends or guild members coming online, and (on a newer game client) Calls to Arms and
+gear needing repair, friends or guild members coming online, and Calls to Arms and
 official events from the game's calendar 15 minutes before they start, in a Notifications window, a small HUD
 list or a chat line, each with an optional sound of its own (chime, ping, tap, doorbell, bell or low notes; mail rings the doorbell). Each one
 can be turned off.
@@ -168,11 +167,11 @@ can be turned off.
 
 Like the game's own skill bar: your skills' icons pop up on a strip of their own as they level, with the
 level on the icon, a bar of the progress to the next (green rising, red falling) and the training mode as
-the frame's colour. On newer game clients the right half of each icon sets the skill to train, not
+the frame's colour. The right half of each icon sets the skill to train, not
 training or unlearn with one click, and a Pause skills tile at the start of the strip sets every skill to Off
 at once, so your experience pool keeps what you earn while farming; click it
 again to put each skill back as it was. It can also show the skills on the game's own skill column (Track
-Advancement on HUD) and keep them there, and put a skill on that column or take it off (newer game clients).
+Advancement on HUD) and keep them there, and put a skill on that column or take it off.
 Vertical or horizontal; click
 one to open the Skills window. A short celebration plays when a skill gains a level and a sad one when it
 loses one (each can be switched off; your own `toolbox_skill_up.ogg` / `toolbox_skill_down.ogg` in the Lua
@@ -190,7 +189,7 @@ off to open windows from the settings as before.
 ## Location
 
 A small strip showing where you are: the scene, your position (as `/loc` gives it, in whole numbers) and
-which way you face (on a newer game client with an arrow that turns as you do), and the kinds of water you can fish in this scene ("Fishable water:
+which way you face (with an arrow that turns as you do), and the kinds of water you can fish in this scene ("Fishable water:
 salt, fresh", also on a newer client). Hover it for the whole `/loc` line. Off by default: switch it on with the menu's Location button, or under
 **Map & location** in the settings.
 
@@ -198,13 +197,13 @@ salt, fresh", also on a newer client). Hover it for the whole `/loc` line. Off b
 
 Sets of places you mark in a scene, shown on its map one set at a time: one for loot, one for gathering, one for
 vendors. Each scene has its own overlays and remembers which one it shows. Each place is a mark on the region map and
-minimap (a newer game client), in a shape and color of its own, and Compass points the game's compass at one; on the
+minimap, in a shape and color of its own, and Compass points the game's compass at one; on the
 newest client the full map's corner names what Toolbox shows there ("Toolbox: Gathering, loot runs"). Up to 10
 overlays a scene, with room for thousands of places in all. Mark as you go in the
 small **Map overlays** window, where you also make, rename and delete them, and **Mark here** marks where you stand:
 the pin on the location strip opens it (or the button under **Map & location** in the settings).
 Share one with a friend: **Export** saves the shown overlay as a file in Toolbox's data folder, and your friend puts
-it in theirs and presses **Import** (a newer game client, Lua API 51).
+it in theirs and presses **Import**.
 The location strip names the overlay the map shows, and its arrows step through them.
 Auto map, on by default in adventure areas and off in towns (a switch per scene), marks every resource node you
 gather there: in an overlay of its kind and in
@@ -226,13 +225,12 @@ station, materials first, ticked off as you craft. The Crafting Planner HUD (the
 
 ## Farm
 
-Toolbox keeps track of your crops: plant a seed at a planter and it's noted, and resting the pointer on a plant reads
-whether it needs water and when it next does ("Next watering in: 7h 59m"). The **Farm** window (the menu's sprout
-button) lists your plants by place, the most urgent first, with a Compass button for each place, and a Farm
-notification tells you when plants need water (a few minutes early, as you choose under Settings, **Crafting**), when
-one is ready to harvest, and as you log in what came due while you were away. Shared by every character on this
-computer. With Lua API 59 or later the game lists your crops itself, so there's no hovering: Toolbox follows the planters
-you plant in or water, or the ones beside you when you click **Add planters near me** in the Farm window.
+Toolbox keeps track of your crops: the game lists the crops near you, and Toolbox follows the planters you plant in or
+water, or the ones beside you when you click **Add planters near me** in the Farm window. The **Farm** window (the
+menu's sprout button) lists your plants by place, the most urgent first, with a Compass button for each place, and a
+Farm notification tells you when plants need water (a few minutes early, as you choose under Settings, **Crafting**),
+when one is ready to harvest, and as you log in what came due while you were away. Shared by every character on this
+computer.
 
 ## Commands
 
@@ -265,17 +263,13 @@ Settings are saved per character. To copy another character's setup, yours or so
 computer, pick it under **Setups** in the settings window and press **Import**. A character's setup is listed
 once its player ticks **List this character's setup for other characters** (off at first); **Export** saves
 yours under a name. An import is a copy, so later changes stay each character's own. To take a setup to another
-computer (a newer game client, Lua API 51), type a name and press **Save to a file**, then copy the file from
+computer, type a name and press **Save to a file**, then copy the file from
 Toolbox's data folder (**Open folder**) into that folder on the other computer: it's listed under **Setups** there.
 
 The files are the game's saved-variable files in `Lua/SavedVariables`: `toolbox.<character>.character.json`
 for each character, and `toolbox.account.json` shared by all (it holds the setups). To back up, press
 **Save now** under **Menu, setups, backup & reset** in the settings window and copy those files; to restore it (or move to
 another computer), quit the game and copy them back. **Reset all settings** there puts everything back to
-the defaults at the next `/lua reload`. On the newest game client (Lua API 39) the game also keeps dated copies:
+the defaults at the next `/lua reload`. The game also keeps dated copies:
 **Back up now** makes one, and Toolbox has one made before a reset, an import and the first start of a new version.
 To go back, pick a copy and press **Restore** twice: this character's settings and positions come back at once.
-
-On an older game client, without those copies, Toolbox keeps its own copy of each character's settings, positions
-and run history in `toolbox.account.json`: if the game ever can't read a character's file, Toolbox puts them back
-from that copy and says so in chat.

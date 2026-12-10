@@ -908,7 +908,7 @@ C.TOOLBELT_PARTS = {
   { key = "target", label = "Target", tip = "Your target's health and effects: the last row",
     shown = function() return T.Target.GetShow() end, show = function(on) return T.Target.SetShow(on) end,
     glued = function() return T.Target.GetGlue() end, glue = function(on) return T.Target.SetGlue(on) end },
-  { key = "aggro", label = "Aggro", tip = "Your target's aggro list: a line under everything (newer game clients)",
+  { key = "aggro", label = "Aggro", tip = "Your target's aggro list: a line under everything",
     shown = function() return T.Aggro.GetShow() end, show = function(on) return T.Aggro.SetShow(on) end,
     glued = function() return T.Aggro.GetGlue() end, glue = function(on) return T.Aggro.SetGlue(on) end },
 }
@@ -991,7 +991,7 @@ function C.ToolbeltSection()
     onChange = function(_, v) TG.SetShowText(v) end }
   children[#children + 1] = UI.Toggle{ id = "target_show_name", text = "Show the target's name",
     value = TG.GetShowName(), tooltip = "The name above the bars (with the bars or the numbers on), so you can see "
-      .. "which one you have targeted; on a newer game client in its difficulty's color, as the game shows it",
+      .. "which one you have targeted, in its difficulty's color, as the game shows it",
     onChange = function(_, v) TG.SetShowName(v) end }
   children[#children + 1] = dropdownRow("Number background", { id = "target_bg", choices = T.Vitals.BackgroundNames(),
     value = TG.GetBackground(), tooltip = "A dark or light panel behind the target's numbers",

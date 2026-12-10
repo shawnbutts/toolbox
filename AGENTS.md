@@ -7,16 +7,19 @@ This file holds current facts and rules; the history behind them is in git (`git
 
 - **Clean-room.** Do not copy or adapt code from OCX Tools or any other existing add-on. Work only
   from the official docs:
-  - https://catnipgames.net/lua/agent.html (dense API map; read first)
-  - https://catnipgames.net/lua/reference.html (full reference)
-  - https://catnipgames.net/lua/guide.html (packaging, sandbox, store)
-- **Target Lua API 25 on MoonSharp (Lua 5.2 semantics)** (`min_api_version` 25, the owner's client since
-  2026-09-30; no support for older clients). No 5.3+ features: no integer division `//`, no bitwise operators,
+  - https://www.shroudoftheavatar.com/addons/lua/agent.html (dense API map; read first)
+  - https://www.shroudoftheavatar.com/addons/lua/reference.html (full reference)
+  - https://www.shroudoftheavatar.com/addons/lua/guide.html (packaging, sandbox, store)
+  - https://www.shroudoftheavatar.com/addons/lua/qa/index.html (the QA server's, which can be ahead of live)
+  (catnipgames.net/lua until 2026-12; the live and QA docs both said API 65 on 2026-12-09)
+- **Target Lua API 65 on MoonSharp (Lua 5.2 semantics)** (`min_api_version` 65 since 2026-12-09, owner: the live
+  client's, and every check and fallback for an older client was dropped; 25 before). No 5.3+ features: no integer division `//`, no bitwise operators,
   no `utf8` library, no `math.tointeger`/`math.type`, no `<const>`/`<close>`. Also avoid `goto` and
   `table.unpack`/`unpack` so the tests run on LuaJIT too. Pass whole numbers to `%d` (use `math.floor`).
 - **The released client can lag or differ from the docs.** Read documented values defensively, keep a
   fallback that was confirmed in game, and add a `debug` subcommand that prints raw values so the owner
-  can check without guessing. Feature-detect every function newer than API 25 (`type(ShroudX) == "function"`).
+  can check without guessing. Feature-detect every function newer than API 65 (`type(ShroudX) == "function"`); one
+  up to 65 is called straight (pcall'd as usual), no type() check and no "needs a newer client" text.
 - **Use the UI theme for colours** (owner's preference): theme classes and `@` tokens follow the player's
   skin; avoid hard-coded `#rrggbb` except where the theme has nothing.
 - **Always initialise locals: `local x = nil`, never a bare `local x`.** In game a bare local inside a
@@ -37,7 +40,7 @@ This file holds current facts and rules; the history behind them is in git (`git
   Request 27 is fixed (the developers, 2026-10-18: build 2da431775a; confirmed on the live client by the owner,
   2026-11-15): one Enter calls the handler, the spec field's and `OnSubmit`'s alike, with the typed text; the box keeps
   the keyboard and chat doesn't open. `T.TextField` needs no change (if both ways fire for one press, `once` runs it
-  once). Keep the type-to-fill searches and the Set buttons: `min_api_version` 25 clients may still have the bug.
+  once). Keep the type-to-fill searches and the Set buttons (they cost nothing).
 - **Make dropdowns with `T.Window.Dropdown(UI, spec[, cap])` and refill them with `T.Window.SetChoices`** (ui.lua): a
   dropdown left to size itself is as wide as its value, and its open list cut a longer choice off (the planner's Show
   list, owner 2026-10-23; the Loot Tracker's, 2026-10-27). They set `minWidth` from the longest choice
@@ -93,18 +96,17 @@ This file holds current facts and rules; the history behind them is in git (`git
     that fails: that key isn't written, chat says so once (`T.saveRefused`). `tests/run.lua` fails any test that
     leaves a refusal, and the harness raises for unescaped text, a "/" or such a number reaching
     `ShroudSetSavedVar` (dev reports 19, 21);
-  - recovery (`B.Recover` / `B.KeepRecovery`): a copy of each character's `B.RecoverList()` keys in the account
-    file, numbered (`save_mark` in the character's file); a file back without its number is put back at start.
-    Only on a client without the game's backups (`B.UsesRecovery()`; owner, 2026-10-16): from API 39 the game keeps
-    an unreadable file beside the new one and copies a file before a reset, an import or a new version, so no copy
-    is written or put back, and `B.DropRecovery` (from `B.Recover`) deletes the old ones once the account file has
-    a game backup holding them (the index stays, emptied, `dropped`, with its `legacy` and `ceiling`). Harness:
-    `H.OlderClient(fn)` runs a test as a client without backups (the recovery copies' tests).
+  - recovery copies (1.7.0 to 1.12.0, for clients without the game's backups) are no longer written or put back: the
+    game keeps an unreadable file beside the new one and copies a file before a reset, an import or a new version
+    (API 39). `B.DropRecovery` (at start and for another character) deletes what older versions left (the copies it
+    can name, `recovery_index`, `save_mark`, `ceiling_due`) once the account file has a game backup holding them.
+    The 1.7.0 safety net (room kept for unlisted copies, a ceiling learned from a refused flush, the account undo;
+    reviews 36, 39-43) went too (owner, 2026-12-09).
 - **MoonSharp is slow** (the owner's timed `/toolbox perf`, 2026-10-14): Lua work measured at 0.3 ms in the harness took
   about 23 ms in game (saving the day: copy and check), and the game's `ShroudGetNearestWaterType` up to 28 ms. Keep big
   walks (`T.ForSaving`, `T.CheckSaved`) out of frequent paths: the session and the day are stored only with the
   flush (`D.SaveIfChanged`, also at a scene unload, logout and shutdown), the buff timers every `BB.TIMER_SAVE` (30) s.
-  The flush's work is spread over `T.FLUSH_STEPS` ticks (`T.flushStep`: session, day, setup copy, recovery copy, then
+  The flush's work is spread over `T.FLUSH_STEPS` ticks (`T.flushStep`: session, day, setup copy, then
   the game's write, flushSeconds after the last; in one tick it took up to 44 ms).
 - **No `io.*` / `os.*`**, except feature-detected `os.date`/`os.time` for the local clock (`Toolbox.Today`,
   `Toolbox.Clock`), and feature-detected `os.clock` for `/toolbox perf`'s timing only (owner, 2026-10-14: `T.PerfT`
@@ -235,10 +237,9 @@ into one if a new file is ever needed).
   build the session's first `ShroudGetRecipesMaking` took 4,449 ms, the game building its index on that call, and the
   watchdog stopped Toolbox, `/toolbox plan trace`; bug report 37; fixed in a later 55 build with the API version
   unchanged, owner 2026-10-29: no pause, and the whole book read 0.4-0.8 ms a recipe with no stutter),
-  with `ShroudGetRecipesMaking` (`D.HasMakers`) the makers come
+  with `ShroudGetRecipesMaking` the makers come
   from the game, `D.MakersOf(keyOrName)` (kept a session in `D.makers`, dropped by `D.ForgetRecipes` on
-  `ShroudOnRecipesChanged` and by `PL.Init`); below API 55 the planner's makers are the recipes named like the item
-  (`plQuickMakers`) and `/toolbox recipe` stops at the ingredients. The recipe book read (1.9.0-1.9.1: every known
+  `ShroudOnRecipesChanged` and by `PL.Init`). The recipe book read (1.9.0-1.9.1: every known
   recipe read a step at a time, about 90 s of stutter, with a confirmation window, a progress bar and "when to read
   it" settings) was REMOVED for 1.10.0 (owner, 2026-10-29: 1.10.0 ships only once the live client has API 55; a saved
   `planner.book` is dropped at start; see git history before it to bring any of it back). `ShroudGetOwnedCounts`
@@ -259,24 +260,22 @@ into one if a new file is ever needed).
   with where you stood, and on API 51 writes them to farm-probe.json; harness `H.S.underMouse = { kind, name, text,
   id }`, `H.S.inventory` (`ShroudGetInventoryItems`' rows).
   And the farm tracker (owner, 2026-12-01, for 1.13.0; header comment above `FA.KEY`): ACCOUNT-wide plants (saved var
-  `farm`), a planting from a planter's crafting window (`FA.OnCraftingState` from `D.OnCraftingState`, the seeds read
-  only then, `FA.Seeds`; `FA.OnSeeds` from core's `ShroudOnInventoryChanged`), hovering (`FA.Watch`, its own
-  `toolbox_farm` periodic every `FA.WATCH` s, only in a scene with plants or a player town / basement: `faWatching`
-  reads `ShroudGetSceneInfo` itself, not `OV.SceneKind`, whose once-a-scene cache a too-early read would fix; the
-  tooltip by `FA.Parse`, English words), relog matching by time left (`FA.Match`), the "farm" notification source
+  `farm`), read by `FA.Watch` (its own `toolbox_farm` periodic, only in a scene with plants or a player town /
+  basement: `faWatching` reads `ShroudGetSceneInfo` itself, not `OV.SceneKind`, whose once-a-scene cache a too-early
+  read would fix; the hovering, seed watch and relog matching of the first builds went with API 65 the minimum,
+  owner 2026-12-09), the "farm" notification source
   (docs.lua; `FA.Check` every `FA.CHECK_EVERY` s from `FA.ViewTick` in `T.ViewsTick`: `FA.DueGroups`, a login
-  summary once a character), the Farm window (`FA.Open`, its own from API 41, else `T.TakeSharedWindow("farm")`;
+  summary once a character), the Farm window (`FA.Open`, its own window;
   `FA.ROWS` 12 rows, `FA.Lines`, Compass / Forget twice), saved every `FA.SAVE_EVERY` s when dirty and from
   `T.SavePrefs` (`FA.SaveNow`); measured with the account file (`B.MeasureFiles`). Settings at the end of the Crafting
-  page (`fa_on`, `fa_lead`, `fa_open`); the menu's "farm" button (launcher.png's sprout). From API 59 (`FA.HasCrops`; owner,
-  2026-12-07): `FA.ReadCrops` every `FA.CROPS_EVERY` s from `FA.Watch` (registered at that period) in place of hovering and
-  the seed watch, out to the farthest crop there plus `FA.CROPS_MARGIN` (`FA.CropRadius`; owner, 2026-12-09: a busy town
+  page (`fa_on`, `fa_lead`, `fa_open`); the menu's "farm" button (launcher.png's sprout). API 59 (owner,
+  2026-12-07): `FA.ReadCrops` every `FA.CROPS_EVERY` s from `FA.Watch` (registered at that period), out to the farthest crop there plus `FA.CROPS_MARGIN` (`FA.CropRadius`; owner, 2026-12-09: a busy town
   lists hundreds of neighbors' spots), the full `FA.CROPS_RADIUS` every `FA.CROPS_FULL_EVERY` s;
   `ShroudGetCrops` lists everyone's planters, so a planter is yours (`planters`) once a spot within `FA.NEAR` m turns
   planted or watered between two readings, or by Add planters near me (`fa_add`, `/toolbox farm add`, `FA.ADD_NEAR`);
   `FA.ApplyCrops` (records by spot, `crop`; hovered ones of before taken over within `FA.MIGRATE_NEAR` m; empty or gone in
   range drops; `ripe`, `paused`); only `FA.NEAR` m is read in a scene with nothing of yours; Forget gives the planters up.
-  Harness: `H.S.crops` from `H.apiVersion` 59, `H.S.cropReads`, `H.S.cropRadius`. Harness: `H.S.clock` set
+  Harness: `H.S.crops`, `H.S.cropReads`, `H.S.cropRadius`. Harness: `H.S.clock` set
   AFTER `H.boot` (it starts afresh), `H.craftingState{ open, station }`, `H.S.inventory`, `H.S.underMouse`.
   At the end, `Toolbox.Planner` (PL; owner, 2026-10-15,
   the 1.9.0 feature; header comment): the crafting planner, `/toolbox plan [recipe]`, the shared 8th window's fourth
@@ -288,9 +287,8 @@ into one if a new file is ever needed).
   `PL.PickMaker`, `PL.Preview` (base + the
   root's picks, weight left out). Refreshed on `ShroudOnInventoryChanged` / craft results / the crafting state at most
   every `PL.Gap` s while shown (`PL.REFRESH_GAP`, or `PL.HUD_GAP` with only the HUD, plus `PL.GAP_PER_READ` for
-  each recipe the last refresh read, to `PL.GAP_MAX`; with only the HUD, not in a fight: review 67) (`PL.Tick` from `T.ViewsTick`), the plan's recipes read fresh; before API
-  55, the makers are the known recipes named like the item (`plQuickMakers`, a few calls, over
-  `D.KnownRecipes`: the game's list once a session, 4.5 ms, indexed by first word `D.KNOWN_STEP` a step from the
+  each recipe the last refresh read, to `PL.GAP_MAX`; with only the HUD, not in a fight: review 67) (`PL.Tick` from `T.ViewsTick`), the plan's recipes read fresh; the search runs over
+  `D.KnownRecipes` (the game's list once a session, 4.5 ms, indexed `D.KNOWN_STEP` a step from the
   planner opening, `D.PrepareKnown`, since one frame took 24 ms; a search finishes it at once); the shortfall's
   control is an "I'll craft" Toggle (owner: "Make it" read as if it would craft; always offered from 1.10.0, owner
   2026-10-29: the From scratch switch, `scratch`, removed and dropped at start); the Shopping list is the first and
@@ -335,7 +333,7 @@ into one if a new file is ever needed).
   character, `D.runsVersion` or the `markers` setting change; a refusal retried after `DD.MARKER_RETRY` s): a flag per
   run whose spot is in this scene, id from its date and time (`DD.MarkerId`: filing a run moves none), note
   `DD.MarkerNote`; ours no longer wanted ("run-" ids) are removed. Harness: `H.S.markers[raw][id]`,
-  `H.S.markerRefuse`, `H.S.noMarkers`, `H.S.markerSets`. The "Runs" view (`fillRuns`) reuses the item rows (`addRow(key, text)`), under a bar chart (`fillRunsChart`:
+  `H.S.markerRefuse`, `H.S.markerSets`. The "Runs" view (`fillRuns`) reuses the item rows (`addRow(key, text)`), under a bar chart (`fillRunsChart`:
   one Column per run, made the first time the view shows, `ensureRunCols`: built with the window, its elements
   pushed a character switch's rebuild past the creation rate). Rows are appended,
   never rebuilt on a timer (element cap; no reorder API); a sorted rebuild at most every `RESORT_SECONDS`
@@ -353,13 +351,13 @@ the bags were read every 10 s for good) or while the game's list isn't in, and n
   `P.OtherLanguage` (`ShroudGetClientInfo().languageCode` not "en*", read once) adds `P.LanguageNote` where
   prices are missing (header, row tooltips, settings, switching on, the test).
 - `sounds.lua`: `Toolbox.Sounds`, six sounds (`S.DEFS`: buff_expiring, debuff_landed, and notify, ping, tap,
-  mail for notifications: each source picks one; from API 34 loaded by handle, `S.Handles()`: the id at the call,
-  `ShroudGetSoundState` for ready / failed, no name clash, a missing file refused at once; the name matching stays for
-  older clients, `H.S.noSoundHandles`, and `H.S.failSounds[path]` fails a load; `N.SOUNDS` / `soundKey`; mail and expiring default to "mail", the
+  mail for notifications: each source picks one; loaded by handle (API 34): the id at the call,
+  `ShroudGetSoundState` for ready / failed, no name clash, a missing file refused at once; `H.S.failSounds[path]`
+  fails a load; `N.SOUNDS` / `soundKey`; mail and expiring default to "mail", the
   "Doorbell", and a saved "notify" with the sound off reads as the source's default), plus skill_up and skill_down, which
   skills.lua appends. Candidates in
-  order: the custom path, `Lua/toolbox_<file>` (.ogg, .wav), the shipped `toolbox/<file>`. A load counts once
-  its clip appears in `ShroudListSound()` (async); clips are found by name at play time. Never call
+  order: the custom path, `Lua/toolbox_<file>` (.ogg, .wav), the shipped `toolbox/<file>`. A clip is played by its
+  handle while `ShroudGetSoundState` says ready (else loaded again). Never call
   `ShroudListSoundReset` (it clears every add-on's clips). If sounds go silent, look in the game's Player.log.
 - `hud.lua`: `Toolbox.Hud` owns every HUD strip. A module registers (`Hud.Register`) and implements
   `FRAME_ID`, `HOME`, `BuildContent()`, `ContentSize()`, `IsShown()`, `GetSavedPosition()` /
@@ -392,7 +390,7 @@ the bags were read every 10 s for good) or while the game's list isn't in, and n
   `ShroudOnScreenChanged`): every built strip past the right or bottom edge of `ShroudGetScreenInfo`'s uiWidth /
   uiHeight is moved inside and saved through its owner (`Hud.FitBuilt`; a shown one measured where it is by its laid-out
   size, a hidden one by its saved place and last set size); `Hud.Build` fits the strips it builds too, and `Hud.Refresh` one it first shows or resizes, by the cached `Hud.screen`
-  (review 31: built hidden, it had no size yet) (harness `H.S.screen`, `H.screenChanged{...}`, `H.S.noScreen`).
+  (review 31: built hidden, it had no size yet) (harness `H.S.screen`, `H.screenChanged{...}`).
   `Hud.SetOverlay(provider)`:
   one overlay drawn over the Toolbelt (the combat shout), built through `T.BuildOrDrop` as part of the Toolbelt's frame:
   its failure fails the frame, so the retry builds both again (review 75; test_shout "the creation cap part way"). `Hud.Rebuild(key)` rebuilds one
@@ -406,7 +404,7 @@ the bags were read every 10 s for good) or while the game's list isn't in, and n
   2026-10-15: what a player who fishes can expect; the strip as wide as the line; read at a scene change, every
   `LOC.WATER_EMPTY_EVERY` s while empty for `LOC.WATER_SETTLE` s, then every `LOC.WATER_EVERY` s (30: a town's water
   decoration changes them, review 32); the nearest water, `ShroudGetNearestWaterType`, isn't asked: it took up to 28
-  ms a call in game, 2026-10-14; harness `H.S.water`, `H.S.sceneWater`, `H.S.noWater`); controls (and its Position rows: `POSITIONED`'s
+  ms a call in game, 2026-10-14; harness `H.S.water`, `H.S.sceneWater`); controls (and its Position rows: `POSITIONED`'s
   page field) on the "Map & location" page (`C.MapSection`, key "map", with the run markers' toggle; owner, 2026-10-13:
   the home for map features to come).
   Sharing (owner, 2026-11-14; API 51, `T.Data`): the window's Share row (`mw_export`, `mw_files`, `mw_import`,
@@ -648,7 +646,7 @@ the bags were read every 10 s for good) or while the game's list isn't in, and n
   (`N.CalendarChanged`). The social summary, guild message and notification counts are kept (`context`) and read
   again on a change callback (`N.Check(true)`), in the first minute's polling, or after `N.CONTEXT_EVERY` s (the 1.8.0
   perf runs: the 5-second poll was near 12 hitches a minute); `seen` = { [occurrence] = start as text }, dropped after `N.EVENT_KEEP` s unless still listed;
-  `/toolbox events` (`N.EventsLines`). Harness `H.S.calendar = { status, rows, stronghold }`, `H.S.noCalendar`. The guild message
+  `/toolbox events` (`N.EventsLines`). Harness `H.S.calendar = { status, rows, stronghold }`. The guild message
   comes from `ShroudGetGuildMotd` (API 18) when present. friends / guild are `transient` (their `seen` is an
   event number from `N.OnStatus`'s queue, never read back). `N.SETTLE` s after start, counts going down
   aren't remembered. The notification HUD's list and settings are per character: `NH.FollowCharacter` reloads
@@ -809,14 +807,14 @@ wedge (`SetSweep`, `SetSweepTimer`, refused as in game for a lone duration) read
   `H.craftResults(list, dropped)`, `H.gatherResults(list, dropped)`, `H.craftingState{...}`,
   `H.httpRespond(n, ok, code, body, err)`, `H.callback(name, ...)`.
 - Switches: `H.S.date`, `H.S.serverTime`, `H.S.clock` / `H.S.noClock`, `H.S.files[path] = true`,
-  `H.S.acceptMissing`, `H.S.noCategories`, `H.S.noCrafting`, `H.S.noGuildMotd`, `H.S.flushFails`,
+  `H.S.flushFails`,
   `H.S.httpRefuse`, `H.S.saveRefused` / `H.S.refuseKeys` (every saved-var write, or those keys), `H.S.language = { "German", "de" }` / `H.S.noLanguage`
   (the client's language; read at load: set it, then `H.reload()`), `H.S.pos = { x, y, z }` (where you stand,
   `ShroudPlayerX/Y/Z`), `H.S.sceneRaw`, `H.S.beacon` (`ShroudSetBeacon`'s), `H.S.noMap` (the beacon refused),
-  `H.S.noApi29`, `H.S.heading` (the compass heading), `H.setParty{ { name, hp, maxHp, focus, maxFocus, online,
+  `H.S.heading` (the compass heading), `H.setParty{ { name, hp, maxHp, focus, maxFocus, online,
   inScene, scene, dead, leader, buffs }, ... }` (slot order, the first you; nil = no party; fires
-  `ShroudOnPartyChanged`; `ShroudGetParty` from `H.apiVersion` 45, `H.S.partyReads`; a member's `distance` for
-  API 46's range), `H.S.char.tags` (added to the display name, same file), `H.S.recipes` (API 37 fields as given; `ShroudGetRecipeBook` from them, `H.S.noRecipeBook`, `H.S.bookCalls`), `H.inventoryChanged()`, `H.S.showRefused`; `element.laidOut = { w, h }` sets what GetSize reports.
+  `ShroudOnPartyChanged`; `H.S.partyReads`; a member's `distance` for
+  API 46's range), `H.S.char.tags` (added to the display name, same file), `H.S.recipes` (API 37 fields as given; `ShroudGetRecipeBook` from them, `H.S.bookCalls`), `H.inventoryChanged()`, `H.S.showRefused`; `element.laidOut = { w, h }` sets what GetSize reports.
 - Reading: `H.logged(pattern)`, `H.logs()`, `H.lastLog()`, `H.saved(key, scope)`, `H.frame()` (buff strip),
   `H.hud()` (glued strip), `H.vitals()`, `H.config()` (all categories built) / `H.configRaw()`, `H.detail()`,
   `H.detailRows()`, `H.daily()`, `H.dailyText(id)`, `H.notify()`, `H.notice(key)`, `H.nhud()`,
@@ -871,10 +869,7 @@ owner 2026-10-19, a player's request), x, y }` (a saved place "left", from beta 
 | `welcomed` (ACCOUNT scope) | set after the first-run welcome |
 | `version_seen` (ACCOUNT scope) | the last `T.version` started on this install: another one opens the version window once (`T.WhatsNew`, after the welcome's delay; a new install only notes it; absent = 1.7.0 or before) |
 | `skills` | `{ show = bool (default false), vertical = bool (default true), slots = 1..12, stay = seconds (SK.STAY_CHOICES; 0 = always), trigger = "levels"/"xp"/"tracked" (API 27), size = 20..64, number = bool (the level on the icon, default true), marks = bool (the API 27 training controls, default true), soundUp = bool, soundDown = bool (both default true), pause = bool (the Pause skills tile, default true), x, y }` (skills.lua; a `pauseHow` from before 2026-11-14 is dropped) |
-| `ceiling_due` | `{ v = 1, ceiling, by }`: a learned account ceiling (`recovery_index`) not yet in the account file (core.lua, review 42); dropped once it is |
-| `save_mark` | the number of the recovery copy last written (core.lua, `B.KeepRecovery`); a file without it while its copy exists is put back at start (`B.Recover`) |
-| `recovery:<lower name>` (ACCOUNT scope) | `{ v = 1, n, when = "YYYY-MM-DD HH:MM", keys = { [a B.RecoverList() key] = its saved table } }`: settings (`B.KEYS`), `loot_runs`, `skill_levels`, `buff_durations`, written at the flush after one changed |
-| `recovery_index` (ACCOUNT scope) | `{ v = 1, names = { lower name, ... }, legacy = bool, ceiling = n, by = lower name, dropped = true (API 39+: the copies deleted, `B.DropRecovery`) }`: the characters with a recovery copy, written BEFORE the copy (`B.IndexRecovery`), so `B.MeasureFiles` counts every copy; `legacy` = 1.7.0 ran on this install (its copies aren't listed until their character next plays, and the game can't list keys): `B.LEGACY_RESERVE` of the account file stays free for them (`T.ReserveFile`; review 36), a first guess (a 1.7.0 copy's learned buff durations have no cap). A flush the game refuses there (`B.FlushFailed`, from `T.Flush`, once a session; the game gives no reason) is first tried again unchanged (review 39: a passing refusal changes nothing); then room is made a step at a time (the price cache, this character's copy, the account changes since the last good flush: `T.accountUndo`, never the index itself, which only gains names, and a copy kept is listed: review 40), and if a step works everything is put back and flushed: only if that is refused is the size taken as why, the steps redone (the copy kept when the undo is room enough), and `ceiling` = the measure THEN less a margin (`B.CEILING_MARGIN`, at most a tenth) caps the file (`B.pendingCeiling` until a flush writes it: `B.KeepCeiling` before every flush, review 41; noted meanwhile in the learning character's own file, `ceiling_due`, read back at start, review 42; both refused: `T.Docs.Warn`'s window tells the player, and a restart before the next flush loses the bound, an accepted risk (owner, 2026-10-14, review 43: blocking all growth on every 1.7.0 install would cost far more)); `T.Flush` returns false, "full" when changes were undone (chat names them). `by` = whose session learned it: a copy listed later by another character was unmeasured then, so the ceiling rises by its old size (harness: `H.S.fileLimitAsGame` = the game's answer, not a raise) |
+| `save_mark`, `ceiling_due`; `recovery:<lower name>`, `recovery_index` (ACCOUNT scope) | written by 1.7.0 to 1.12.0 (recovery copies and their size bound); deleted by `B.DropRecovery` after a game backup of the account file |
 | `settings_pending` | `{ kind = "reset", backup = the game's copy made as it was asked (API 39) }`: done and deleted at the next start |
 | `setup_share` | `true` = this character's copy is listed for the others (default off; a setting, but never copied into a setup or imported) |
 | `setups` (ACCOUNT scope) | `{ v = 1, list = { { name, character = bool, when = "YYYY-MM-DD" } } }`: the setups' index, at most `B.SETUP_MAX` |
@@ -976,7 +971,9 @@ v0.5.0 (820df19), v0.6.0 (03fdeef), v0.6.1 (6322846), v0.7.0 (2d07df7), v0.8.0 (
 
 ## API notes
 
-What each newer API added and what Toolbox does with it (all feature-detected):
+What each newer API added and what Toolbox does with it. History: since 2026-12-09 `min_api_version` is 65 and
+every API below is called straight (the "feature-detected", "stays 25" and "older clients" notes describe the code
+before then; git has it).
 
 - **API 16**: replace the game's buff bar (`ShroudSetBuffBarVisible`, released by the game on reload, so
   applied every tick while ours shows) and click to dismiss (needs a click gesture). Don't follow the game
@@ -1082,14 +1079,14 @@ What each newer API added and what Toolbox does with it (all feature-detected):
   character, an import and our actions: `C.restoreDirty`), `/toolbox settings backup|backups|restore <n>`; the
   recovery copies only for older clients (above). Harness `ShroudRestoreSavedVarBackup` (`H.S.restoreRefuse`, one a
   minute), names as the game's (`H.BackupName`). Harness `H.S.backups[file]` (with the disk
-  copy), `H.S.noBackups`. 40, the map title (requested by the owner, #13082): `ShroudSetMapTitle(text |
+  copy). 40, the map title (requested by the owner, #13082): `ShroudSetMapTitle(text |
   nil)` puts one line per add-on per scene in the full map's top-left corner, as "Toolbox: text" (<= 60 characters,
   cleaned like a marker label; at most three add-ons; rate 10 then 20 a minute, the same text free; nil / "" takes it
   down; bad_title / rate / pvp / no_scene; session-only like markers, so set again on a scene load), and
   `ShroudGetMapTitle()`. The title is used: `OV.SyncTitle` (from `T.ViewsTick` after the markers; `OV.TitleText`: the
   shown overlay with places, "loot runs" when `DD.MarkersIn(raw)` > 0, "last death"; set only when the text or the
   scene changes, a refusal retried after `OV.RETRY` s; harness `H.S.mapTitles[raw]`, `H.S.titleRefuse`,
-  `H.S.titleSets`, `H.S.noMapTitle`). Seen in game (owner, 2026-10-16): the game prefixes the manifest `name` cut short,
+  `H.S.titleSets`). Seen in game (owner, 2026-10-16): the game prefixes the manifest `name` cut short,
   "Toolbox: Toolbelt, HUDs, Trackers, and mo: <text>", not "Toolbox: <text>"; a client bug, reported to the developers
   (nothing to change on our side). The location strip no longer asks `ShroudGetNearestWaterType` (owner, same day: the
   scene's kinds instead).
@@ -1227,7 +1224,7 @@ an effect file named like another sound's is refused (`S.UseFile`). **23** (subm
 into `Lua/<slug>_files/`); until then players paste a path (`S.CleanPath`). Landed in API 33: `S.Pick(title, done)` (Choose... on the Sounds page,
 `C.ChooseSound`; Choose a file... for effect sounds, `C.ChooseEffectSound`, the effect and when taken as the list
 opens), built only when `S.CanPick()`; the picked path still goes through `S.CleanPath`. Harness: `H.S.pick`,
-`H.pickFile(path)`, `H.S.noPicker`; `H.click` is a gesture. **24** (submitted 2026-10-08): one caught
+`H.pickFile(path)`; `H.click` is a gesture. **24** (submitted 2026-10-08): one caught
 fish arrives as two `ShroudOnItemsGained` calls about 4 s apart, each x1 (`/toolbox loot log`), so the Loot Tracker
 counts fish twice; no workaround (owner, 2026-10-08: wait for the fix). **25** (submitted 2026-10-08): the kind of fishable water at a position
 (`ShroudGetWaterType(x, y, z)`) or a scene's list in `ShroudGetSceneInfo()`, for the location strip; nothing in the API
@@ -1246,8 +1243,8 @@ naming whose file it is meanwhile, `T.logoutSaved` so `ShroudOnSceneUnloaded` do
 next login); older clients keep `ShroudOnSceneUnloaded`'s. A game refusal of a character write with no character in
 the world is `T.SetSavedVar`'s "no character" too, and `T.Save` says nothing for that why (a player's "Could not save
 'daily'", 2026-10-22), nor `OV.SavePending` (the batch kept, no `autoUndo`); `LN.Init` neither prints the menu's line nor
-saves at the login screen. Harness: `H.S.api43` (set after `H.boot`: the refusals and `ShroudOnBeforeLogOut` in
-`H.logout`), `H.lostConnection(stay)` (the late call, `S.char.leaving`). Check a logout, a lost connection and a
+saves at the login screen. Harness: the refusals and `ShroudOnBeforeLogOut` in `H.logout` always (API 65 the
+minimum), `H.lostConnection(stay)` (the late call, `S.char.leaving`). Check a logout, a lost connection and a
 character switch in game. **26** (submitted): the known recipes that make an item
 (`ShroudGetRecipesMaking(itemKey)`, or a light recipe book), so the planner needn't read the whole book (`D.ReadRecipeBook`,
 about 90 s a login; near 22 of 23 hitches in the owner's perf run, 2026-10-16, single `ShroudGetRecipe` calls of 260 and
@@ -1274,8 +1271,8 @@ returns a plain list of real names, and `for v in list do` over a table walks it
   This unblocks the crafting planner, and perhaps prices on other-language clients (the keys).
 - **19 and 21** (the saved "/" and the negative number) are fixed since chaos build 318 (2026-10-12). A file an older
   build couldn't read is kept beside it as `<file>.unreadable-<date>`: renaming it back restores the values (worth
-  telling players who lost settings). Keep Toolbox's escaping and "%N" numbers: players on older builds still need
-  them (`min_api_version` 25), and the 1.6.0 and earlier saves must still read.
+  telling players who lost settings). Toolbox's escaping and "%N" numbers stay (owner, 2026-12-09: kept when API
+  65 became the minimum): every save on disk is in that form, and the 1.6.0 and earlier saves must still read.
 - **24**: not the server. Picking an item up with the cursor takes it out of the bag, and putting it down counted as a new
   gain: a fish dragged into a bag right after the catch, and ANY drag between your own bags, reached
   `ShroudOnItemsGained` twice. Fixed for the next build (the API 38 reference documents it); the Loot Tracker keeps counting as it is (until then, a drag
@@ -1536,8 +1533,6 @@ Things the docs don't settle and the game hasn't shown yet. Check before dependi
 - Which values the saved-variable loader refuses: "\/" and a negative number for certain; exponent forms ("1E-05"),
   escaped quotes, newlines and non-ASCII text assumed (escaped anyway). On MoonSharp: `c:byte()` of a character past
   255 (written `%uXXXX`) and `string.char` of it reading back.
-- Recovery: that a character's own saved vars are loaded when `B.Recover` runs (ShroudOnStart with a character, and
-  `T.FollowCharacter`): read too early, a missing `save_mark` would put the copy back needlessly (same data, a chat line).
 - The crafting planner on the live client: `ShroudOnInventoryChanged` firing for the crafting table and trunks
   (`have`); a material's stats applying as the result line adds them (the owner's two-sheet test).
 - The auto map's town test (`OV.SceneKind`): `isPot` for a player town (Crossroads' id starts "POT_"), and every NPC

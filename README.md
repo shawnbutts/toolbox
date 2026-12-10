@@ -11,8 +11,7 @@ A Shroud of the Avatar Lua add-on. It needs Lua API 65 (`min_api_version` in the
   next level, and the last hour as a chart.
 - **Today**: gold picked up, kills, and XP gained since midnight. Hover it for the **Loot Tracker** (its
   **Reset** button counts one run from now, keeping the day underneath):
-  every item gained today, with counts and optional estimated values from shroudoftheavatar.net, and by kind
-  (Lua API 52).
+  every item gained today, with counts and optional estimated values from shroudoftheavatar.net, and by kind.
 - **Buff bar**: your buffs and debuffs as their skill icons with a clock-style sweep, long-lasting
   buffs grouped into one slot, sound alerts and a red flash before a buff runs out, a sound when a
   debuff lands, an only-in-combat option, and (API 16) replacing the game's own buff bar and
@@ -42,37 +41,36 @@ A Shroud of the Avatar Lua add-on. It needs Lua API 65 (`min_api_version` in the
   colour and sound (Settings, Combat).
 - **Equipment bar and repair alerts**: worn items that need repair, with a durability sweep.
 - **Notifications**: guild message of the day, new mail, expiring mail, ransoms, rewards, guild
-  applications and gear needing repair, in a window or on a scrolling notification HUD (or, from Lua API 60, on the
+  applications and gear needing repair, in a window or on a scrolling notification HUD (or on the
   game's center-screen banner).
 - **Skill activity**: your skills' icons pop up on a strip of their own as they level, with the level,
   progress and training mode (Settings, Skill activity), and one-click train / not training / unlearn markers on each
-  icon (Lua API 27), plus a Pause skills tile that sets every skill to Off in one click and puts them
+  icon, plus a Pause skills tile that sets every skill to Off in one click and puts them
   back in another; it can also show the game's tracked skills and put a skill on the game's column or take it off
   (API 27); skill level changes (up or down) can go to the notification HUD too.
 - **Menu**: a column (or row) of gold buttons on a shaded panel, top left at first, opening Toolbox's windows (and
   the location strip) with one click, bright while a window is open (settings under Menu, setups, backup & reset).
 - **Crafting planner** (the menu's Crafting planner button): a recipe's ingredients, what you have and what you're short of;
-  each material slot (Metal Sheet...) lists the choices with how many you have and shows what the picked one adds
-  (Lua API 37), with the result's stats; I'll craft plans the crafts for what you lack, with a shopping list and a build order
+  each material slot (Metal Sheet...) lists the choices with how many you have and shows what the picked one adds,
+  with the result's stats; I'll craft plans the crafts for what you lack, with a shopping list and a build order
   (both on the Crafting Planner HUD while you gather and craft) by station, ticked off as you craft. Its settings
-  have their own Crafting page. Which recipes make an item comes from the game (Lua API 55): no recipe book is read.
+  have their own Crafting page. Which recipes make an item comes from the game: no recipe book is read.
   Market prices (Settings, Crafting) put the plan in gold at SotANET's average sale prices: Estimated Buy, the
   materials used, Estimated Sell and the profit.
-- **Farm**: your crops, for every character on this computer: a seed planted at a planter is noted, and hovering a
-  plant reads its stage and next watering from its tooltip; the Farm window (the menu's sprout button, `/toolbox
-  farm`) lists them by place, most urgent first, and a Farm notification says when plants need water (Settings,
-  Crafting: Remind me), are ready, or came due while you were away. From Lua API 59 the game lists the crops
-  (`ShroudGetCrops`): no hovering, any language; the planters you plant in or water are followed, or those near you
-  (the window's Add planters near me, `/toolbox farm add`).
+- **Farm**: your crops, for every character on this computer, from the game's crop list (`ShroudGetCrops`, any
+  language): the planters you plant in or water are followed, or those near you (the window's Add planters near me,
+  `/toolbox farm add`); the Farm window (the menu's sprout button, `/toolbox farm`) lists them by place, most urgent
+  first, and a Farm notification says when plants need water (Settings, Crafting: Remind me), are ready, or came due
+  while you were away.
 - **Map overlays**: sets of places you mark in a scene, one set shown on its region map and
-  minimap at a time (Lua API 30): one for loot, one for gathering... Each scene has its own (up to 10, 39 places each)
+  minimap at a time: one for loot, one for gathering... Each scene has its own (up to 10, 39 places each)
   and remembers the one it shows; each place in its own shape and color, with a Compass button; the window shows how
   full the map storage is (all scenes share part of the character's saved file); all in a small window the location
   strip's pin opens (or the button under Settings, Map & location), and the location strip names the overlay shown,
   with arrows to step through them. **Auto map** (on by default in adventure areas, off in towns; a switch per scene
   in the window): each resource node you gather is marked in an overlay of its kind and in Gathering (every kind);
   fights too, on their own switch: each creature you kill is marked where you stand, in an overlay of its name and in
-  Fights; kinds you don't want go on an ignore list (the window's Ignore kind). **Share** one (Lua API 51): Export
+  Fights; kinds you don't want go on an ignore list (the window's Ignore kind). **Share** one: Export
   saves the shown overlay as a file in Toolbox's data folder, and a friend puts it in theirs and imports it.
   **Your last death** shows on the map in its scene, beside any overlay; the window's Last death button points your
   compass back. It clears itself once you're back there, or after an hour in another scene.
@@ -121,34 +119,34 @@ there; the commands in this table do the same from chat, for those who'd rather 
 | `/toolbox reset` | start a new XP session |
 | `/toolbox daily` | show or hide today's stats (gold, kills, XP) |
 | `/toolbox loot` (or `dd`, `dailydetailed`) (`values on\|off\|test\|refresh`) | show or hide the Loot Tracker (every item gained today); estimated values |
-| `/toolbox recipe <name>` | a recipe you know as the game reports it and its ingredients, and (Lua API 55) what it takes from raw materials through your other known recipes |
+| `/toolbox recipe <name>` | a recipe you know as the game reports it and its ingredients, and what it takes from raw materials through your other known recipes |
 | `/toolbox buffs move [x y]` | place the buff bar (no numbers: say where it is) |
 | `/toolbox buffs` (`group` / `quiet` / `sound` / `repeat` / `combat` / `flash` / `replace` / `dismiss` / `debug` / `raw` / `trace [name]`) | show or hide the buff bar; its options (`sound <name> = <file>`: an effect's own sound); diagnostics (`debug`: each buff's timing; `trace light`: log buffs matching "light" once a second for 10 s) |
 | `/toolbox consumables` (`bar` / `glue` / `add\|remove <name>` / `move`) | list food and potions in effect; the consumables bar's options |
 | `/toolbox gear` (`bar` / `glue` / `repair <%>` / `move` / `debug`) | worn items' durability; the equipment bar's options |
 | `/toolbox notify` (`<name> on\|off` / `via window\|hud\|chat` / `sound on\|off` / `show` / `hud ...`) and `/toolbox motd` | notifications; the guild message of the day |
-| `/toolbox events` | what's on in the world now and next, and the Cabalist Stronghold (the game's calendar, Lua API 35) |
+| `/toolbox events` | what's on in the world now and next, and the Cabalist Stronghold (the game's calendar) |
 | `/toolbox farm` (`list` / `forget <plant>` / `add` / `on\|off` / `debug`) | the Farm window: your crops by place, the most urgent first; `list` prints them in chat |
-| `/toolbox farm probe` (`[seconds]` / `stop`) | for a farming helper being planned: for two minutes (or as long as given), chat shows what the game says about whatever is under your mouse, such as your crops, what leaves or reaches your bags (a seed you plant) and a decoration you pick up to place, each with where you stood; on Lua API 51 the readings also go to `farm-probe.json` in Toolbox's data folder |
+| `/toolbox farm probe` (`[seconds]` / `stop`) | for a farming helper being planned: for two minutes (or as long as given), chat shows what the game says about whatever is under your mouse, such as your crops, what leaves or reaches your bags (a seed you plant) and a decoration you pick up to place, each with where you stood; the readings also go to `farm-probe.json` in Toolbox's data folder |
 | `/toolbox buffalert <1-60>` / `on` / `off` | alert this many seconds before a buff runs out (default 10) |
 | `/toolbox debuffalert on` / `off` | alert when a debuff lands |
 | `/toolbox sounds [0-100]` | show which sound files the alerts use; with a number, set the alert volume (each sound also has its own volume in settings) |
 | `/toolbox vitals` (`size <75-250>` / `text on\|off` / `bars on\|off` / `bg none\|dark\|light` / `flash <1-95>\|on\|off\|test` / `replace on\|off` / `glue on\|off` / `move [x y]` / `debug`) | show or hide the health & focus bars (or place them) |
 | `/toolbox combat` (`reset` / `size <n>` / `bg dark\|light\|none [%]` / `pet on\|off` / `stat add\|remove <Name>` / `stats` / `detail` / `events [n]` / `move [x y]`) | show or hide the combat stats HUD, Combat Detailed, and its options |
-| `/toolbox location` (`on\|off` / `facing on\|off` / `arrow on\|off` / `water on\|off` / `overlay on\|off` / `move [x y]`) | show or hide the location strip: the scene, your position (x, height, z, whole numbers), which way you face (with an arrow turning as you do, Lua API 38), the kinds of fishable water in the scene (Lua API 32) and the map overlay shown, with arrows to step through this scene's; hover it for `/loc`'s whole line |
-| `/toolbox overlay` (`<name>` / `off` / `next` / `prev` / `window` / `new <name>` / `rename <old> = <new>` / `delete <name>` / `places` / `icon <shape>` / `color <name>` / `auto [on|off]` / `auto fights [on|off]` / `scenes` / `forget <scene>` / `export` / `import [file]` / `folder`) | this scene's map overlays: list them, show one (only one at a time) or step to the next or the one before, make, rename, delete, list the shown one's places, set the shape and color of the marks you make next; auto map this scene (each node you gather marked; with fights, each creature you kill); every scene's overlays and the room they take; delete a scene's overlays (typed twice); save the shown one as a file to share, list or import overlay files, open Toolbox's data folder (Lua API 51) |
+| `/toolbox location` (`on\|off` / `facing on\|off` / `arrow on\|off` / `water on\|off` / `overlay on\|off` / `move [x y]`) | show or hide the location strip: the scene, your position (x, height, z, whole numbers), which way you face (with an arrow turning as you do), the kinds of fishable water in the scene and the map overlay shown, with arrows to step through this scene's; hover it for `/loc`'s whole line |
+| `/toolbox overlay` (`<name>` / `off` / `next` / `prev` / `window` / `new <name>` / `rename <old> = <new>` / `delete <name>` / `places` / `icon <shape>` / `color <name>` / `auto [on|off]` / `auto fights [on|off]` / `scenes` / `forget <scene>` / `export` / `import [file]` / `folder`) | this scene's map overlays: list them, show one (only one at a time) or step to the next or the one before, make, rename, delete, list the shown one's places, set the shape and color of the marks you make next; auto map this scene (each node you gather marked; with fights, each creature you kill); every scene's overlays and the room they take; delete a scene's overlays (typed twice); save the shown one as a file to share, list or import overlay files, open Toolbox's data folder |
 | `/toolbox plan [recipe]` | the crafting planner: a recipe's ingredients and material choices, what to craft from scratch, the shopping list and build order (`plan hud`: the Crafting Planner HUD) |
 | `/toolbox death` (`compass` / `clear`) | where you last died; point your compass back to it; take it off the map |
 | `/toolbox mark` (`<name>` / `remove [name]` / `compass [name]` / `look [name]`) | mark where you stand in the shown overlay (the first mark makes one, Places); remove a place (no name: the nearest within 15 m); point your compass at one (the game's beacon); give one the shape and color set for the next marks |
 | `/toolbox menu` (`on\|off` / `vertical\|horizontal` / `size <n>` / `shade <n>` / `color <name>` / `combat hide\|show` / `move [x y]`) | show or hide the menu: buttons opening Toolbox's windows with one click (`launcher` works too) |
 | `/toolbox api` | which newer API functions this game client has |
-| `/toolbox options [part]` | the game's own settings (Lua API 64, read only): their sections, or those whose id contains the part, with the value and default |
+| `/toolbox options [part]` | the game's own settings (read only): their sections, or those whose id contains the part, with the value and default |
 | `/toolbox perf [quiet] [seconds]` | measure hitches (default a minute): slow frames, and whether Toolbox was working near them; quiet pauses Toolbox's timers meanwhile, to compare |
 | `/toolbox welcome` (`reset`) | show the first-run welcome again: the line and the settings window (`reset`: at the next reload, as on a first run) |
 | `/toolbox version` | the installed version and build (git commit), and whether more than one copy is loaded |
 | `/toolbox stats [word]` | list character stats whose name contains the word (for finding stat names) |
 | `/toolbox config` | open or close the settings window |
-| `/toolbox settings` (`save` / `reset` / `cancel` / `setups` / `import` / `export` / `delete` / `file` / `folder`) | where the settings files are (`Lua/SavedVariables/toolbox.<character>.character.json` and `toolbox.account.json`) and how to back them up (copy them; to restore, quit the game and copy them back); `save` writes them now; `reset` puts every setting and position back to its default at the next `/lua reload`; `setups` lists the setups you can import (named ones, and the characters on this computer that list theirs: `share on`, off at first), `import <name>` copies one into this character now, `export <name>` saves yours under a name, `delete <name>` removes one; `file <name>` saves yours to a file in Toolbox's data folder for another computer and `folder` opens it (Lua API 51) |
+| `/toolbox settings` (`save` / `reset` / `cancel` / `setups` / `import` / `export` / `delete` / `file` / `folder`) | where the settings files are (`Lua/SavedVariables/toolbox.<character>.character.json` and `toolbox.account.json`) and how to back them up (copy them; to restore, quit the game and copy them back); `save` writes them now; `reset` puts every setting and position back to its default at the next `/lua reload`; `setups` lists the setups you can import (named ones, and the characters on this computer that list theirs: `share on`, off at first), `import <name>` copies one into this character now, `export <name>` saves yours under a name, `delete <name>` removes one; `file <name>` saves yours to a file in Toolbox's data folder for another computer and `folder` opens it |
 | `/toolbox spacing <0-12>` | set the extra space between lines in pixels (no number: show and measure it; default 2) |
 | `/toolbox font <9-32>` | set the text size of the windows and text HUD strips (Settings, General) (no number: show the current size; default 12) |
 
@@ -291,7 +289,7 @@ the day's gold and kills and a list of every item gained today with its count, h
   the `/beacon` marker; it replaces yours, so only on a click), while you're in that run's scene. On Lua
   API 30 each run is also a gold flag on the region map and minimap in its scene, its note what the run brought in
   (Settings, Map & location, **Show runs on the map**; on by default). The flags don't reach the compass: Compass does.
-  On Lua API 51 every run filed is also added to `loot-runs-<character>.json` in Toolbox's data folder
+  Every run filed is also added to `loot-runs-<character>.json` in Toolbox's data folder
   (`Lua/AddonData`), which keeps up to 500: the Runs view lists the last 20 of them, under a line of totals for every
   one (play time, gold, items, loot value per hour); **Save runs to a file** (or `/toolbox loot export`) adds the
   runs kept in the game, for runs from before. The chart and the map flags stay the last 10.
@@ -306,9 +304,9 @@ permanent effects have no sweep.
 
 **Moving it.** Drag the small grip at its top-left corner. The game hides the grip while the HUD
 is locked: untick **Lock HUD Positions** on the game's **Interface** options page, or on your
-portrait's menu, to see it (from Lua API 61, the **HUD layout** page's Unlock the HUD button or `/toolbox lock`
+portrait's menu, to see it (the **HUD layout** page's Unlock the HUD button or `/toolbox lock`
 does it too). Or use the Position buttons on the settings' **HUD layout** page
-(10 px nudges and Reset). The bar remembers where it is. On newer game clients (Lua API 58) every strip
+(10 px nudges and Reset). The bar remembers where it is. Every strip
 keeps room for the grip only while the HUD is unlocked, on its left: locking or unlocking doesn't move what's on
 it, and a strip against the screen's left edge sits flush against it while locked.
 
@@ -335,8 +333,8 @@ bar while this one is showing (the game restores it on reload, so it is applied 
 - **Effect sounds**: your own sound file for a buff or debuff, when you get it and / or when it's about to run
   out (record yourself saying its name, and you'll know which one it is). The file goes in your Lua folder or a
   folder in it, such as `Lua/toolbox_sounds/` (not `Lua/toolbox/`, which updates replace). Settings, Buffs: pick
-  the effect in Muted effects' list, choose when, then **Choose a file...** and pick it from the game's file list
-  (Lua API 33), or paste the path (`toolbox_sounds/atos.ogg`; a full path is cut to the part after `Lua`) and press
+  the effect in Muted effects' list, choose when, then **Choose a file...** and pick it from the game's file list,
+  or paste the path (`toolbox_sounds/atos.ogg`; a full path is cut to the part after `Lua`) and press
   Set; Test and Remove are below it, and the Sounds page has a button to get there. Each replaces the usual debuff or expiry sound and plays even
   with those alerts off; muting still silences it. A file that won't open (chat says so once) plays the usual
   sound.
@@ -351,7 +349,7 @@ bar while this one is showing (the game restores it on reload, so it is applied 
 alert takes the first that loads of:
 
 1. a custom path you set on the settings' **Sounds** page (any `.ogg`/`.wav`/`.mp3` inside your Lua folder; typed, or picked
-   with **Choose...** from the game's file list on Lua API 33);
+   with **Choose...** from the game's file list);
 2. a replacement beside the add-on: `Lua/toolbox_buff_expiring.ogg` / `Lua/toolbox_debuff_landed.ogg` /
    `Lua/toolbox_notify.ogg` (or `.wav`), which store updates don't touch;
 3. the default in the add-on's folder, `Lua/toolbox/<name>.ogg`.

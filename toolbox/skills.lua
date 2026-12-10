@@ -433,7 +433,6 @@ end
 local function size() return prefs.size or SK.SIZE_DEFAULT end
 local function slotCount() return prefs.slots or SK.SLOTS_DEFAULT end
 local function stay() return prefs.stay or SK.STAY_DEFAULT end
--- "tracked" needs API 27's column: on an older client it reads as "levels".
 local function trigger() return prefs.trigger or "levels" end
 -- The entries the strip shows from: the game's tracked column, or the skills that changed.
 local function shownList()
@@ -1478,10 +1477,7 @@ T.AddCommand("skills", "the skill activity strip (on|off; vertical|horizontal; x
     elseif word == "vertical" or word == "horizontal" then
       SK.SetVertical(word == "vertical")
     elseif word == "xp" or word == "levels" or word == "tracked" then
-      if not SK.SetTrigger(word) then
-        T.Print("This game client can't show the game's tracked skills (needs Lua API 27).")
-        return
-      end
+      SK.SetTrigger(word)
     elseif word == "track" or word == "untrack" then
       if args == "" then
         T.Print(SK.TrackedText())
