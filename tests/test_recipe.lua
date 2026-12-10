@@ -128,34 +128,6 @@ return function(t)
     t.ok(all():find("0 known recipes") or all():find("No known recipes yet"), all())
   end)
 
-  -- Before API 55 the whole recipe book was read for from scratch (about a minute and a half of stutter in game); it
-  -- went with API 55's lookup (owner, 2026-10-29): an older client gets the recipe and its ingredients.
-  t.test("before API 55: the recipe and its ingredients, from scratch needing a newer client; nothing read", function()
-    H.boot()
-    book()
-    local calls = 0
-    local get = ShroudGetRecipe
-    ShroudGetRecipe = function(id) calls = calls + 1 return get(id) end
-    H.clearLogs()
-    ask("/tbx recipe iron plate chest")
-    ShroudGetRecipe = get
-    local out = all()
-    t.ok(out:find("Recipe 'Iron Plate Chest'", 1, true), out)
-    t.ok(out:find("6 x Iron Plate (have 0)", 1, true), out)
-    t.ok(out:find("From scratch needs a newer game client (Lua API 55)", 1, true), out)
-    t.no(out:find("Raw materials in all", 1, true), out)
-    t.eq(calls, 1, "the recipe itself, no book")
-  end)
-
-  -- Review 77: the command's description promised raw materials on every client; they need API 55.
-  t.test("the command's description says the raw materials need Lua API 55", function()
-    H.boot()
-    local help = nil
-    for _, c in ipairs(Toolbox.CommandList()) do if c.name == "recipe" then help = c.help end end
-    t.ok(help and help:find("its ingredients", 1, true) and help:find("raw materials (Lua API 55)", 1, true),
-      tostring(help))
-  end)
-
   t.test("API 55: the makers asked once a session, again after learning a recipe", on55(function()
     H.boot()
     book()

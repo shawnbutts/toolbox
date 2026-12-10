@@ -50,7 +50,8 @@ local S   -- current host state
 
 H.CREATE_BURST, H.CREATE_RATE = 500, 200
 H.MAX_WINDOWS = 8                     -- (30 from API 41: H.apiVersion)
-H.apiVersion = nil                    -- the client's ShroudLuaApiVersion for every boot and reload (25 when nil)
+H.apiVersion = nil                    -- the client's ShroudLuaApiVersion for every boot and reload (65 when nil)
+H.hudLocked = nil                     -- true: the HUD starts locked (the game's default; see ShroudIsHudLocked)
 H.MAX_HUD_FRAMES = 8          -- docs: HUD frames per add-on
 H.MAX_ELEMENTS = 2000         -- docs: elements per add-on (live: made and not destroyed; S.live counts them)
 -- Docs: "65,536 characters of text in total (labels, buttons, toggle labels, tooltips, placeholders and
@@ -163,7 +164,7 @@ local realDate = os.date
 local realTime = os.time
 
 local function install_api()
-  ShroudLuaApiVersion = H.apiVersion or 25
+  ShroudLuaApiVersion = H.apiVersion or 65
   ShroudLuaPath = S.luaPath or "/Users/tester/SotA/Lua"
   InvalidStatResult = -999
   ShroudTime = S.time or 100
@@ -713,7 +714,7 @@ local function install_api()
     end
     -- API 50 (H.apiVersion >= 50): the known recipes making an item, by key or name (case ignored), and the index.
     -- H.S.makingCalls / H.S.indexCalls count the calls.
-    if (H.apiVersion or 25) >= 50 then
+    if (H.apiVersion or 65) >= 50 then
       local function sortedIds()
         local ids = {}
         for id in pairs(S.recipes or {}) do ids[#ids + 1] = id end
@@ -763,7 +764,7 @@ local function install_api()
   -- API 55 (H.apiVersion >= 55): what you own of an item, by key or exact name (case ignored). H.S.owned[key or
   -- name] = { carried, bank, bankInContainers, bankKnown } wins; else an item the recipes list counts its `carried`
   -- (first seen), bank 0; nil for an unknown item or no character. H.S.countCalls counts the calls.
-  if (H.apiVersion or 25) >= 55 then
+  if (H.apiVersion or 65) >= 55 then
     ShroudGetOwnedCounts = function(keyOrName)
       if not S.char.present then return nil end
       S.countCalls = (S.countCalls or 0) + 1
@@ -802,14 +803,14 @@ local function install_api()
   end
   -- API 56 (H.apiVersion >= 56): combat decks' share codes and layouts. Toolbox doesn't use them; /toolbox api tells
   -- them. Answered as the reference's "not loaded".
-  if (H.apiVersion or 25) >= 56 then
+  if (H.apiVersion or 65) >= 56 then
     ShroudGetDeckCode = function() return nil, "not_loaded" end
     ShroudGetDeckLayout = function() return nil, "not_loaded" end
   else
     ShroudGetDeckCode, ShroudGetDeckLayout = nil, nil
   end
   -- API 57: nameplates' places on screen. Unused; /toolbox api tells them. No plate drawn in the harness.
-  if (H.apiVersion or 25) >= 57 then
+  if (H.apiVersion or 65) >= 57 then
     ShroudGetNameplateRect = function() return nil, "not_found" end
     ShroudGetNameplateRects = function() return {} end
   else
@@ -817,7 +818,7 @@ local function install_api()
   end
   -- API 49: dismissing your pet's effects (a gesture; only one marked `dismissable`), by rune id or name (any case).
   -- H.S.petDismissed lists what went.
-  if (H.apiVersion or 25) >= 49 then
+  if (H.apiVersion or 65) >= 49 then
     local function petRune(idOrName)
       for i, b in ipairs(S.pet and S.pet.buffs or {}) do
         if b.id == idOrName or (type(idOrName) == "string" and b.name:lower() == idOrName:lower()) then return b, i end
@@ -844,31 +845,37 @@ local function install_api()
   else
     ShroudCanDismissPetBuff, ShroudDismissPetBuff = nil, nil
   end
-  -- API 58: the HUD lock (Lock HUD Positions; locked by default). H.S.hudUnlocked = true: unlocked; H.hudLock(on).
-  if (H.apiVersion or 25) >= 58 then
-    ShroudIsHudLocked = function() return S.hudUnlocked ~= true end
+  -- API 58: the HUD lock (Lock HUD Positions; locked by default in game). H.S.hudUnlocked = false: locked, true:
+  -- unlocked; nil: H.hudLocked (set it for a whole test; nil, the tests' default, is unlocked, so the strips keep the
+  -- grip's room as most tests expect); H.hudLock(on).
+  local function hudLocked()
+    if S.hudUnlocked == nil then return H.hudLocked == true end
+    return S.hudUnlocked == false
+  end
+  if (H.apiVersion or 65) >= 58 then
+    ShroudIsHudLocked = hudLocked
   else
     ShroudIsHudLocked = nil
   end
   -- API 61: the lock set on a gesture (one action a gesture here); ShroudOnHudLockChanged fires as for the player's.
-  if (H.apiVersion or 25) >= 61 then
+  if (H.apiVersion or 65) >= 61 then
     ShroudSetHudLocked = function(on)
       if type(on) ~= "boolean" then return false, "badValue" end
       if not S.gesture then return false, "needsGesture" end
-      if (not S.hudUnlocked) == on then return true, "ok" end
+      if hudLocked() == on then return true, "ok" end
       S.gestureUses = (S.gestureUses or 0) + 1
       if S.gestureUses > 1 then return false, "gestureSpent" end
       S.hudUnlocked = not on
       H.callback("ShroudOnHudLockChanged", on)
       return true, "ok"
     end
-    ShroudToggleHudLock = function() return ShroudSetHudLocked(S.hudUnlocked == true) end
+    ShroudToggleHudLock = function() return ShroudSetHudLocked(not hudLocked()) end
   else
     ShroudSetHudLocked, ShroudToggleHudLock = nil, nil
   end
   -- API 60: the center-screen banner. H.S.notices lists the lines shown ("Toolbox: " + the text, cleaned and cut
   -- as the game does); one an add-on in 10 s of ShroudTime ("tooSoon"); H.S.noticeRefuse = a reason refuses each.
-  if (H.apiVersion or 25) >= 60 then
+  if (H.apiVersion or 65) >= 60 then
     ShroudShowNotice = function(text, seconds)
       if seconds ~= nil and type(seconds) ~= "number" then error("ShroudShowNotice: seconds must be a number") end
       local line = tostring(text or ""):gsub("[%[%]<>]", ""):gsub("%s+", " ")
@@ -886,7 +893,7 @@ local function install_api()
     ShroudShowNotice = nil
   end
   -- API 64: the game's options, read only. H.S.options = { { id, section, name, type, value, default, choices } }.
-  if (H.apiVersion or 25) >= 64 then
+  if (H.apiVersion or 65) >= 64 then
     ShroudGetOptions = function() return copy(S.options or {}) end
     ShroudGetOption = function(id)
       for _, o in ipairs(S.options or {}) do
@@ -901,7 +908,7 @@ local function install_api()
   -- growthRate, watered, needsWater, nextWaterIn, matureIn, paused }, ... } (as the game's rows); ShroudGetCrops
   -- gives copies within the radius (default 60, at most 200) of H.S.pos, nearest first. H.S.cropReads counts the
   -- calls, H.S.cropRadius is the last radius.
-  if (H.apiVersion or 25) >= 59 then
+  if (H.apiVersion or 65) >= 59 then
     ShroudGetCrops = function(radius)
       if radius ~= nil and (type(radius) ~= "number" or radius ~= radius or radius == math.huge) then
         error("ShroudGetCrops: radius must be a number")
@@ -930,7 +937,7 @@ local function install_api()
   -- across reloads and restarts. Names 1-64 of [A-Za-z0-9_-] and ".json"; 16 files; 1 MB (H.JsonSize); one write a
   -- file in 10 s and 4 an add-on in 10 s (ShroudTime); no function / cycle / nesting past 64. H.S.dataRefuse = a
   -- reason refuses every write; H.S.folderOpened counts ShroudOpenDataFolder (a gesture).
-  if (H.apiVersion or 25) >= 51 then
+  if (H.apiVersion or 65) >= 51 then
     S.dataFiles = S.dataFiles or {}
     S.dataWrites = S.dataWrites or {}
     local function goodName(name)
@@ -1056,7 +1063,7 @@ local function install_api()
     if not here(m) then return nil end
     return copy(m.buffs or {})
   end
-  if (H.apiVersion or 25) >= 45 then              -- API 45: the whole party in one call
+  if (H.apiVersion or 65) >= 45 then              -- API 45: the whole party in one call
     ShroudGetParty = function()
       S.partyReads = (S.partyReads or 0) + 1
       local out = {}
@@ -1076,7 +1083,7 @@ local function install_api()
     ShroudGetParty = nil
   end
   -- API 46: near or far within `meters` (a member's `distance` in metres; none: near).
-  if (H.apiVersion or 25) >= 46 then
+  if (H.apiVersion or 65) >= 46 then
     ShroudGetPartyMemberRange = function(slotOrName, meters)
       local m = type(slotOrName) == "number" and pm(slotOrName) or byName(slotOrName)
       if not here(m) then return nil end
@@ -1110,7 +1117,7 @@ local function install_api()
   ShroudGetTargetId = function() local t = tg(); return t and t.id or -1 end
   -- API 48 (H.apiVersion >= 48): H.setTarget{ ..., difficulty = { tier, rank, color } } (nil: a player, friendly...).
   -- H.S.difficultyCalls counts the calls.
-  if (H.apiVersion or 25) >= 48 then
+  if (H.apiVersion or 65) >= 48 then
     ShroudGetTargetDifficulty = function()
       S.difficultyCalls = (S.difficultyCalls or 0) + 1
       local t = tg()
@@ -1121,7 +1128,7 @@ local function install_api()
   end
   -- API 54 (H.apiVersion >= 54): H.setTarget{ ..., aggro = { target = name, entries = { { name, value, share,
   -- unreachable, you } } } } (nil: none yet, a player...). H.S.aggroCalls counts the calls.
-  if (H.apiVersion or 25) >= 54 then
+  if (H.apiVersion or 65) >= 54 then
     ShroudGetTargetAggro = function()
       S.aggroCalls = (S.aggroCalls or 0) + 1
       local t = tg()
@@ -1191,7 +1198,7 @@ local function install_api()
       r.StackCount = r.StackCount + 1
       local eff = { Description = "", Value = 0, CurrentDuration = e.remaining or 0,
                     TotalDuration = e.total or 0, TotalTick = 0 }
-      if (H.apiVersion or 25) >= 47 then          -- API 47: who applied it (an effect's `fromYou` in H.setTarget)
+      if (H.apiVersion or 65) >= 47 then          -- API 47: who applied it (an effect's `fromYou` in H.setTarget)
         eff.FromYou, eff.SourceKey = e.fromYou == true, e.fromYou and 1 or (e.source or 0)
         r.FromYou = r.FromYou == true or e.fromYou == true
         r.FromYouCount = (r.FromYouCount or 0) + (e.fromYou and 1 or 0)
@@ -1800,7 +1807,7 @@ function Element:SetTint(color) self.tint = color end
 -- API 38: the game turns the picture with the compass heading (true: a needle; a table: { offset, reverse }; false
 -- stops it). A client below 38 has no such method: calling it raises, as a missing method on a game object does.
 function Element:FollowHeading(on)
-  if (H.apiVersion or 25) < 38 then error("attempt to call a nil value (method 'FollowHeading')", 2) end
+  if (H.apiVersion or 65) < 38 then error("attempt to call a nil value (method 'FollowHeading')", 2) end
   if self.kind ~= "Image" and self.kind ~= "IconButton" then
     error("Shroud.UI: FollowHeading is for an Image or IconButton", 2)
   end

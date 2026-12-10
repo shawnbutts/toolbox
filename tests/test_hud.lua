@@ -39,19 +39,14 @@ return function(t)
 
   -- API 58: the grip's room only while the HUD is unlocked (Hud.Grip), set in place on a change.
   local function withApi58(fn)
-    H.apiVersion = 58
+    H.hudLocked = true
     local ok, err = pcall(fn)
-    H.apiVersion = nil
+    H.hudLocked = nil
     if not ok then error(err, 0) end
   end
 
   t.test("the HUD's lock set from Toolbox (API 61): HUD layout's button and /toolbox lock, on a gesture", function()
-    H.boot()
-    H.chat("/tbx lock")
-    t.ok(H.logged("needs a newer game client %(Lua API 61%)"), H.lastLog())
-    H.chat("/tbx config")
-    t.eq(H.configRaw():Find("hud_lock"), nil, "no button on an older client")
-    H.apiVersion = 61
+    H.hudLocked = true
     local ok, err = pcall(function()
       H.boot()
       gluedWithBoth()
@@ -71,7 +66,7 @@ return function(t)
       t.eq(Toolbox.Hud.SetLocked(false), false, "not from a timer or a callback")
       t.ok(H.logged("only from a click or a typed command"), H.lastLog())
     end)
-    H.apiVersion = nil
+    H.hudLocked = nil
     if not ok then error(err, 0) end
   end)
 

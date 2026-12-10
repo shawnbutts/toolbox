@@ -158,19 +158,6 @@ return function(t)
     done()
   end)
 
-  t.test("a client before API 55: nothing, and Settings says why", function()
-    H.apiVersion = 54
-    H.boot()
-    H.chat("/tbx party on")
-    t.ok(H.logged("Lua API 55"))
-    t.eq(PT().GetShow(), false)
-    H.setParty(party())
-    t.eq(frame(), nil)
-    H.chat("/tbx config")
-    t.eq(H.config():Find("pt_show").enabled, false, "greyed out")
-    t.eq(H.config():Find("pt_show").tooltip, PT().NEEDS)
-    done()
-  end)
 
   t.test("more members: the rows grow four at a time, to sixteen", function()
     boot()
@@ -546,7 +533,7 @@ return function(t)
     done()
   end)
 
-  t.test("Combat Detailed: a Party section from API 55, its rows and a death's last hits", function()
+  t.test("Combat Detailed: a Party section, its rows and a death's last hits", function()
     boot()
     local p = party()
     H.setParty(p)
@@ -562,7 +549,7 @@ return function(t)
     H.setParty(p)
     H.advance(2)
     local w = H.S.windows.toolbox_combat_detail
-    t.eq(w:Find("cd_party").visible, true)
+    t.ok(w:Find("cd_party").visible ~= false)
     local shown = {}
     for _, r in ipairs(w:Find("cd_party").children[2].children) do
       if r.visible ~= false then shown[#shown + 1] = r.children[1].text .. "=" .. r.children[3].text end
@@ -573,14 +560,4 @@ return function(t)
     done()
   end)
 
-  t.test("Combat Detailed: no Party section before API 55", function()
-    H.apiVersion = 54
-    H.boot()
-    H.chat("/tbx combat detail")
-    H.advance(1)
-    local section = H.S.windows.toolbox_combat_detail:Find("cd_party")
-    t.eq(section.visible, false)
-    t.eq(#section.children, 0, "not built: its text would count")
-    done()
-  end)
 end

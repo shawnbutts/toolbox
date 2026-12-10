@@ -552,7 +552,7 @@ return function(t)
     H.clearLogs()
     H.chat("/tbx version")
     local v = Toolbox.version:gsub("%.", "%%.")
-    t.ok(H.logged("^Toolbox " .. v .. ", build dev; API 25; copies loaded: 1$"), H.lastLog())
+    t.ok(H.logged("^Toolbox " .. v .. ", build dev; API 65; copies loaded: 1$"), H.lastLog())
     ToolboxCopies = 2                        -- as if an old copy also loaded
     H.clearLogs()
     H.chat("/tbx version")
@@ -683,68 +683,15 @@ return function(t)
     t.no(H.logged("Toolbox is ready"), "and only once")
   end)
 
-  t.test("api lists which newer functions exist", function()
+  t.test("api names the client's API and the docs'", function()
     H.boot()
-    H.S.noApi16, H.S.noMapTitle, H.S.noBackups = true, true, true   -- an older client
-    H.reload()
-    ShroudGetFriends, ShroudGetGuildMembers = nil, nil
     H.clearLogs()
     H.chat("/tbx api")
-    t.ok(H.logged("Lua API 25"))
-    t.ok(H.logged("Buff bar %(API 16%): none present"))
-    H.clearLogs()
-    ShroudSetBuffBarVisible = function() end
-    ShroudGetBuffBarRect = function() end
-    ShroudGetGuildMotd = function() return "" end
-    H.chat("/tbx api")
-    t.ok(H.logged("Buff bar %(API 16%): 2 of 5 present; missing ShroudIsBuffBarVisible, ShroudCanDismissBuff"))
-    t.ok(H.logged("Friends & guild %(API 18%): 1 of 3 present"))
-    t.ok(H.logged("Crafting %(API 18%): all 2 present"))
-    t.ok(H.logged("Recipe book %(API 37%): all 1 present"))
-    t.ok(H.logged("calendar now %(API 38%): none present"), "told by the version")
-    t.ok(H.logged("Saved%-file backups %(API 39%): none present"))
-    t.ok(H.logged("Map title %(API 40%): none present"))
-    t.ok(H.logged("Helmet %(API 42%): none present"))
-    t.ok(H.logged("no nochar file %(API 43%): none present"), "told by the version")
-    H.S.noMapTitle, H.S.noBackups = nil, nil
-    ShroudSetBuffBarVisible, ShroudGetBuffBarRect, ShroudGetGuildMotd = nil, nil, nil
-    ShroudLuaApiVersion = 38
-    H.clearLogs()
-    H.chat("/tbx api")
-    t.ok(H.logged("calendar now %(API 38%): all 1 present"))
-    t.ok(H.logged("Plain item names %(API 44%): none present"))
-    ShroudLuaApiVersion = 44
-    H.clearLogs()
-    H.chat("/tbx api")
-    t.ok(H.logged("one item's weight and value %(API 41%): all 1 present"))
-    t.ok(H.logged("Plain item names %(API 44%): all 1 present"))
-    t.ok(H.logged("Recipes making an item %(API 50%): none present"))
-    ShroudLuaApiVersion = 25
-  end)
-
-  t.test("api tells the API 45-58 groups on a client that has them", function()
-    H.apiVersion = 58
-    local ok, err = pcall(function()
-      H.boot()
-      H.clearLogs()
-      H.chat("/tbx api")
-      t.ok(H.logged("Recipes making an item %(API 50%): all 2 present"), table.concat(H.logs(), " | "))
-      t.ok(H.logged("owned counts, item search %(API 55%): 1 of 3 present"), "the harness has the counts only")
-      t.ok(H.logged("Item kinds %(API 52%): all 1 present"), "told by the version")
-      t.ok(H.logged("codes and layouts %(API 56%): all 2 present"), "the decks")
-      t.ok(H.logged("Nameplates on screen %(API 57%): all 2 present"), "the nameplates")
-      t.ok(H.logged("HUD lock %(API 58%): all 1 present"), "the HUD lock")
-      t.ok(H.logged("Lua API 58 %(the docs described 65 "), "the docs' API")
-      t.ok(H.logged("Crops %(API 59%): none present"), "newer than the client")
-    end)
-    H.apiVersion = nil
-    if not ok then error(err, 0) end
+    t.ok(H.logged("^Lua API 65 %(the docs described " .. Toolbox.DOCS_API .. " when this build was made%)%.$"),
+      table.concat(H.logs(), " | "))
   end)
 
   t.test("options (API 64): the game's settings by section, or those matching a part of the id", function()
-    H.boot()
-    H.chat("/tbx options")
-    t.ok(H.logged("need a newer game client %(Lua API 64%)"), H.lastLog())
     H.apiVersion = 64
     local ok, err = pcall(function()
       H.boot()
@@ -868,7 +815,6 @@ return function(t)
     H.chat("/tbx api")
     t.ok(H.logged("^  ShroudOnCraftResults: not yet$"))
     t.ok(H.logged("^  ShroudOnGatherResults: not yet$"))
-    t.ok(H.logged("^Vigor %(API 20%): all 1 present%.$"))
     H.clearLogs()
     H.craftResults({ { kind = "craft", recipeId = 12, recipeName = "Iron Ingot", item = "Iron Ingot", quantity = 5,
                        crafted = 5, exceptional = 1, failed = 0, outcome = "mixed", experience = 120, items = {} } })

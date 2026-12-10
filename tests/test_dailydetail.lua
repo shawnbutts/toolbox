@@ -606,11 +606,11 @@ return function(t)
     H.chat("/tbx loot reset")
     H.advance(120)
     H.chat("/tbx loot reset")
-    H.advance(120)
+    H.advance(180)                                 -- (each its own length: the runs file merges alike ones)
     H.chat("/tbx loot reset")
-    H.advance(120)
+    H.advance(240)
     H.chat("/tbx loot reset")
-    local list = Toolbox.Daily.Runs()
+    local list = Toolbox.DailyDetail.RunsList()
     list[1].spot = { raw = "Novia", x = 1, y = 2, z = 3 }
     list[2].spot = { raw = "Novia", scene = 7, x = 1, y = 2, z = 3 }
     list[3].spot = { raw = "Novia", scene = "", x = 1, y = 2, z = 3 }
@@ -746,11 +746,10 @@ return function(t)
     if not ok then error(err, 0) end
   end)
 
-  t.test("run totals: one run, none priced; an older client lists the kept runs only", function()
+  t.test("run totals: one run, none priced", function()
     H.boot()
     t.eq(Toolbox.DailyDetail.TotalsText({}), "")
     local one = { date = "2026-11-01", at = "10:00", scene = "X", played = 1800, gold = 300, kills = 1, items = 4 }
     t.eq(Toolbox.DailyDetail.TotalsText({ one }), "Your run since 2026-11-01: 30m of play, gold 300 (600/h), 4 items.")
-    t.eq(Toolbox.DailyDetail.RunsList(), Toolbox.Daily.Runs(), "no data files: the kept runs")
   end)
 end

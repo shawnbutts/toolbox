@@ -10,7 +10,7 @@
             "skills.lua", "config.lua"],
   "icon": "icon.png",
   "support_url": "https://github.com/shawnbutts/toolbox",
-  "min_api_version": 25,
+  "min_api_version": 65,
   "permissions": ["network"],
   "network_hosts": ["shroudoftheavatar.net"]
 }

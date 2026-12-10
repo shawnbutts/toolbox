@@ -466,10 +466,9 @@ local function readRunsFile(file)
   return {}
 end
 
--- Every run this character has: the file's and the kept ones, newest first (the kept ones alone without data files).
+-- Every run this character has: the file's and the kept ones, newest first.
 function DD.RunsList()
   local kept = T.Daily.Runs()
-  if not T.Data.Has() then return kept end
   local who = T.PlayerName()
   if not who then return kept end
   if history.who ~= who or history.list == nil then
@@ -491,7 +490,6 @@ end
 
 -- A run was filed (Toolbox.Daily.FileRun): the history file gets it.
 function DD.SaveHistory()
-  if not T.Data.Has() then return false end
   local who = T.PlayerName()
   if not who then return false end
   local list = DD.RunsList()
@@ -509,7 +507,6 @@ end
 -- "Save runs to a file": the kept runs added to the file's (the history keeps it so already; this says how many
 -- were new to it).
 function DD.ExportRuns()
-  if not T.Data.Has() then return nil, T.Data.Why("missing") end
   local who = T.PlayerName()
   if not who then return nil, "no character is in the world" end
   local file = T.Data.FileName("loot-runs", who)
@@ -584,8 +581,8 @@ local function fillRuns()
   T.SetVisible(el.value_summary, false)
   local totals = DD.TotalsText(list)                   -- every run listed, past the rows too
   T.SetText(el.more, totals)
-  T.SetTooltip(el.more, T.Data.Has() and ("Every run kept in Toolbox's data folder (up to " .. DD.EXPORT_MAX
-    .. ", loot-runs-<character>.json)") or ("The last " .. T.Daily.RUNS_KEEP .. " runs"))
+  T.SetTooltip(el.more, "Every run kept in Toolbox's data folder (up to " .. DD.EXPORT_MAX
+    .. ", loot-runs-<character>.json)")
   T.SetVisible(el.more, totals ~= "")
 end
 
@@ -649,9 +646,8 @@ local function build()
     error(err, 0)
   end
 end
--- The Runs view's "Save runs to a file" (API 51), or an empty label without data files (nothing nil in a spec).
+-- The Runs view's "Save runs to a file" (API 51).
 local function exportButton()
-  if not T.Data.Has() then return UI.Label{ id = "dd_export", text = "", visible = false } end
   return UI.Button{ id = "dd_export", text = "Save runs to a file", visible = false, style = { marginTop = 2 },
     tooltip = "Add the runs kept in the game to your runs file in Toolbox's data folder (Lua/AddonData). Each run"
       .. " goes there as it ends anyway; this adds ones from before",
@@ -993,7 +989,7 @@ function DD.Refresh(force)
   setHeader()
   local view = DD.View()
   shown = DD.Counts(day, view, prefs.include)
-  T.SetVisible(el.dd_export, view == "runs" and T.Data.Has() and #T.Daily.Runs() > 0)
+  T.SetVisible(el.dd_export, view == "runs" and #T.Daily.Runs() > 0)
   if view == "runs" then
     fillRuns()
     return
@@ -1189,7 +1185,7 @@ end
 -- quest = true (a quest item: never looked up) } } }.
 -- Quest items (API 52's isQuest on ShroudOnItemsGained's rows, P.NoteItems): not sold, so never sent to SotANET;
 -- kept in the cache as { avg = false, quest = true } until a gain says otherwise, out of the value line's kinds.
--- The item card's prices (API 63, P.HasCardPrices; owner, 2026-12-07, for 1.13.0): ShroudGetInventoryItems' rows carry
+-- The item card's prices (API 63; owner, 2026-12-07, for 1.13.0): ShroudGetInventoryItems' rows carry
 -- what players paid for one in the last month (playersLow / playersHigh, playersSales), in every language. While
 -- names wait (and at most every P.CARD_EVERY s) the bags are read once and a name found with a players' price takes
 -- it (the middle of low and high; `game = true` in the cache), so SotANET isn't asked for it; the rest go to SotANET
@@ -1413,28 +1409,24 @@ function P.LanguageNote()
     .. " found (--)."
 end
 
-function P.HasCardPrices()
-  return type(ShroudLuaApiVersion) == "number" and ShroudLuaApiVersion >= 63
-    and type(ShroudGetInventoryItems) == "function"
-end
+-- Where prices come from, for the header: the item card's (API 63), then SotANET's.
+function P.SourceText() return "game, SotANET" end
 
--- Where prices come from, for the header: "SotANET", or with the item card's (API 63) "game, SotANET".
-function P.SourceText() return P.HasCardPrices() and "game, SotANET" or "SotANET" end
-
--- The card prices of the bags (pure but for the read): lower name -> { avg, sold }, and whether the game's price
--- list is in (a row with playersSales).
+-- The card prices of the bags (pure but for the read): lower name -> { avg, sold }, whether the game's price list is
+-- in (a row with playersSales), and the lower names in the bags.
 function P.CardPrices(items)
-  local out, fetched = {}, false
+  local out, fetched, names = {}, false, {}
   for _, it in ipairs(T.List(items)) do
     local name = T.Field(it, "name")
     local low, high, sales = T.Field(it, "playersLow"), T.Field(it, "playersHigh"), T.Field(it, "playersSales")
     if type(sales) == "number" then fetched = true end
+    if type(name) == "string" and name ~= "" then names[key(name)] = true end
     if type(name) == "string" and name ~= "" and type(low) == "number" and type(high) == "number"
         and T.Field(it, "noValue") ~= true and low + high > 0 then
       out[key(name)] = { avg = (low + high) / 2, sold = type(sales) == "number" and sales or 0 }
     end
   end
-  return out, fetched
+  return out, fetched, names
 end
 
 -- The waiting names with a card price take it; returns false while they wait for a read of the bags. The bags are
@@ -1459,10 +1451,14 @@ local function fromCards(now)
     for _, name in ipairs(queue) do cardTried[key(name)] = true end
     return true
   end
-  local prices, fetched = P.CardPrices(items)
+  local prices, fetched, inBags = P.CardPrices(items)
   if not fetched and now - (startedAt or now) < P.CARD_WAIT then
-    cardHold = true
-    return false
+    for _, name in ipairs(queue) do                    -- wait only for a name the card may yet price
+      if inBags[key(name)] then
+        cardHold = true
+        return false
+      end
+    end
   end
   for _, name in ipairs(queue) do cardTried[key(name)] = true end
   local today, clock, rest, any = T.Today(), T.Clock(), {}, false
@@ -1530,7 +1526,7 @@ function P.Tick()
     end
     queue = rest
   end
-  if #queue > 0 and P.HasCardPrices() then
+  if #queue > 0 then
     startedAt = startedAt or now
     if not fromCards(now) then return end              -- the game's list isn't in yet: wait for it
   end
@@ -1607,7 +1603,7 @@ function P.Forget()
   end
   cache = kept
   writeCache()
-  nextAt, status = 0, nil
+  nextAt, status, cardAt = 0, nil, -math.huge
   P.version = P.version + 1
   DD.Refresh()
   return n

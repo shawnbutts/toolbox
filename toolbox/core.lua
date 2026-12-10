@@ -1122,8 +1122,8 @@ local function openView(view)
   if not T.DailyDetail.IsShown() then T.DailyDetail.SetOpen(true) end
 end
 
-add("recipe", "a known recipe as the game reports it and its ingredients, and what it takes from raw materials (Lua"
-  .. " API 55) (recipe <name>)",
+add("recipe", "a known recipe as the game reports it and its ingredients, and what it takes from raw materials"
+  .. " (recipe <name>)",
     function(rest)
   for _, line in ipairs(T.Daily.RecipeLines(rest)) do T.Print(line) end
 end)
@@ -1140,7 +1140,6 @@ function ShroudOnInventoryChanged()
   T.Ran("inventory")
   T.Planner.Changed()
   if T.Farm.IsProbing() then T.Farm.OnInventory() end   -- /toolbox farm probe: what left or reached the bags
-  T.Farm.OnSeeds()                    -- the farm tracker: a seed gone at a planter is a planting
 end
 
 -- API 53: a decoration picked up to be placed. Only the farm probe listens (does planting a seed count?).
@@ -2018,7 +2017,7 @@ add("gear", "worn gear's durability, lowest first (bar on|off: the equipment bar
 end)
 
 add("target", "your target's health and effects (on|off; toolbelt on|off; place top|bottom: in the Toolbelt; "
-    .. "mirror on|off; effects all|debuffs|none; icons <1-8>; text|bars|name on|off; bg; flash <%>|on|off|test; "
+    .. "mirror on|off; effects all|debuffs|mine|none; icons <1-8>; text|bars|name on|off; bg; flash <%>|on|off|test; "
     .. "pet on|off; move [x y]; debug)", function(rest)
   local TG = T.Target
   local word, args = T.ParseArgs(rest)
@@ -2133,10 +2132,6 @@ add("party", "the Party Toolbelt: your party's health and focus on a strip of it
   word = word:lower()
   local typed = args
   args = args:lower()
-  if not PT.Has() and word ~= "debug" then
-    T.Print("Party Toolbelt: " .. PT.NEEDS .. ".")
-    return
-  end
   if word == "" then
     PT.SetShow(not PT.GetShow())
   elseif word == "on" or word == "off" then
@@ -2235,10 +2230,6 @@ add("aggro", "your target's aggro list, a Toolbelt part (on|off; toolbelt on|off
   local AG = T.Aggro
   local word, args = T.ParseArgs(rest)
   word, args = word:lower(), args:lower()
-  if not AG.Has() and word ~= "debug" then
-    T.Print("Aggro: " .. AG.NEEDS .. ".")
-    return
-  end
   if word == "" then
     AG.SetShow(not AG.GetShow())
   elseif word == "on" or word == "off" then
@@ -2345,11 +2336,7 @@ add("notify", "notifications: list; <name> on|off; [<name>] via window|hud|chat;
   if word == "via" or (T.Notify.Label(word) and arg:lower():match("^via%s")) then
     local via = (word == "via" and arg or arg:match("^%S+%s+(.*)$") or ""):lower()
     if not T.Notify.ViaLabel(via) then
-      T.Print("Use " .. c .. " [<name>] via window|hud|chat" .. (T.Notify.HasBanner() and "|banner" or "") .. ".")
-      return
-    end
-    if via == "banner" and not T.Notify.HasBanner() then
-      T.Print("The banner needs a newer game client (Lua API 60).")
+      T.Print("Use " .. c .. " [<name>] via window|hud|chat|banner.")
       return
     end
     if word ~= "via" and not T.Notify.Allows(word, via) then
@@ -2415,131 +2402,16 @@ add("motd", "show your guild's message of the day (on / off: open it by itself w
   end
 end)
 
--- /toolbox api: which functions from newer APIs this client really has. The docs (API 17 on
--- 2026-09-27) lag the client (API 20), and a documented crafting/social group was withdrawn,
--- so ask the game. Names are referenced directly: no lookup by a built name.
+-- /toolbox api: the client's API, and which functions of APIs newer than the minimum it really has (the docs and the
+-- client have differed), so ask the game. Names are referenced directly: no lookup by a built name.
 -- The Lua API version the official docs described when this build was made (update with each docs check).
 T.DOCS_API = 65
 
 function T.ApiLines()
-  local function has(f) return type(f) == "function" end
-  local function since(n) return type(ShroudLuaApiVersion) == "number" and ShroudLuaApiVersion >= n end
-  local groups = {
-    { "Buff bar (API 16)", {
-      { "ShroudSetBuffBarVisible", has(ShroudSetBuffBarVisible) },
-      { "ShroudIsBuffBarVisible", has(ShroudIsBuffBarVisible) },
-      { "ShroudGetBuffBarRect", has(ShroudGetBuffBarRect) },
-      { "ShroudCanDismissBuff", has(ShroudCanDismissBuff) },
-      { "ShroudDismissBuff", has(ShroudDismissBuff) } } },
-    { "Crafting (API 18)", {
-      { "ShroudGetRecipe", has(ShroudGetRecipe) },
-      { "ShroudGetCraftingState", has(ShroudGetCraftingState) } } },
-    { "Friends & guild (API 18)", {
-      { "ShroudGetFriends", has(ShroudGetFriends) },
-      { "ShroudGetGuildMembers", has(ShroudGetGuildMembers) },
-      { "ShroudGetGuildMotd", has(ShroudGetGuildMotd) } } },
-    { "Vigor (API 20)", { { "ShroudGetVigor", has(ShroudGetVigor) } } },
-    { "Buff categories (API 23)", {
-      { "ShroudGetBuffCategory", has(ShroudGetBuffCategory) },
-      { "ShroudGetTargetBuffCategory", has(ShroudGetTargetBuffCategory) },
-      { "ShroudBuffCategories", type(ShroudBuffCategories) == "table" } } },
-    { "Vitals (API 25)", { { "ShroudGetPlayerVitals", has(ShroudGetPlayerVitals) } } },
-    { "Skill training (API 27)", {
-      { "ShroudSetSkillMode", has(ShroudSetSkillMode) },
-      { "ShroudCanSetSkillMode", has(ShroudCanSetSkillMode) } } },
-    { "Player frame bars (API 28)", {
-      { "ShroudSetPlayerVitalBarsVisible", has(ShroudSetPlayerVitalBarsVisible) },
-      { "ShroudIsPlayerVitalBarsVisible", has(ShroudIsPlayerVitalBarsVisible) } } },
-    { "Location (API 29)", {
-      { "ShroudGetLocationText", has(ShroudGetLocationText) },
-      { "ShroudFormatLocation", has(ShroudFormatLocation) } } },
-    { "Map markers (API 30)", {
-      { "ShroudSetMapMarker", has(ShroudSetMapMarker) },
-      { "ShroudRemoveMapMarker", has(ShroudRemoveMapMarker) },
-      { "ShroudClearMapMarkers", has(ShroudClearMapMarkers) },
-      { "ShroudGetMapMarkers", has(ShroudGetMapMarkers) },
-      { "ShroudListMapMarkerIcons", has(ShroudListMapMarkerIcons) } } },
-    { "Screen (API 31)", { { "ShroudGetScreenInfo", has(ShroudGetScreenInfo) } } },
-    { "Water (API 32)", {
-      { "ShroudGetSceneWaterTypes", has(ShroudGetSceneWaterTypes) },
-      { "ShroudGetNearestWaterType", has(ShroudGetNearestWaterType) } } },
-    { "File picker (API 33)", { { "ShroudPickFile", has(ShroudPickFile) } } },
-    { "Sound handles (API 34)", {
-      { "ShroudLoadSoundHandle", has(ShroudLoadSoundHandle) },
-      { "ShroudListSoundPaths", has(ShroudListSoundPaths) },
-      { "ShroudGetSoundState", has(ShroudGetSoundState) } } },
-    { "World calendar (API 35)", {
-      { "ShroudGetCalendarEvents", has(ShroudGetCalendarEvents) },
-      { "ShroudGetCalendarEvent", has(ShroudGetCalendarEvent) },
-      { "ShroudGetCalendarSummary", has(ShroudGetCalendarSummary) },
-      { "ShroudGetCalendarReminders", has(ShroudGetCalendarReminders) },
-      { "ShroudGetCalendarTags", has(ShroudGetCalendarTags) } } },
-    { "Recipe book (API 37)", { { "ShroudGetRecipeBook", has(ShroudGetRecipeBook) } } },
-    -- API 38 adds callbacks and element methods, which can't be looked up without one: told by the version
-    { "Window show / hide, FollowHeading, calendar now (API 38)", {
-      { "API 38", since(38) } } },
-    { "Saved-file backups (API 39)", {
-      { "ShroudBackupSavedVars", has(ShroudBackupSavedVars) },
-      { "ShroudListSavedVarBackups", has(ShroudListSavedVarBackups) },
-      { "ShroudRestoreSavedVarBackup", has(ShroudRestoreSavedVarBackup) } } },
-    { "Map title (API 40)", {
-      { "ShroudSetMapTitle", has(ShroudSetMapTitle) },
-      { "ShroudGetMapTitle", has(ShroudGetMapTitle) } } },
-    -- API 41, 43 and 44 change limits, fields and callbacks: told by the version too
-    { "30 windows, one item's weight and value (API 41)", { { "API 41", since(41) } } },
-    { "Helmet (API 42)", {
-      { "ShroudIsHelmetVisible", has(ShroudIsHelmetVisible) },
-      { "ShroudSetHelmetVisible", has(ShroudSetHelmetVisible) },
-      { "ShroudToggleHelmet", has(ShroudToggleHelmet) } } },
-    { "Save before logout, no nochar file (API 43)", { { "API 43", since(43) } } },
-    { "Plain item names (API 44)", { { "API 44", since(44) } } },
-    { "Whole party (API 45)", { { "ShroudGetParty", has(ShroudGetParty) } } },
-    { "Party range (API 46)", { { "ShroudGetPartyMemberRange", has(ShroudGetPartyMemberRange) } } },
-    { "Who applied an effect (API 47)", { { "API 47", since(47) } } },
-    { "Target difficulty (API 48)", { { "ShroudGetTargetDifficulty", has(ShroudGetTargetDifficulty) } } },
-    { "Pet buffs dismissed (API 49)", {
-      { "ShroudCanDismissPetBuff", has(ShroudCanDismissPetBuff) },
-      { "ShroudDismissPetBuff", has(ShroudDismissPetBuff) } } },
-    { "Recipes making an item (API 50)", {
-      { "ShroudGetRecipesMaking", has(ShroudGetRecipesMaking) },
-      { "ShroudGetRecipeIndex", has(ShroudGetRecipeIndex) } } },
-    { "Add-on data files (API 51)", {
-      { "ShroudWriteDataFile", has(ShroudWriteDataFile) },
-      { "ShroudReadDataFile", has(ShroudReadDataFile) },
-      { "ShroudDeleteDataFile", has(ShroudDeleteDataFile) },
-      { "ShroudListDataFiles", has(ShroudListDataFiles) },
-      { "ShroudOpenDataFolder", has(ShroudOpenDataFolder) } } },
-    { "Item kinds (API 52)", { { "API 52", since(52) } } },
-    { "Decoration pose (API 53)", { { "API 53", since(53) } } },
-    { "Target threat list (API 54)", { { "ShroudGetTargetAggro", has(ShroudGetTargetAggro) } } },
-    { "All skills, owned counts, item search (API 55)", {
-      { "ShroudGetAllSkills", has(ShroudGetAllSkills) },
-      { "ShroudGetOwnedCounts", has(ShroudGetOwnedCounts) },
-      { "ShroudSearchOwnedItems", has(ShroudSearchOwnedItems) } } },
-    { "Combat decks' codes and layouts (API 56)", {
-      { "ShroudGetDeckCode", has(ShroudGetDeckCode) },
-      { "ShroudGetDeckLayout", has(ShroudGetDeckLayout) } } },
-    { "Nameplates on screen (API 57)", {
-      { "ShroudGetNameplateRect", has(ShroudGetNameplateRect) },
-      { "ShroudGetNameplateRects", has(ShroudGetNameplateRects) } } },
-    { "HUD lock (API 58)", { { "ShroudIsHudLocked", has(ShroudIsHudLocked) } } },
-    { "Crops (API 59)", { { "ShroudGetCrops", has(ShroudGetCrops) } } },
-    { "Center-screen notices (API 60)", { { "ShroudShowNotice", has(ShroudShowNotice) } } },
-    { "HUD lock set on a click (API 61)", {
-      { "ShroudSetHudLocked", has(ShroudSetHudLocked) },
-      { "ShroudToggleHudLock", has(ShroudToggleHudLock) } } },
-    { "Deck order (API 62)", {
-      { "ShroudGetDeckOrder", has(ShroudGetDeckOrder) },
-      { "ShroudSetDeckOrder", has(ShroudSetDeckOrder) } } },
-    { "Item card prices (API 63)", { { "API 63", since(63) } } },
-    { "Game options (API 64)", {
-      { "ShroudGetOptions", has(ShroudGetOptions) },
-      { "ShroudGetOption", has(ShroudGetOption) } } },
-    { "Bags and moving items (API 65)", {
-      { "ShroudGetBags", has(ShroudGetBags) },
-      { "ShroudGetBagItems", has(ShroudGetBagItems) },
-      { "ShroudMoveItem", has(ShroudMoveItem) } } },
-  }
+  -- One group a client API newer than manifest.json's min_api_version (65): { "What (API n)", { { name, present } } },
+  -- present = type(ShroudX) == "function" (or the version, for a callback or method).
+  -- Everything up to the minimum is there on every client that runs Toolbox (owner, 2026-12-09).
+  local groups = {}
   local lines = { "Lua API " .. tostring(ShroudLuaApiVersion) .. " (the docs described " .. T.DOCS_API
     .. " when this build was made)." }
   for _, g in ipairs(groups) do
@@ -2557,7 +2429,6 @@ function T.ApiLines()
     end
     lines[#lines + 1] = g[1] .. ": " .. state .. "."
   end
-  lines[#lines + 1] = "Sounds (API 15) can't be probed: re-test with /" .. T.commands[1] .. " sounds test."
   for _, line in ipairs(T.ProbeLines()) do lines[#lines + 1] = line end
   return lines
 end
@@ -3585,13 +3456,7 @@ DF.REASONS = {
   unreadable = "the file can't be read (it was set aside as .unreadable)",
   diskError = "the game couldn't write to the disk",
   noAddon = "files can't be used right now",
-  missing = "this game client can't use files (it needs Lua API 51)",
 }
-
-function DF.Has()
-  return type(ShroudWriteDataFile) == "function" and type(ShroudReadDataFile) == "function"
-    and type(ShroudListDataFiles) == "function" and type(ShroudDeleteDataFile) == "function"
-end
 
 -- A reason as player text.
 function DF.Why(reason) return DF.REASONS[reason] or ("the game said " .. tostring(reason)) end
@@ -3616,7 +3481,6 @@ end
 
 -- Writes `value` (a table) as file `name`. Returns true, or false and a reason (DF.REASONS' keys).
 function DF.Write(name, value)
-  if not DF.Has() then return false, "missing" end
   local ok, done, why = pcall(ShroudWriteDataFile, name, value)
   if not ok then return false, "diskError" end
   if done then return true end
@@ -3625,7 +3489,6 @@ end
 
 -- File `name` as a table, or nil and a reason.
 function DF.Read(name)
-  if not DF.Has() then return nil, "missing" end
   local ok, v, why = pcall(ShroudReadDataFile, name)
   if not ok then return nil, "unreadable" end
   if type(v) ~= "table" then return nil, why or "unreadable" end
@@ -3633,17 +3496,15 @@ function DF.Read(name)
 end
 
 function DF.Delete(name)
-  if not DF.Has() then return false, "missing" end
   local ok, done, why = pcall(ShroudDeleteDataFile, name)
   if not ok then return false, "diskError" end
   if done then return true end
   return false, why or "diskError"
 end
 
--- Toolbox's files whose names start with `kind` and "-", by name: { { name, size, time } }; empty without files.
+-- Toolbox's files whose names start with `kind` and "-", by name: { { name, size, time } }.
 function DF.List(kind)
   local out = {}
-  if not DF.Has() then return out end
   local ok, list = pcall(ShroudListDataFiles)
   if not ok then return out end
   local prefix = kind and (kind .. "-") or ""
@@ -3667,7 +3528,6 @@ end
 
 -- Shows the folder in the system's file browser (a click or a command). Returns true, or false and a reason.
 function DF.OpenFolder()
-  if type(ShroudOpenDataFolder) ~= "function" then return false, "missing" end
   local ok, done, why = pcall(ShroudOpenDataFolder)
   if not ok then return false, "diskError" end
   if done then return true end
@@ -4193,7 +4053,6 @@ end
 -- Saves this character's settings and positions to a file named after `text`. Returns true and the file's name, or
 -- false and why.
 function B.SaveFile(text)
-  if not T.Data.Has() then return false, T.Data.Why("missing") end
   local name = B.CleanName(text)
   if not name then return false, "give it a name" end
   T.SavePrefs()                          -- where the windows and strips are now

@@ -185,16 +185,11 @@ end
 -- exception: a strip placed against the screen's left edge (place x 0) sits flush against it while locked.
 Hud.locked = false
 function Hud.ReadLock()
-  local locked = false
-  if type(ShroudIsHudLocked) == "function" then
-    local ok, v = pcall(ShroudIsHudLocked)
-    locked = ok and v == true
-  end
-  Hud.locked = locked
+  local ok, v = pcall(ShroudIsHudLocked)
+  Hud.locked = ok and v == true
 end
 -- Lock HUD Positions set by Toolbox (API 61; owner, 2026-12-07): only on the player's click or typed command (a
 -- gesture). `on` true locks, false unlocks, nil flips it. Says in chat what happened; returns ok.
-function Hud.CanSetLock() return type(ShroudSetHudLocked) == "function" and type(ShroudIsHudLocked) == "function" end
 Hud.LOCK_WHY = {
   needsGesture = "the game takes it only from a click or a typed command",
   gestureSpent = "that click already did as much as the game allows; try again",
@@ -202,11 +197,6 @@ Hud.LOCK_WHY = {
   notNow = "the game can't change it right now (loading?)",
 }
 function Hud.SetLocked(on)
-  if not Hud.CanSetLock() then
-    T.Print("Locking the HUD from Toolbox needs a newer game client (Lua API 61): use Options > Interface, Lock HUD"
-      .. " Positions.")
-    return false
-  end
   Hud.ReadLock()
   if on == nil then on = not Hud.locked end
   local ok, done, why = pcall(ShroudSetHudLocked, on == true)
@@ -2256,7 +2246,6 @@ end
 
 -- Writes overlay `ov` (default: the shown one) to its file. Returns the file's name, or nil and why.
 function OV.Export(ov)
-  if not T.Data.Has() then return nil, T.Data.Why("missing") end
   ov = ov or OV.Shown()
   if not ov then return nil, "show the overlay to export first" end
   local data = OV.ExportData(ov)
@@ -3351,8 +3340,8 @@ T.AddCommand("overlay", "map overlays, sets of places you mark in a scene, one s
         local names = {}
         for _, f in ipairs(files) do names[#names + 1] = f.file .. " (" .. f.name .. ", " .. f.scene .. ")" end
         T.Print(#names > 0 and ("Overlay files: " .. table.concat(names, "; ") .. ". " .. c
-          .. "overlay import <file> adds one.") or (T.Data.Has() and ("No overlay files in Toolbox's data folder ("
-          .. c .. "overlay folder opens it).") or ("Couldn't import: " .. T.Data.Why("missing") .. ".")))
+          .. "overlay import <file> adds one.") or ("No overlay files in Toolbox's data folder ("
+          .. c .. "overlay folder opens it)."))
         return
       end
       local made, where = OV.Import(pick.file)
@@ -3846,7 +3835,6 @@ local function mwBuild()
       tooltip = "Your map overlays' share of this character's saved file (the game keeps at most 256 KB a file):"
         .. " /" .. T.commands[1] .. " overlay scenes shows what each scene takes" },
   }
-  local share = T.Data.Has()
   local children = {
     row({ UI.Label{ text = "Shown", class = "text", style = { marginRight = 6 } }, mwEl.pick }, 0),
     row({ mwEl.ovname, UI.Button{ id = "mw_new", text = "New", style = { marginLeft = 4 },
@@ -3860,7 +3848,7 @@ local function mwBuild()
     row({ mwEl.autoLine }),
     row({ mwEl.auto, mwEl.fights, UI.Label{ text = "", style = { flexGrow = 1 } }, mwEl.ignore, mwEl.death }, 2),
   }
-  if share then                          -- API 51: share the shown overlay as a file, import a friend's
+  do                                     -- share the shown overlay as a file, import a friend's
     mwEl.files = T.Window.Dropdown(UI, { id = "mw_files", choices = { OV.MW_NO_FILES }, value = OV.MW_NO_FILES,
       style = { flexGrow = 1, flexShrink = 1, marginLeft = 4 },
       tooltip = "Overlay files in Toolbox's data folder (Lua/AddonData): yours, or ones friends gave you",
@@ -3877,8 +3865,8 @@ local function mwBuild()
   end
   children[#children + 1] = row({ mwEl.msg, mwEl.storage })
   mw = UI.Window{
-    id = MW_ID, title = "Map overlays", width = 420, height = share and 365 or 335, minWidth = 340,
-    minHeight = share and 325 or 295, x = T.Window.DEFAULT_X, y = T.Window.DEFAULT_Y, escCloses = true,
+    id = MW_ID, title = "Map overlays", width = 420, height = 365, minWidth = 340,
+    minHeight = 325, x = T.Window.DEFAULT_X, y = T.Window.DEFAULT_Y, escCloses = true,
     style = { paddingLeft = 8, paddingRight = 8, paddingTop = 4, paddingBottom = 6 },
     children = children,
   }

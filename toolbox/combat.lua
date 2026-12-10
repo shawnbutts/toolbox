@@ -1073,8 +1073,8 @@ local function buildDetail()
     cdEl.targets[i] = barRow()
     targetRows[i] = cdEl.targets[i].row
   end
-  local partyRows = {}                -- only on a client with the party manager (its text counts, shown or not)
-  for i = 1, T.Party.Has() and CD.PARTY_ROWS or 0 do
+  local partyRows = {}
+  for i = 1, CD.PARTY_ROWS do
     cdEl.party[i] = barRow()
     partyRows[i] = cdEl.party[i].row
   end
@@ -1117,11 +1117,11 @@ local function buildDetail()
         UI.Label{ id = "cd_peak", text = "", class = "dim", style = { marginTop = 2 } },
         heading("Healing"),
         UI.Label{ id = "cd_heal", text = "", class = "text", style = { whiteSpace = "wrap" } },
-        UI.Column{ id = "cd_party", visible = T.Party.Has(), children = T.Party.Has() and {
+        UI.Column{ id = "cd_party", children = {
           heading("Party: damage / healing done"),
           UI.Column{ children = partyRows },
           UI.Label{ id = "cd_noparty", text = "No party lines yet.", class = "dim", visible = false },
-        } or {} },
+        } },
         heading("Targets"),
         UI.Column{ children = targetRows },
         UI.Label{ id = "cd_notargets", text = "Nothing hit yet.", class = "dim", visible = false },

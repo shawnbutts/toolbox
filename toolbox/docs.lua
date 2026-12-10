@@ -1519,12 +1519,10 @@ end
 -- "banner" (API 60, ShroudShowNotice; owner, 2026-12-07): the game's center-screen banner, over every window, as
 -- "Toolbox: Title: text" (several notices of one check in one line, "; " between; the game cuts it at 200). The game
 -- takes one an add-on every 10 s and none while another add-on's is up: a refusal is tried again next check (not
--- seen yet); with add-on windows hidden (/lua hideui) the line goes to chat. Offered only where it exists.
+-- seen yet); with add-on windows hidden (/lua hideui) the line goes to chat.
 N.BANNER_MAX = 200
 N.BANNER_SECONDS = 8
-function N.HasBanner() return type(ShroudShowNotice) == "function" end
 N.DELIVERY.banner = function(list)
-  if not N.HasBanner() then return false end
   local parts = {}
   for _, item in ipairs(list) do
     parts[#parts + 1] = (item.notice.title or item.source.label) .. ": " .. item.notice.text
@@ -1971,7 +1969,6 @@ N.SOUND_SUFFIX = " + sound"
 -- HUD only, never a window to close; owner, 2026-10-02).
 function N.Allows(key, via)
   if not N.DELIVERY[via] then return false end
-  if via == "banner" and not N.HasBanner() then return false end   -- API 60
   local src = sourceFor(key)
   if not src or not src.vias then return src ~= nil end
   for _, v in ipairs(src.vias) do if v == via then return true end end
@@ -2073,7 +2070,6 @@ function N.ViaLabel(via)
 end
 
 -- The delivery a source uses ("window" or "hud").
--- A saved "banner" on a client without it reads as the source's default (kept for a client with it).
 function N.GetVia(key)
   local sp = prefsNow().sources[key]
   if sp and N.Allows(key, sp.via) then return sp.via end

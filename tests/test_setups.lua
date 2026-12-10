@@ -431,12 +431,4 @@ return function(t)
       t.eq(names(), "Raid (file, 2026-11-14)", "one left: no file name needed")
     end)
   end)
-
-  t.test("files: an older client has no Files row; the command says why", function()
-    H.boot()
-    H.chat("/tbx config")
-    t.eq(H.config():Find("setup_file"), nil)
-    H.chat("/tbx settings file Raid")
-    t.ok(H.logged("^Couldn't save it: this game client can't use files %(it needs Lua API 51%)"), H.lastLog())
-  end)
 end

@@ -1019,7 +1019,6 @@ end
 
 function D.OnCraftingState(state)
   D.stationOpen = T.Field(state, "open") == true
-  T.Farm.OnCraftingState(state)          -- a planter: the farm tracker watches for a seed
 end
 
 -- At start: whether a crafting window is already open (a /lua reload at a station).
@@ -1321,31 +1320,22 @@ end
 
 -- ---------------------------------------------------------------------------
 -- /toolbox recipe <name>: a probe for the crafting planner (owner, 2026-10-05). Prints a known recipe as
--- ShroudGetRecipe gives it, every field included (an undocumented one, such as a list of choices for an
--- ingredient, would show here), then expands it "from scratch" through the recipes you know: an ingredient
--- some known recipe makes (by its `results` name) is broken down into that recipe's ingredients, the rest are
--- raw. Read-only. Which recipes make an ingredient comes from the game (API 55, D.MakersOf); before it, the
--- ingredients alone. (Until 1.10.0 the whole recipe book was read a recipe a step for it, about a minute and a half
--- of stutter; owner, 2026-10-29: gone with API 55's lookup.)
+-- ShroudGetRecipe gives it, every field included (an undocumented one, such as a list of choices for an ingredient,
+-- would show here), then expands it "from scratch" through the recipes you know: an ingredient some known recipe makes
+-- (by its `results` name) is broken down into that recipe's ingredients, the rest are raw. Read-only. Which recipes
+-- make an ingredient comes from the game (API 55, D.MakersOf). (Until 1.10.0 the whole recipe book was read a recipe a
+-- step for it, about a minute and a half of stutter; owner, 2026-10-29: gone with API 55's lookup.)
 -- ---------------------------------------------------------------------------
 
--- The known recipes, read once a session and shared (the planner's search, and its makers by name before API 55):
--- { { id, name, lower, categoryKey } }, and by the first word of the lower-case name. The game's list is one call
--- (4.5 ms for 1,764 in game); indexing it took 24 ms in one frame (owner's perf, 2026-10-15), so it's indexed
--- D.KNOWN_STEP recipes a D.KNOWN_PERIOD step from D.PrepareKnown (the planner opening), under a second; a search
--- before then finishes it at once (D.KnownRecipes(true)). Dropped when the recipes change (D.ForgetRecipes).
+-- The known recipes, read once a session (the planner's search): { { id, name, lower, categoryKey } }. The game's list
+-- is one call (4.5 ms for 1,764 in game); indexing it took 24 ms in one frame (owner's perf, 2026-10-15), so it's
+-- indexed D.KNOWN_STEP recipes a D.KNOWN_PERIOD step from D.PrepareKnown (the planner opening), under a second; a
+-- search before then finishes it at once (D.KnownRecipes(true)). Dropped when the recipes change (D.ForgetRecipes).
 D.KNOWN_STEP, D.KNOWN_PERIOD = 150, 0.05
 local KNOWN_TIMER = "toolbox_known_recipes"
-local knownList, knownByWord = nil, nil
+local knownList = nil
 local knownSrc, knownBuild = nil, nil  -- the game's list (once a session); the index being built
 local knownWaiting = {}
-
--- A lower-case name's first word (up to its first space), for the index below; plain find: patterns are slow here.
-function D.FirstWord(lower)
-  local sp = lower:find(" ", 1, true)
-  if sp then return lower:sub(1, sp - 1) end
-  return lower
-end
 
 -- /toolbox plan trace (owner, 2026-10-27: opening the planner after a login paused the game, then the QA client's
 -- watchdog): while on, the planner's open says in chat how far it got (ms since the open began) and names each game
@@ -1375,7 +1365,6 @@ end
 -- The game's list of known recipes (one call a session).
 function D.KnownSource()
   if knownSrc then return knownSrc end
-  if type(ShroudGetKnownRecipes) ~= "function" then return {} end
   local t0, tt = T.PerfT(), D.TraceT()
   local ok, book = pcall(ShroudGetKnownRecipes)
   T.PerfAdd("known recipes:the game's list", t0)
@@ -1400,15 +1389,7 @@ local function knownSome(all)
       name, id, cat = T.Field(r, "name"), T.Field(r, "id"), T.Field(r, "categoryKey")
     end
     if type(name) == "string" and type(id) == "number" then
-      local k = { id = id, name = name, lower = name:lower(), categoryKey = cat }
-      b.list[#b.list + 1] = k
-      local word = D.FirstWord(k.lower)
-      local list = b.byWord[word]
-      if not list then
-        list = {}
-        b.byWord[word] = list
-      end
-      list[#list + 1] = k
+      b.list[#b.list + 1] = { id = id, name = name, lower = name:lower(), categoryKey = cat }
     end
   end
   b.at = stop + 1
@@ -1416,7 +1397,7 @@ local function knownSome(all)
   D.TraceCall("indexing the known recipes (" .. (all and "all at once" or "a step") .. ")", tt)
   if b.at > #b.src then
     T.RemovePeriodic(KNOWN_TIMER)
-    knownList, knownByWord, knownBuild = b.list, b.byWord, nil
+    knownList, knownBuild = b.list, nil
     local waiting = knownWaiting
     knownWaiting = {}
     for _, done in ipairs(waiting) do done() end
@@ -1431,7 +1412,7 @@ function D.PrepareKnown(done)
   end
   if done then knownWaiting[#knownWaiting + 1] = done end
   if knownBuild then return end
-  knownBuild = { src = D.KnownSource(), at = 1, list = {}, byWord = {} }
+  knownBuild = { src = D.KnownSource(), at = 1, list = {} }
   if #knownBuild.src == 0 then
     knownSome(true)
     return
@@ -1445,7 +1426,7 @@ function D.KnownRecipes(now)
     D.PrepareKnown()
     knownSome(true)
   end
-  return knownList, knownByWord
+  return knownList
 end
 
 -- API 50 (request 26): the game says which of your known recipes make an item, "a dictionary lookup, cheap enough
@@ -1455,12 +1436,6 @@ D.makers = {}
 -- From API 55: on the QA client's first API 55 build the session's first call took 4,449 ms for 1,764 known recipes,
 -- the game building its index on that call, and the watchdog stopped Toolbox (owner, 2026-10-27; `/toolbox plan
 -- trace`; bug report 37). Fixed in a later API 55 build, the API version unchanged (owner, 2026-10-29: no pause).
--- Below it the planner finds only the recipes named like the item (plQuickMakers).
-D.MAKERS_API = 55
-function D.HasMakers()
-  return type(ShroudGetRecipesMaking) == "function" and type(ShroudLuaApiVersion) == "number"
-    and ShroudLuaApiVersion >= D.MAKERS_API
-end
 function D.MakersOf(keyOrName)
   local cached = D.makers[keyOrName]
   if cached then return cached end
@@ -1482,7 +1457,7 @@ end
 
 -- The known recipes and the makers dropped (a recipe learned, another character).
 function D.ForgetRecipes()
-  knownList, knownByWord, knownSrc = nil, nil, nil
+  knownList, knownSrc = nil, nil
   D.makers = {}
   if knownBuild then
     T.RemovePeriodic(KNOWN_TIMER)
@@ -1641,10 +1616,6 @@ function D.RecipeLines(text)
   end
 
   -- from scratch: through the first known recipe that makes each ingredient (API 55: the game names them)
-  if not D.HasMakers() then
-    say("From scratch needs a newer game client (Lua API 55): it names the recipes making each ingredient.")
-    return lines
-  end
   say("From scratch, through the recipes you know:")
   local raw = {}
   -- The item a slot stands for: its own name, or for a group slot (API 37: "Metal Sheet") the material picked for it
@@ -1791,8 +1762,6 @@ local plBody, plCol = nil, nil
 local plBuilt = {}                    -- recipe id -> { name, station, depth }: every craft the plan has asked for
 local plDone = {}                     -- recipe id -> true: a step below the recipe once all its crafts were done
 local plMade = {}                     -- recipe id -> crafts made since the plan was set (ShroudOnCraftResults)
-local plQuick = {}                    -- item key -> the recipes named like it that make it ({ { id, yield } })
-local plWaitKnown = false             -- a refresh is due once the known recipes are indexed
 local plPriceSeen = nil               -- Prices.version the market line and shopping rows were set for
 local plPricesShown = nil             -- PL.GetPrices() as they were set (review 80: the Loot Tracker's can change it)
 
@@ -1810,7 +1779,6 @@ end
 -- API 55 (part of request 29): ShroudGetOwnedCounts, only timed by /toolbox perf recipes. Not used for the plan's
 -- counts: on the QA client it took 2.3 ms an item against 0.4 ms for a whole recipe read again (owner, 2026-10-27:
 -- 12 counts 27 ms, 6 recipes 2.5 ms), and a recipe's `have` also counts the crafting table and trunks.
-function D.HasCounts() return type(ShroudGetOwnedCounts) == "function" end
 
 -- How many of an item the craft can reach: `have` (a choice has it only when choosable), else `carried`, else 0.
 function PL.HaveOf(item)
@@ -2224,44 +2192,7 @@ function PL.Find(text)
   return found, n
 end
 
--- Before API 55: the known recipes named like the item ("Iron Ingot", "Iron Ingot from Metal Scraps"), each read to
--- check it makes it (by key, or by name on an older client).
-local function plQuickMakers(key, name)
-  if plQuick[key] then return plQuick[key] end
-  local _, byWord = D.KnownRecipes()
-  if not byWord then                   -- still being indexed: the plan is worked out again once it is
-    if not plWaitKnown then
-      plWaitKnown = true
-      D.PrepareKnown(function()
-        plWaitKnown = false
-        PL.Refresh(true)
-      end)
-    end
-    return {}
-  end
-  local t0 = T.PerfT()
-  local want, out, short = name:lower(), {}, plShortN
-  for _, k in ipairs(byWord[D.FirstWord(want)] or {}) do
-    if k.lower == want or k.lower:sub(1, #want + 1) == want .. " " then
-      local rec = plRecipe(k.id)
-      for _, res in ipairs(rec and T.List(T.Field(rec, "results")) or {}) do
-        local rkey = T.Field(res, "key")
-        if (type(rkey) == "string" and rkey == key) or (rkey == nil and T.Field(res, "name") == name) then
-          out[#out + 1] = { id = k.id, yield = plNum(T.Field(res, "quantity")) or 0 }
-          break
-        end
-      end
-    end
-  end
-  if plShortN == short then plQuick[key] = out end   -- not kept when a read budget cut it short
-  T.PerfAdd("planner:makers by name", t0)
-  return out
-end
-
-local function plMakers(key, name)
-  if D.HasMakers() then return D.MakersOf(key or name) or {} end   -- API 55: the game's answer
-  return plQuickMakers(key, name)
-end
+local function plMakers(key, name) return D.MakersOf(key or name) or {} end
 
 -- The crafts still to make: the plan's, less those made since it was set (a made one's materials are used up, so
 -- they aren't asked for again; owner, 2026-10-17: the Crafting Planner HUD finishes when this reaches 0).
@@ -2912,22 +2843,12 @@ local function perfQueue(run, plan)
     local sec = { label = label, n = 0, total = 0, longest = 0, left = #list }
     for _, x in ipairs(list) do run.steps[#run.steps + 1] = { sec = sec, fn = fn, x = x } end
   end
-  local function note(text) run.steps[#run.steps + 1] = { note = text } end
   local once = { false }
   section("ShroudGetRecipe, each recipe (a refresh reads them all)", ids, ShroudGetRecipe)
   section("ShroudGetKnownRecipes, the list (once a session)", once, perfKnown)
-  if D.HasMakers() then
-    section("ShroudGetRecipesMaking, each ingredient (API 50; kept for the session)", keys, ShroudGetRecipesMaking)
-  elseif type(ShroudGetRecipesMaking) == "function" then
-    note("ShroudGetRecipesMaking: not called before API " .. D.MAKERS_API .. " (its first call a session built the"
-      .. " game's index: seconds)")
-  else
-    note("ShroudGetRecipesMaking: not on this client (API 50): the makers are the recipes named like the item")
-  end
-  if D.HasCounts() then
-    section("ShroudGetOwnedCounts, each ingredient (API 55; Toolbox doesn't use it: the recipes are cheaper)", keys,
-      ShroudGetOwnedCounts)
-  end
+  section("ShroudGetRecipesMaking, each ingredient (API 50; kept for the session)", keys, ShroudGetRecipesMaking)
+  section("ShroudGetOwnedCounts, each ingredient (API 55; Toolbox doesn't use it: the recipes are cheaper)", keys,
+    ShroudGetOwnedCounts)
   section("A refresh of the plan as Toolbox does it (every recipe read again)", once, perfRefresh)
   T.Print(string.format("Timing %d recipes and %d ingredients, a call every %.2f s (ms; about %d s more):", #ids,
     #keys, PL.PERF_STEP, math.floor(#run.steps * PL.PERF_STEP + 0.99)))
@@ -2977,10 +2898,6 @@ local function perfStep()
     return
   end
   run.at = run.at + 1
-  if step.note then
-    T.Print("  " .. step.note)
-    return
-  end
   local sec = step.sec
   local t0 = run.clock()
   pcall(step.fn, step.x)
@@ -3315,7 +3232,6 @@ end
 
 -- ShroudOnRecipesChanged: which recipes make what is found again.
 function PL.RecipesChanged()
-  plQuick = {}
   plDirty = true
 end
 
@@ -3339,7 +3255,7 @@ function PL.Init()
   plPrefs = type(saved) == "table" and saved or {}
   -- (book: the recipe book's read, scratch: the From scratch switch; both 1.9.x)
   plPrefs.v, plPrefs.mode, plPrefs.watch, plPrefs.book, plPrefs.scratch = 1, nil, nil, nil, nil
-  plFresh, plBuilt, plMade, plDone, plPlan, plQuick, plWaitKnown = {}, {}, {}, {}, nil, {}, false
+  plFresh, plBuilt, plMade, plDone, plPlan = {}, {}, {}, {}, nil
   plPriceSeen, plPricesShown = nil, nil
   plDirty, plAt = PL.GetHud(), -math.huge   -- the strip's list, worked out at the first tick
   shEl, shState, shDoneAt = {}, shFresh(), nil
@@ -3469,7 +3385,7 @@ function FA.Line(r)
 end
 
 local function writeFile()
-  if not (probe and #probe.list > 0 and T.Data.Has()) then return end
+  if not (probe and #probe.list > 0) then return end
   local scene = T.SceneName()
   local _, date = T.Today()
   local ok, why = T.Data.Write("farm-probe.json", { toolbox = "farm_probe", v = 1, date = date, scene = scene,
@@ -3518,7 +3434,7 @@ function FA.Start(seconds)
   T.Print("Farm probe: for " .. s .. " seconds, chat shows what the game says about whatever is under your mouse."
     .. " Hover your crops, planted and watered or not, one at a time; plant a seed and water it: chat shows what"
     .. " leaves your bags. /" .. T.commands[1] .. " farm probe stop ends"
-    .. " it" .. (T.Data.Has() and "; the readings are then saved to farm-probe.json in Toolbox's data folder." or "."))
+    .. " it; the readings are then saved to farm-probe.json in Toolbox's data folder.")
   return true
 end
 
@@ -3527,38 +3443,25 @@ function FA.IsProbing() return probe ~= nil end
 -- ---------------------------------------------------------------------------
 -- The farm tracker (owner, 2026-12-01, for 1.13.0; FUTURE.md: what the probe found, and the decisions): your crops,
 -- ACCOUNT-wide (any character tends the same lot), saved var "farm" (account scope): { v = 1, on = bool (default
--- true), lead = minutes (FA.LEADS; default 5), x, y (the window), nextId, plants = { { id, plant, raw, scene, x, y, z
--- (where you stood), planted = clock or nil, stage = "sprout"/"plant"/"mature", stageText, water = "needs"/"watered"
--- or nil, due = clock (the next watering) or nil, rate = n or nil, seen = clock, by = character, told = the due last
--- told, toldReady = bool } } }. Clock = T.Clock() (os.time): no clock, no tracker.
--- How it learns (the API has no farming calls):
--- * planting: a crafting window at a planter (ShroudOnCraftingStateChanged, station "Planter Box") starts a short
---   watch (FA.PLANT_WINDOW s) of the bags' seeds (itemClass "Seed", API 52; else names ending " Seed"); one that
---   leaves is a planting: a record (needs water now), tied to the "Unused soil" hovered just before (its session id);
--- * hovering: while in a scene with your plants, or any town (OV.SceneKind), what's under the mouse is read every
---   FA.WATCH s; a plant's tooltip (FA.Parse) sets its stage, water and next watering. Session ids change at a relog:
---   an unknown id is matched (FA.Match) to a saved plant of the same kind there by its time left, else the one seen
---   longest ago; none left: a new record. "Unused soil" under a known id: harvested or dug up, the record goes.
--- * telling: the "farm" notification source (docs.lua): water due (FA lead minutes early), ready to harvest, and once
---   a session what came due while away; the Farm window (FA.Open; its own window from API 41, else the shared 8th).
--- English tooltips only (the game's words are matched). Not saved per change: FA.SAVE_EVERY s, and T.SavePrefs.
--- From API 59 (FA.HasCrops; owner, 2026-12-07, for 1.13.0) the game lists the planting spots near you (ShroudGetCrops:
--- an id the same every session, the stage, needs water, seconds to the next watering and to ripe, in every language),
--- so no hovering and no seed watch: FA.ReadCrops every FA.CROPS_EVERY s (the periodic's own period), out to your
--- farthest crop there (FA.CropRadius), the full FA.CROPS_RADIUS every FA.CROPS_FULL_EVERY s. It lists EVERY planter in
--- range, a neighbor's too, with no owner, so a planter is yours (`planters` = { [planter id] = scene id }, at most
--- FA.PLANTERS_MAX) once you plant in or water one of its spots within FA.NEAR m (two readings apart: a spot first seen
--- is no change), or Add planters near me (FA.AddNear, FA.ADD_NEAR m); a hovered plant of before is taken over by a spot
--- of its kind in its scene (FA.MIGRATE_NEAR m from where you stood). A record then carries `crop` (the spot's id), the
--- spot's x, y, z, `ripe` = clock when grown, `paused`. A spot read empty, or gone while in range, drops its record;
--- Forget gives up the planters too.
+-- true), lead = minutes (FA.LEADS; default 5), x, y (the window), nextId, plants = { { id, plant, raw, scene, x, y, z,
+-- planted = clock or nil, found = true (first seen growing), stage = "sprout"/"plant"/"mature", water =
+-- "needs"/"watered" or nil, due = clock (the next watering) or nil, rate = n or nil, seen = clock, by = character,
+-- told = the due last told, toldReady = bool, crop = the spot's id, ripe = clock when grown, paused } }, planters = {
+-- [planter id] = scene id } }. Clock = T.Clock() (os.time): no clock, no tracker.
+-- How it learns (API 59, owner 2026-12-07): the game lists the planting spots near you (ShroudGetCrops: an id the same
+-- every session, the stage, needs water, seconds to the next watering and to ripe, in every language): FA.ReadCrops
+-- every FA.CROPS_EVERY s (the periodic's own period) while in a scene with your planters or a player town / basement,
+-- out to your farthest crop there (FA.CropRadius), the full FA.CROPS_RADIUS every FA.CROPS_FULL_EVERY s. It lists
+-- EVERY planter in range, a neighbor's too, with no owner, so a planter is yours (at most FA.PLANTERS_MAX) once you
+-- plant in or water one of its spots within FA.NEAR m (two readings apart: a spot first seen is no change), or Add
+-- planters near me (FA.AddNear, FA.ADD_NEAR m). A record follows its spot (`crop`); a spot read empty, or gone while in
+-- range, drops it; Forget gives up the planters too. A record without a spot (hovered by the development builds
+-- before API 59) is taken over by a spot of its kind in its scene (FA.MIGRATE_NEAR m from where you stood).
+-- Telling: the "farm" notification source (docs.lua): water due (FA lead minutes early), ready to harvest, and once a
+-- session what came due while away; the Farm window (FA.Open). Not saved per change: FA.SAVE_EVERY s, and
+-- T.SavePrefs.
 -- ---------------------------------------------------------------------------
 FA.KEY = "farm"
-FA.WATCH = 0.5
-FA.PLANT_WINDOW = 30            -- seconds after a planter's crafting window opens that a seed leaving is a planting
-FA.PLANT_TAIL = 5               -- ... and this long after it closes (the seed leaves the bags a moment later)
-FA.SOIL_LINK = 60               -- an "Unused soil" hovered this recently is where the seed went
-FA.MATCH_SLACK = 15 * 60        -- a relog's plant matched by its time left within this
 FA.MAX = 150                    -- plants kept (the account file's room: about 150 bytes each)
 FA.SAVE_EVERY = 10
 FA.CHECK_EVERY = 5              -- seconds between due checks
@@ -3568,7 +3471,7 @@ FA.ROWS = 12                    -- the window's rows (a fixed pool: 4 elements e
 FA.WINDOW_ID = "toolbox_farm"
 FA.CONFIRM = 5
 FA.STAGES = { sprout = "sprout", plant = "growing", mature = "ready" }
-FA.CROPS_EVERY = 5              -- seconds between crop readings (API 59)
+FA.CROPS_EVERY = 5              -- seconds between crop readings
 FA.CROPS_RADIUS = 60            -- metres of the full reading where you have planters (the game's default)
 FA.CROPS_FULL_EVERY = 60        -- seconds between full readings; between them only out to your farthest crop
 FA.CROPS_MARGIN = 15            -- metres read past your farthest crop (FA.MIGRATE_NEAR: a hovered one taken over)
@@ -3579,12 +3482,7 @@ FA.PLANTERS_MAX = 60
 FA.RATE_SLACK = 0.01            -- a growth rate this share off the one kept is the same (no save for a wobble)
 FA.CROP_STAGES = { sprout = "sprout", growing = "plant", mature = "mature" }
 local faPrefs = { on = true, lead = 5, plants = {}, nextId = 1, planters = {} }
-local faSess = {}               -- session id -> plant id (this session's links)
-local faLinked = {}             -- plant id -> session id
-local faSoil = nil              -- { sid, at, raw }: the last "Unused soil" hovered
-local faPlanting = nil          -- { untilAt, seeds = { [name] = n } } while a planter's window is open
 local faDirty, faSavedAt, faCheckedAt = false, -math.huge, -math.huge
-local faLast = nil              -- what was under the mouse last read
 local faNotes = { n = 0, list = {} }    -- the notification queue (transient)
 local faSummed = nil            -- the character the login summary was told for
 local faPrev = { raw = nil, spots = {} }  -- the last crop reading's spots near you: id -> { at, planted, watered }
@@ -3597,86 +3495,12 @@ local function faClock() return T.Clock() end
 function FA.Has() return faClock() ~= nil end
 function FA.GetOn() return faPrefs.on ~= false end
 function FA.Plants() return faPrefs.plants end
-function FA.HasCrops() return type(ShroudGetCrops) == "function" end
-
--- "7h 59m", "2d 3h", "45s" -> seconds, or nil. Pure.
-function FA.Duration(text)
-  if type(text) ~= "string" then return nil end
-  local total, found = 0, false
-  for digits, unit in text:gmatch("(%d+)%s*([dhms])") do
-    found = true
-    local n = tonumber(digits)
-    if unit == "d" then total = total + n * 86400 elseif unit == "h" then total = total + n * 3600
-    elseif unit == "m" then total = total + n * 60 else total = total + n end
-  end
-  return found and total or nil
-end
-
--- A plant's tooltip (ShroudGetDescriptionUnderMouse: lines) as { stage, stageText, plant, water, dueIn, rate }, or
--- { stage = "soil" } for an empty spot, or nil for anything else. Pure.
-function FA.Parse(text)
-  if type(text) ~= "string" or text == "" then return nil end
-  local first = (text:match("^[^\r\n]*") or "")
-  first = T.Trim(first)
-  if first:lower() == "unused soil" then return { stage = "soil" } end
-  local words, plant = first:match("^([^(]+) %(([^()]+)%)$")
-  if not words then return nil end
-  words = T.Trim(words)
-  local lw = words:lower()
-  local stage = nil
-  if lw:find("mature", 1, true) then stage = "mature"
-  elseif lw:find("sprout", 1, true) or lw:find("seedling", 1, true) then stage = "sprout"
-  elseif lw:find("plant", 1, true) then stage = "plant" end
-  if not stage then return nil end
-  local out = { stage = stage, stageText = words, plant = T.Trim(plant) }
-  for line in text:gmatch("[^\r\n]+") do
-    local l = T.Trim(line):lower()
-    if l == "needs water" then out.water = "needs"
-    elseif l == "watered" then out.water = "watered"
-    elseif l:find("^next watering in") then out.dueIn = FA.Duration(l:match(":(.*)$") or l)
-    else
-      local rate = l:match("^growth rate x([%d%.]+)")
-      if rate then out.rate = tonumber(rate) end
-    end
-  end
-  return out
-end
-
--- "Red Rose Bush Seed" -> "Red Rose Bush" (the plant the seed grows). Pure.
-function FA.PlantOfSeed(name)
-  local n = T.Trim(tostring(name or ""))
-  local lower = n:lower()
-  if lower:sub(-6) == " seeds" then return T.Trim(n:sub(1, -7)) end
-  if lower:sub(-5) == " seed" then return T.Trim(n:sub(1, -6)) end
-  return n
-end
 
 local function faById(id)
   for i, r in ipairs(faPrefs.plants) do
     if r.id == id then return r, i end
   end
   return nil
-end
-
--- A saved plant for a hovered one whose session id isn't known (pure but for `linked`): the same plant in the same
--- scene, not tied to another id this session; by its time left (watered), else one due (needs water), else the one
--- seen longest ago. nil when there's none.
-function FA.Match(plants, p, now, raw, linked)
-  local best, bestScore = nil, nil
-  for _, r in ipairs(plants) do
-    if r.raw == raw and r.plant == p.plant and not linked[r.id] then
-      local score = nil
-      if p.water == "watered" and p.dueIn and r.due then
-        local gap = math.abs(r.due - (now + p.dueIn))
-        if gap <= FA.MATCH_SLACK then score = gap end
-      elseif p.water == "needs" and (r.due == nil or r.due <= now + FA.MATCH_SLACK or r.water == "needs") then
-        score = FA.MATCH_SLACK + (now - (r.seen or 0)) * -0.000001
-      end
-      if score == nil then score = 2 * FA.MATCH_SLACK - (now - (r.seen or 0)) * 0.000001 end
-      if bestScore == nil or score < bestScore then best, bestScore = r, score end
-    end
-  end
-  return best
 end
 
 local function faHere()
@@ -3709,106 +3533,12 @@ local function faNew(plant, now)
   return r
 end
 
-local function faLink(sid, r)
-  if faLinked[r.id] then faSess[faLinked[r.id]] = nil end
-  faSess[sid], faLinked[r.id] = r.id, sid
-end
-
 local function faForgetRecord(id)
   local _, i = faById(id)
   if not i then return false end
   table.remove(faPrefs.plants, i)
-  if faLinked[id] then faSess[faLinked[id]], faLinked[id] = nil, nil end
   faDirty = true
   return true
-end
-
--- A hovered plant (FA.Parse's reading) at `now`: links, updates or records it. Returns the record (nil for soil).
-function FA.OnHover(sid, p, now)
-  local raw = faScene()
-  if p.stage == "soil" then
-    local known = faSess[sid]
-    if known then faForgetRecord(known) end            -- harvested or dug up
-    faSoil = { sid = sid, at = now, raw = raw }
-    return nil
-  end
-  local r = faSess[sid] and faById(faSess[sid]) or nil
-  if not r then
-    r = FA.Match(faPrefs.plants, p, now, raw, faLinked)
-    if not r then
-      r = faNew(p.plant, now)
-      r.found = true                                   -- planted before Toolbox saw it
-    end
-    faLink(sid, r)
-  end
-  r.stage, r.stageText, r.seen, r.rate = p.stage, p.stageText, now, p.rate
-  if p.stage == "mature" then
-    r.water, r.due = nil, nil
-  elseif p.water == "watered" then
-    r.water = "watered"
-    if p.dueIn then r.due = now + p.dueIn end
-  elseif p.water == "needs" then
-    r.water = "needs"
-    if r.due == nil or r.due > now then r.due = now end
-  end
-  faDirty = true
-  return r
-end
-
--- Seeds in the bags: name -> count (itemClass "Seed", API 52; else a name ending " Seed").
-function FA.Seeds()
-  local out = {}
-  local ok, list = pcall(ShroudGetInventoryItems)
-  if not ok then return out end
-  for _, it in ipairs(T.List(list)) do
-    local name, n, class = T.Field(it, "name"), T.Field(it, "quantity"), T.Field(it, "itemClass")
-    if type(name) == "string" and type(n) == "number" then
-      local seed = class == "Seed" or (class == nil and name:lower():sub(-5) == " seed")
-      if seed then out[name] = (out[name] or 0) + n end
-    end
-  end
-  return out
-end
-
--- ShroudOnCraftingStateChanged (through D.OnCraftingState): a planter's window starts the seed watch.
-function FA.OnCraftingState(state)
-  if not (FA.GetOn() and FA.Has()) then return end
-  local station = T.Field(state, "station")
-  local open = T.Field(state, "open") == true
-  if open and type(station) == "string" and station:lower():find("planter", 1, true) then
-    faPlanting = { untilAt = T.Now() + FA.PLANT_WINDOW, seeds = FA.Seeds() }
-  elseif open then
-    faPlanting = nil                                    -- another station: what leaves there isn't planted
-  elseif faPlanting then
-    faPlanting.untilAt = math.min(faPlanting.untilAt, T.Now() + FA.PLANT_TAIL)   -- closed: the last moves only
-  end
-end
-
--- ShroudOnInventoryChanged: a seed gone during the watch is a planting.
-function FA.OnSeeds()
-  if not faPlanting or FA.HasCrops() then return end      -- API 59: the crop reading sees the planting
-  if T.Now() > faPlanting.untilAt then
-    faPlanting = nil
-    return
-  end
-  local now, after = faClock(), FA.Seeds()
-  if not now then return end
-  for name, n in pairs(faPlanting.seeds) do
-    local gone = n - (after[name] or 0)
-    for _ = 1, math.max(0, gone) do
-      local r = faNew(FA.PlantOfSeed(name), now)
-      -- needs water now, but you're there: no reminder for this first watering (owner, 2026-12-01)
-      r.planted, r.water, r.due, r.told = now, "needs", now, now
-      local raw = r.raw
-      if faSoil and faSoil.raw == raw and now - faSoil.at <= FA.SOIL_LINK and not faSess[faSoil.sid] then
-        faLink(faSoil.sid, r)                          -- the soil hovered just before
-        faSoil = nil
-      end
-      T.Print("Farm: planted " .. r.plant .. (r.scene ~= "" and (" (" .. r.scene .. ")") or "") .. ". Water it, then"
-        .. " rest the pointer on it to start its timer.")
-    end
-  end
-  faPlanting.seeds = after
 end
 
 local function faSave()
@@ -3817,7 +3547,7 @@ local function faSave()
 end
 function FA.SaveNow() if faDirty then faSave() end end
 
--- Where to watch the mouse: a scene with your plants, or a player town or basement (a lot, a home), read from the
+-- Where to read the crops: a scene with your plants, or a player town or basement (a lot, a home), read from the
 -- scene's info at most every FA.TOWN_EVERY s (its own reading: the auto map's is kept once a scene).
 FA.TOWN_EVERY = 10
 local faTown = { raw = nil, at = -math.huge, yes = false }
@@ -3841,30 +3571,13 @@ local function faWatching()
 end
 
 function FA.Watch()
-  if FA.IsProbing() then return end                      -- (the probe reads it)
+  if FA.IsProbing() then return end                      -- (the probe reads under the mouse)
   if not faWatching() then return end
-  if FA.HasCrops() then
-    if T.Now() - faCropsAt >= FA.CROPS_EVERY - 1 then FA.ReadCrops() end   -- (Add near may have just read)
-    return
-  end
-  local okK, kind = pcall(ShroudGetKindUnderMouse)
-  if not okK or kind ~= "deco" then
-    faLast = nil
-    return
-  end
-  local okT, text = pcall(ShroudGetDescriptionUnderMouse)
-  local okI, sid = pcall(ShroudGetIdUnderMouse)
-  if not (okT and okI and type(text) == "string" and type(sid) == "number" and sid ~= -1) then return end
-  local sig = sid .. "|" .. text
-  if sig == faLast then return end
-  faLast = sig
-  local p = FA.Parse(text)
-  local now = faClock()
-  if p and now then FA.OnHover(sid, p, now) end
+  if T.Now() - faCropsAt >= FA.CROPS_EVERY - 1 then FA.ReadCrops() end   -- (Add near may have just read)
 end
 
 -- ---------------------------------------------------------------------------
--- The crop reading (API 59)
+-- The crop reading
 -- ---------------------------------------------------------------------------
 local function faDist(ax, ay, az, bx, by, bz)
   local dx, dy, dz = ax - bx, ay - by, az - bz
@@ -4053,10 +3766,6 @@ end
 
 -- Add planters near me (the window's button, /toolbox farm add): every planter with a spot within FA.ADD_NEAR m.
 function FA.AddNear()
-  if not FA.HasCrops() then
-    T.Print("Your game client can't list crops yet (Lua API 59): hover your plants instead.")
-    return 0
-  end
   faAddNear = true
   local added = FA.ReadCrops()
   faAddNear = false
@@ -4241,7 +3950,7 @@ function FA.Lines(plants, now)
       if k.ready > 0 then parts[#parts + 1] = (k.n > 1 and (k.ready .. " ") or "") .. "ready" end
       if k.soonest then parts[#parts + 1] = "water in " .. FA.Left(k.soonest - now) end
       if #parts == 0 and k.ripe then parts[1] = "ready in " .. FA.Left(k.ripe - now) end
-      if #parts == 0 then parts[1] = FA.HasCrops() and "growing" or "hover it to check" end
+      if #parts == 0 then parts[1] = "growing" end
       local status = table.concat(parts, ", ") .. (k.paused and " (paused)" or "")
         .. (k.slow and (" (x" .. k.slow .. ")") or "")
       lines[#lines + 1] = { kind = "plant", text = k.plant .. (k.n > 1 and (" x" .. k.n) or ""), status = status,
@@ -4355,7 +4064,7 @@ local function faBuild()
   end
   faEl.next = UI.Label{ id = "fa_next", text = "", class = "text", style = T.Window.TextStyle{ whiteSpace = "wrap" } }
   faEl.empty = UI.Label{ id = "fa_empty", text = "", class = "dim", style = T.Window.TextStyle{ whiteSpace = "wrap" } }
-  faEl.add = UI.Button{ id = "fa_add", text = "Add planters near me", visible = FA.HasCrops(),
+  faEl.add = UI.Button{ id = "fa_add", text = "Add planters near me",
     tooltip = "Your planters within " .. FA.ADD_NEAR .. " m: Toolbox follows their crops (planting or watering one"
       .. " adds it too)", style = { marginTop = 4, alignSelf = "start" }, onClick = function() FA.AddNear() end }
   faWin = UI.Window{
@@ -4397,10 +4106,9 @@ function FA.Refresh(force)
   end
   local more = #lines - #faRows
   T.SetText(faEl.next, FA.NextText(lines) .. (more > 0 and (" (+" .. more .. " more lines)") or ""))
-  T.SetText(faEl.empty, #lines == 0 and (FA.HasCrops() and ("Nothing planted yet. Plant or water a crop at your"
-    .. " planter, or stand by it and click Add planters near me: the Farm window lists your crops, and reminds you"
-    .. " when they need water.") or ("Nothing planted yet. Plant a seed at a planter, or hover your crops:"
-    .. " the Farm window lists them, and reminds you when they need water.")) or "")
+  T.SetText(faEl.empty, #lines == 0 and ("Nothing planted yet. Plant or water a crop at your planter, or stand by it"
+    .. " and click Add planters near me: the Farm window lists your crops, and reminds you when they need water.")
+    or "")
   T.SetVisible(faEl.empty, #lines == 0)
 end
 
@@ -4491,28 +4199,25 @@ function FA.Init()
       end
     end
   end
-  faSess, faLinked, faSoil, faPlanting, faLast, faSummed = {}, {}, nil, nil, nil, nil
+  faSummed = nil
   faPrev, faCropsAt, faAddNear = { raw = nil, spots = {} }, -math.huge, false
   faFullAt, faFullRaw = -math.huge, nil
   faDirty, faSavedAt, faCheckedAt = false, -math.huge, -math.huge
   if faWin then faDrop() end
-  -- the crop list needs a look every FA.CROPS_EVERY s only; hovering (before API 59) every FA.WATCH s
-  T.RegisterPeriodic("toolbox_farm", FA.Watch, FA.HasCrops() and FA.CROPS_EVERY or FA.WATCH, true)
+  T.RegisterPeriodic("toolbox_farm", FA.Watch, FA.CROPS_EVERY, true)
 end
 
 function FA.DebugLines()
   local now = faClock()
   local planters = 0
   for _ in pairs(faPrefs.planters) do planters = planters + 1 end
-  local lines = { string.format("Farm: %s; %d plants; %d planters; lead %d min; clock %s; watching %s; crops %s",
-    FA.GetOn() and "on" or "off", #faPrefs.plants, planters, faPrefs.lead or 0, tostring(now), tostring(faWatching()),
-    FA.HasCrops() and "read (API 59)" or "hovered") }
+  local lines = { string.format("Farm: %s; %d plants; %d planters; lead %d min; clock %s; watching %s",
+    FA.GetOn() and "on" or "off", #faPrefs.plants, planters, faPrefs.lead or 0, tostring(now), tostring(faWatching())) }
   for i, r in ipairs(faPrefs.plants) do
     if i > 10 then break end
     lines[#lines + 1] = string.format("  #%d %s in %s: %s, water %s, due %s, seen %s ago%s", r.id, r.plant,
       tostring(r.scene), tostring(r.stage), tostring(r.water), r.due and now and FA.Left(r.due - now) or "--",
-      now and r.seen and FA.Left(now - r.seen) or "--", (r.crop and (" (spot " .. r.crop .. ")"))
-      or (faLinked[r.id] and " (hovered)") or "")
+      now and r.seen and FA.Left(now - r.seen) or "--", r.crop and (" (spot " .. r.crop .. ")") or "")
   end
   return lines
 end

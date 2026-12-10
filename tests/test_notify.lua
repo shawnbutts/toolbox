@@ -131,7 +131,8 @@ return function(t)
     H.chat("/tbx config")
     local drop = H.config():Find("notify_motd_via")
     t.eq(drop.value, "Window")
-    t.eq(table.concat(drop.choices, "|"), "Window|Window + sound|HUD|HUD + sound|Chat|Chat + sound")
+    t.eq(table.concat(drop.choices, "|"), "Window|Window + sound|HUD|HUD + sound|Chat|Chat + sound|Banner"
+      .. "|Banner + sound")
     H.change("toolbox_config", "notify_motd_via", "Chat + sound")
     t.eq(Toolbox.Notify.GetVia("motd"), "chat")
     t.eq(Toolbox.Notify.GetSound("motd"), true)
@@ -893,23 +894,5 @@ return function(t)
     end)
     H.apiVersion = nil
     if not ok then error(err, 0) end
-    H.boot()
-    H.chat("/tbx notify via banner")
-    t.ok(H.logged("needs a newer game client"), H.lastLog())
-  end)
-
-  t.test("a banner choice kept on a client without it reads as the source's default", function()
-    H.apiVersion = 60
-    local ok, err = pcall(function()
-      H.boot()
-      H.chat("/tbx notify motd via banner")
-      H.advance(1)
-    end)
-    H.apiVersion = nil
-    if not ok then error(err, 0) end
-    H.reload()
-    t.eq(Toolbox.Notify.GetVia("motd"), "window", "no banner here")
-    local saved = H.saved("notify")
-    t.eq(saved and saved.sources and saved.sources.motd and saved.sources.motd.via, "banner", "kept for later")
   end)
 end

@@ -647,21 +647,8 @@ return function(t)
     end
   end
 
-  t.test("API 50-54: ShroudGetRecipesMaking isn't called (its first call stalled 4.4 s on QA's first 55): from 55",
-      onApi(54, function()
-    open()
-    H.change(W, "pl_pick_1", "Iron Sheet (have 3)")
-    H.advance(5)
-    t.no(Toolbox.Daily.HasMakers())
-    t.eq(H.S.makingCalls or 0, 0, "never called")
-    H.chat("/tbx recipe iron sheet")
-    t.eq(H.S.makingCalls or 0, 0, "nor by /toolbox recipe")
-  end))
-
   t.test("API 55: I'll craft knows every maker at once, from the game", onApi(55, function()
     open()
-    local D = Toolbox.Daily
-    t.ok(D.HasMakers())
     H.change(W, "pl_pick_1", "Iron Sheet (have 3)")
     H.advance(2)
     t.ok(find("pl_make_1"):IsEnabled())
@@ -718,8 +705,8 @@ return function(t)
     t.no(H.logged("^%[plan trace%]"), "quiet once off")
   end))
 
-  t.test("/toolbox perf recipes times the planner's calls, before and with API 50 and 55", function()
-    for _, api in ipairs({ 44, 50, 55 }) do
+  t.test("/toolbox perf recipes times the planner's calls", function()
+    for _, api in ipairs({ 65 }) do
       onApi(api, function()
         H.boot()
         book()
@@ -750,17 +737,8 @@ return function(t)
         t.ok(H.logged("^Done timing the crafting planner's calls"), H.lastLog())
         local all = table.concat(H.logs(), "\n")
         t.ok(all:find("ShroudGetRecipe, each recipe", 1, true), all)
-        if api >= 55 then
-          t.ok(all:find("ShroudGetRecipesMaking, each ingredient", 1, true), all)
-          t.ok(all:find("ShroudGetOwnedCounts, each ingredient", 1, true), all)
-        elseif api >= 50 then
-          t.ok(all:find("ShroudGetRecipesMaking: not called before API 55", 1, true), all)
-          t.eq(H.S.makingCalls or 0, 0, "the stalling call isn't timed")
-          t.no(all:find("ShroudGetOwnedCounts", 1, true), all)
-        else
-          t.ok(all:find("ShroudGetRecipesMaking: not on this client", 1, true), all)
-          t.no(all:find("ShroudGetOwnedCounts", 1, true), all)
-        end
+        t.ok(all:find("ShroudGetRecipesMaking, each ingredient", 1, true), all)
+        t.ok(all:find("ShroudGetOwnedCounts, each ingredient", 1, true), all)
       end)()
     end
   end)

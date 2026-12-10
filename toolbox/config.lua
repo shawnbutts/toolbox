@@ -1121,18 +1121,13 @@ function C.HudSection()
     UI.Label{ text = "Strips show while this window is open, so you can place them. Drag a strip's grip"
       .. " (untick Lock HUD Positions, in Options > Interface or your portrait's menu, to see it) or"
       .. " use the buttons.", class = "dim", style = { whiteSpace = "wrap", marginTop = 6 } },
-  }
-  if T.Hud.CanSetLock() then                         -- API 61: the game's lock, on a click
-    children[#children + 1] = UI.Button{ id = "hud_lock", text = C.LockText(),
+    UI.Button{ id = "hud_lock", text = C.LockText(),                -- the game's lock, on a click
       tooltip = "The game's Lock HUD Positions (Options > Interface): unlocked, each strip shows its grip",
-      style = { marginTop = 4, alignSelf = "start" }, onClick = function() T.Hud.SetLocked() end }
-  end
-  local more = {
+      style = { marginTop = 4, alignSelf = "start" }, onClick = function() T.Hud.SetLocked() end },
     UI.Label{ text = "The location strip is placed on the Map & location page, the " .. T.Planner.HUD_NAME
       .. " on the Crafting page, the Party Toolbelt on the Party page.", class = "dim",
       style = { whiteSpace = "wrap", marginTop = 4 } },
   }
-  for _, e in ipairs(more) do children[#children + 1] = e end
   for _, p in ipairs(POSITIONED) do
     if not p[4] then children[#children + 1] = C.PositionRows(p[1], p[2], p[3]) end
   end
@@ -1609,7 +1604,7 @@ end
 function C.SetupSection()
   C.setupSig = nil                     -- new controls: filled by the next Sync
   setupArmed.import, setupArmed.delete = nil, nil
-  local fileRow = T.Data.Has() and UI.Row{ style = { alignItems = "center", marginTop = 2 }, children = {
+  local fileRow = UI.Row{ style = { alignItems = "center", marginTop = 2 }, children = {
     UI.Label{ text = "Files", class = "text", style = { flexGrow = 1 } },
     UI.Button{ id = "setup_file", text = "Save to a file",
       tooltip = "Save this character's settings and positions under the name above as a file in Toolbox's data"
@@ -1618,13 +1613,13 @@ function C.SetupSection()
     UI.Button{ id = "setup_folder", text = "Open folder", style = { marginLeft = 4 },
       tooltip = "Open Toolbox's data folder: setup files put here are listed above to import",
       onClick = function() C.OpenDataFolder() end },
-  } } or UI.Label{ text = "", style = { height = 0 } }
+  } }
   return UI.Column{ children = {
     heading("Setups"),
     UI.Label{ text = "Copy the settings and positions of another character on this computer, yours or"
       .. " someone else's. A character's setup is listed once its player ticks the box below; Export saves"
-      .. " yours under a name. An import is a copy: later changes stay each character's own. Save to a file (a newer"
-      .. " game client) carries a setup to another computer.", class = "dim",
+      .. " yours under a name. An import is a copy: later changes stay each character's own. Save to a file carries a"
+      .. " setup to another computer.", class = "dim",
       style = { whiteSpace = "wrap", marginTop = 6 } },
     UI.Toggle{ id = "setup_share", text = "List this character's setup for other characters",
       value = T.Backup.GetShare(), style = { marginTop = 4 },
@@ -2459,7 +2454,7 @@ function C.Sync()
   -- XP & Loot
   sliderValue("font", W.GetFont())
   sliderValue("spacing", W.GetSpacing())
-  if T.Hud.CanSetLock() then setText("hud_lock", C.LockText()) end
+  setText("hud_lock", C.LockText())
   setValue("bar_look", W.LookLabel(W.GetLook()))
   setValue("vitals_bar_look", W.LookLabel(W.GetLook()))
   setValue("xp_net", W.GetNet())

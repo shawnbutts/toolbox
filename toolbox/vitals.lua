@@ -707,15 +707,7 @@ TG.LEFT_SLOTS = 5            -- icons when mirrored on the left (its width is al
 TG.EFFECTS = { "all", "debuffs", "mine", "none" }
 TG.EFFECT_LABELS = { all = "All", debuffs = "Debuffs only", mine = "Only mine (what you cast)",
                      none = "None (just the bars)" }
-function TG.HasMine() return type(ShroudLuaApiVersion) == "number" and ShroudLuaApiVersion >= 47 end
--- The choices this game client offers (Only mine needs API 47's FromYou).
-function TG.EffectChoices()
-  local out = {}
-  for _, key in ipairs(TG.EFFECTS) do
-    if key ~= "mine" or TG.HasMine() then out[#out + 1] = key end
-  end
-  return out
-end
+function TG.EffectChoices() return TG.EFFECTS end
 TG.HINT = "Target"           -- shown in its kept space while settings are open and there's no target
 local TPERIODIC = "toolbox_target"
 
@@ -1248,7 +1240,6 @@ end
 -- name line takes its color (the game's own, Options and theme included), else the theme's text color.
 TG.NAME_COLOR = "@text"
 function TG.Difficulty(id)
-  if type(ShroudGetTargetDifficulty) ~= "function" then return nil end
   if id ~= diffFor then
     diffFor = id
     local ok, d = pcall(ShroudGetTargetDifficulty)
@@ -1300,7 +1291,7 @@ function TG.Poll(force)
       r.remaining = (type(left) == "number" and left > 0) and left or 0
     end
     TG.Collect(tRaw, n, tInfoBy, tList, #tSlots, tprefs.effects == "debuffs",
-      tprefs.effects == "mine" and TG.HasMine())
+      tprefs.effects == "mine")
     local cur, max = ShroudGetTargetCurrentHealth(), ShroudGetTargetMaxHealth()
     local hidden, dead = ShroudIsTargetHealthHidden() == true, ShroudIsTargetDead() == true
     local pct = TG.HealthText(cur, max, hidden, dead)
@@ -1392,10 +1383,7 @@ function TG.SlotCount(mirrored)
   return mirrored and TG.LEFT_SLOTS or TG.SLOTS
 end
 
-function TG.GetEffects()
-  if tprefs.effects == "mine" and not TG.HasMine() then return "all" end   -- saved on a newer client
-  return tprefs.effects
-end
+function TG.GetEffects() return tprefs.effects end
 function TG.GetIcons() return tprefs.icons or (TG.Mirrored() and TG.LEFT_SLOTS or TG.SLOTS) end
 
 -- A slot count change means other elements: rebuilt (rare; player actions only).
@@ -1653,20 +1641,18 @@ end
 -- (the game knows vitals only in your scene). Party order (default) or lowest health first, only during combat, and
 -- yourself left out by default. Rows for PT.MAX members (the game's party is 12 today; the owner expects a raise).
 --
--- Only from Lua API 55 (PT.API; owner, 2026-10-27: the party manager isn't for older clients): read every PT.POLL s
--- and on ShroudOnPartyChanged (core.lua) with API 45's ShroudGetParty (one call: online, scene, dead, leader), and
--- API 46's ShroudGetPartyMemberRange for a member within the reach set (`reach` m, a heal's; out of it the row is
--- dimmed less, PT.FAR). Out of a party only the member count is read. The rows are a pool grown PT.ROWS_STEP at a time
--- (a rebuild), shown or hidden as members come and go; values set only on a change.
--- Saved var "party": { show = bool (default false), combatOnly = bool, self = bool (yourself shown; default false),
--- sort = "party" / "health", width = PT.WIDTH_MIN..PT.WIDTH_MAX (bar length), numbers = bool (default true),
--- reach = a PT.REACH_CHOICES value (0: off), shade = 0..90, x, y }.
--- Effects (owner, 2026-10-18): after the bars, icons with the game's wedge: every debuff (`debuffs`, default on), then
--- the buffs the player watches (`watch`: name parts; the API 47 `mine`: only the copies you cast, FromYou), debuffs
--- first, then the soonest to end, at most `icons` a row. ShroudGetPartyMemberBuffs (a table per rune a call) is read
--- for PT.BUFF_READS members a poll in turn (every member about every 2 s in a party of 12), the time left counted down
--- between reads. Saved too: debuffs = bool, watch = { name parts, <= PT.WATCH_MAX }, mine = bool,
--- icons = 0..PT.ICONS_MAX, iconSize = PT.ICON_MIN..PT.ICON_MAX.
+-- Read every PT.POLL s and on ShroudOnPartyChanged (core.lua) with API 45's ShroudGetParty (one call: online, scene,
+-- dead, leader), and API 46's ShroudGetPartyMemberRange for a member within the reach set (`reach` m, a heal's; out of
+-- it the row is dimmed less, PT.FAR). Out of a party only the member count is read. The rows are a pool grown
+-- PT.ROWS_STEP at a time (a rebuild), shown or hidden as members come and go; values set only on a change. Saved var
+-- "party": { show = bool (default false), combatOnly = bool, self = bool (yourself shown; default false), sort =
+-- "party" / "health", width = PT.WIDTH_MIN..PT.WIDTH_MAX (bar length), numbers = bool (default true), reach = a
+-- PT.REACH_CHOICES value (0: off), shade = 0..90, x, y }. Effects (owner, 2026-10-18): after the bars, icons with the
+-- game's wedge: every debuff (`debuffs`, default on), then the buffs the player watches (`watch`: name parts; the API
+-- 47 `mine`: only the copies you cast, FromYou), debuffs first, then the soonest to end, at most `icons` a row.
+-- ShroudGetPartyMemberBuffs (a table per rune a call) is read for PT.BUFF_READS members a poll in turn (every member
+-- about every 2 s in a party of 12), the time left counted down between reads. Saved too: debuffs = bool, watch = {
+-- name parts, <= PT.WATCH_MAX }, mine = bool, icons = 0..PT.ICONS_MAX, iconSize = PT.ICON_MIN..PT.ICON_MAX.
 
 local PT = {}
 Toolbox.Party = PT
@@ -1679,7 +1665,6 @@ PT.MAX = 16                    -- members at most (12 in the game's party today)
 PT.ROWS_STEP = 4               -- the row pool grows this many at a time
 PT.WIDTH_MIN, PT.WIDTH_MAX, PT.WIDTH_DEFAULT = 40, 300, 120
 PT.NAME_CHARS = 13             -- the name column, in characters of the text size
-PT.API = 55                    -- the party manager's client (ShroudGetParty is API 45, its range 46)
 PT.DIM = 0.4                   -- a member out of your scene
 PT.FAR = 0.7                   -- ... in it but out of reach
 PT.REACH_CHOICES = { { 0, "Off" }, { 20, "20 m" }, { 25, "25 m" }, { 30, "30 m" }, { 40, "40 m" }, { 50, "50 m" } }
@@ -1745,16 +1730,15 @@ end
 
 -- Reads the party into `out` (its tables reused): { slot, name (as the game gives it), plain (T.PlainName), online,
 -- inScene, scene, leader, dead, hp, maxHp, focus, maxFocus, near (API 46 with a reach set: true / false; nil not asked
--- or not known) }. Returns how many. Out of a party (or on a client before PT.API) nothing but the member count.
+-- or not known) }. Returns how many. Out of a party nothing but the member count.
 function PT.ReadParty(out)
-  if not PT.Has() then return 0 end
   local okC, count = pcall(ShroudGetPartyMemberCount)
   if not okC or type(count) ~= "number" or count < 1 then return 0 end
   local ok, rows = pcall(ShroudGetParty)
   if not ok or rows == nil then return 0 end
   local n = 0
   local reach = pprefs.reach or PT.REACH_DEFAULT
-  local ranged = reach > 0 and type(ShroudGetPartyMemberRange) == "function"
+  local ranged = reach > 0
   for _, r in ipairs(T.List(rows)) do
     if n >= PT.MAX + 1 then break end
     local name = T.Field(r, "name")
@@ -1820,9 +1804,9 @@ local function readMembers()
   afterRead()
 end
 
--- For combat.lua: the members by lower plain name (empty: no party; nil before API 55) and your own key.
+-- For combat.lua: the members by lower plain name (nil: no party) and your own key.
 function PT.Names()
-  if not PT.Has() or memberCount == 0 then return nil, nil end
+  if memberCount == 0 then return nil, nil end
   return nameSet, selfKey
 end
 
@@ -1898,16 +1882,12 @@ function PT.Tooltip(m)
   return table.concat(lines, "\n")
 end
 
-function PT.Has()
-  return type(ShroudGetParty) == "function" and type(ShroudLuaApiVersion) == "number" and ShroudLuaApiVersion >= PT.API
-end
-PT.NEEDS = "Needs a newer game client (Lua API " .. PT.API .. ")"
 
 function PT.InParty() return memberCount > 0 end
 function PT.GetShow() return pprefs.show == true end
 
 -- For Toolbox.Hud: a strip while switched on and in a party (or the settings window open, to place it).
-function PT.Wanted() return pprefs.show == true and PT.Has() and (memberCount > 0 or T.Config.IsShown()) end
+function PT.Wanted() return pprefs.show == true and (memberCount > 0 or T.Config.IsShown()) end
 function PT.IsShown()
   if not PT.Wanted() then return false end
   if pprefs.combatOnly and not T.BuffBar.InCombatWindow() and not T.Config.IsShown() then return false end
@@ -2368,7 +2348,7 @@ end
 
 -- Whether an alert can come: one set, and the strip (which reads the party) on.
 function PT.AlertsSet()
-  return PT.Has() and pprefs.show == true and ((pprefs.alertBelow or 0) > 0 or #(pprefs.alertDebuffs or {}) > 0)
+  return pprefs.show == true and ((pprefs.alertBelow or 0) > 0 or #(pprefs.alertDebuffs or {}) > 0)
 end
 
 function PT.AlertsCheck(seen)
@@ -2433,7 +2413,6 @@ function PT.OnSceneLoaded() quietUntil = T.Now() + PT.SCENE_QUIET end
 -- ShroudOnPartyChanged (core.lua): someone joined, left, moved, went elsewhere or (API 45) died.
 -- Every kind of change told comes with this call, so the comparison is made only here.
 function PT.OnPartyChanged()
-  if not PT.Has() then return end
   if pprefs.show then PT.Poll() else readMembers() end   -- read anyway: combat.lua's names and deaths
   if T.Notify.IsOn("party") then noteChanges() end
 end
@@ -2707,10 +2686,8 @@ function PT.Init()
   -- drop them, keeping the running numbers, so a `seen` already past them still holds nothing back.
   partyEvents.list, partyAlerts.list = {}, {}
   nameSet, selfKey, wasDead = {}, nil, {}
-  if PT.Has() then
-    readMembers()
-    if T.Notify.IsOn("party") then noteChanges() end    -- the baseline: nothing told for who's there at a start
-  end
+  readMembers()
+  if T.Notify.IsOn("party") then noteChanges() end      -- the baseline: nothing told for who's there at a start
   wasWanted, wasShown = false, false
   T.Hud.Register("party", PT)
   if pprefs.show then
@@ -2734,10 +2711,9 @@ end
 function PT.DebugLines()
   local lines = {}
   local okC, count = pcall(ShroudGetPartyMemberCount)
-  lines[1] = string.format("Party: %s members (ShroudGetPartyMemberCount), read %s%s; setting %s; %s; %d kept",
-    okC and tostring(count) or "?", tostring(PT.ReadParty(members)),
-    PT.Has() and "" or (" (" .. PT.NEEDS .. ")"), pprefs.show and "on" or "off", T.Hud.Debug("party"),
-    PT.CacheNames())
+  lines[1] = string.format("Party: %s members (ShroudGetPartyMemberCount), read %s; setting %s; %s; %d kept",
+    okC and tostring(count) or "?", tostring(PT.ReadParty(members)), pprefs.show and "on" or "off",
+    T.Hud.Debug("party"), PT.CacheNames())
   for i = 1, math.min(memberCount, PT.MAX) do
     local m = members[i]
     lines[#lines + 1] = string.format("  slot %s %s: %s, online %s, scene %s, health %s / %s, focus %s / %s, near"
@@ -2773,8 +2749,8 @@ function PT.ConfigSection(h)
       .. " and focus. The lowest health's name is red; a member out of your scene is dimmed. It shows while you're"
       .. " in a party (and while this window is open, to place it).", class = "dim",
       style = { whiteSpace = "wrap" } },
-    ui.Toggle{ id = "pt_show", text = "Show the Party Toolbelt", value = PT.GetShow(), enabled = PT.Has(),
-      tooltip = PT.Has() and "Shows while you're in a party" or PT.NEEDS,
+    ui.Toggle{ id = "pt_show", text = "Show the Party Toolbelt", value = PT.GetShow(),
+      tooltip = "Shows while you're in a party",
       onChange = function(_, v) PT.SetShow(v) end },
     ui.Toggle{ id = "pt_combat", text = "Only during combat", value = PT.GetCombatOnly(),
       tooltip = "Hidden out of combat (and shown a little after it, as the Toolbelt)",
@@ -2791,8 +2767,7 @@ function PT.ConfigSection(h)
       tooltip = "\"73%\" after the bars (or dead, away, offline); hover a row for the numbers",
       onChange = function(_, v) PT.SetNumbers(v) end },
     ui.Toggle{ id = "pt_aggro", text = "Mark who your target is attacking", value = PT.GetAggro(),
-      tooltip = T.Aggro.Has() and ("Their name led by \"" .. PT.AGGRO_MARK:gsub(" $", "") .. "\", from your"
-        .. " target's aggro list") or T.Aggro.NEEDS,
+      tooltip = "Their name led by \"" .. PT.AGGRO_MARK:gsub(" $", "") .. "\", from your target's aggro list",
       onChange = function(_, v) PT.SetAggro(v) end },
     h.dropdownRow("Dim members farther than", { id = "pt_reach", choices = reaches,
       value = PT.ReachLabel(PT.GetReach()),
@@ -2850,7 +2825,7 @@ function PT.ConfigSync(h)
   h.setValue("pt_debuffs", PT.GetDebuffs())
   h.setValue("pt_mine", PT.GetMine())
   h.setValue("pt_aggro", PT.GetAggro())
-  h.setEnabled("pt_aggro", PT.GetShow() and PT.Has() and T.Aggro.Has())
+  h.setEnabled("pt_aggro", PT.GetShow())
   h.sliderValue("pt_icons", PT.GetIcons())
   h.sliderValue("pt_icon_size", PT.GetIconSize())
   h.sliderValue("pt_alert_below", PT.GetAlertBelow())
@@ -2858,14 +2833,13 @@ function PT.ConfigSync(h)
   h.setText("pt_alert_debuffs", #alerts > 0 and ("Alerts for: " .. table.concat(alerts, ", ")) or "Alerts for: none")
   local watch = PT.GetWatch()
   h.setText("pt_watch", #watch > 0 and ("Watched: " .. table.concat(watch, ", ")) or "Watched: none")
-  h.setEnabled("pt_show", PT.Has())
   h.sliderValue("pt_width", PT.GetWidth())
   h.sliderValue("pt_shade", PT.GetShade())
   for _, id in ipairs({ "pt_combat", "pt_self", "pt_sort", "pt_numbers", "pt_reach", "pt_width", "pt_shade",
                         "pt_debuffs", "pt_watch_field", "pt_watch_add", "pt_watch_remove", "pt_mine", "pt_icons",
                         "pt_icon_size", "pt_alert_below", "pt_alert_debuffs_field", "pt_alert_debuffs_add",
                         "pt_alert_debuffs_remove" }) do
-    h.setEnabled(id, PT.GetShow() and PT.Has())
+    h.setEnabled(id, PT.GetShow())
   end
 end
 
@@ -2887,14 +2861,12 @@ end
 -- Alerts (the "Aggro alerts" notification, docs.lua: the notification HUD with a ping by default): the creature turning
 -- to you (`pulled`, default on) or away from you (`lost`, default off), for the same target, at most once an
 -- AG.ALERT_GAP s each.
--- Only from Lua API 54 (AG.API), feature-detected; the settings greyed out below it.
 -- Saved var "aggro": { show = bool (default false), glue = bool (default true), pulled = bool (default true),
 -- lost = bool (default false), shade = 0..90, x, y }.
 
 local AG = {}
 Toolbox.Aggro = AG
 
-AG.API = 54
 AG.FRAME_ID = "toolbox_aggro"
 AG.HOME = { 40, 640 }
 AG.POLL = 0.5
@@ -2909,7 +2881,6 @@ AG.UNREACHABLE = 0.5           -- the opacity of a row the creature can't get to
 AG.NAME_COLOR, AG.YOU_COLOR, AG.ON_COLOR = "@text", "@text-bright", "@red"
 AG.BAR_COLOR, AG.YOURS_COLOR = "@gold", "@red"   -- the bar: a rival's share, yours
 AG.HINT = "Aggro"              -- shown while settings are open and there's no list
-AG.NEEDS = "Needs a newer game client (Lua API " .. AG.API .. ")"
 local APERIODIC = "toolbox_aggro"
 
 local aprefs = { show = false }
@@ -2928,10 +2899,6 @@ local aWasShown = false        -- the meter's IsShown at the last poll
 
 local function aSave() T.Save("aggro", aprefs) end
 
-function AG.Has()
-  return type(ShroudGetTargetAggro) == "function" and type(ShroudLuaApiVersion) == "number"
-    and ShroudLuaApiVersion >= AG.API
-end
 
 local function lowerPlain(s)
   if type(s) ~= "string" or s == "" then return nil end
@@ -3050,11 +3017,11 @@ function AG.GetGlue() return aprefs.glue ~= false end
 function AG.Glued() return aprefs.show == true and aprefs.glue ~= false and T.BuffBar.IsEnabled() end
 
 -- For Toolbox.Hud: the meter is its own strip while on and not in the Toolbelt.
-function AG.Wanted() return aprefs.show == true and AG.Has() and not AG.Glued() end
+function AG.Wanted() return aprefs.show == true and not AG.Glued() end
 function AG.IsShown() return AG.Wanted() and (aHas or T.Config.IsShown()) end
 
 -- The Toolbelt line shows (a list worth showing, or settings open to place it).
-local function lineWanted() return AG.Has() and (aHas or T.Config.IsShown()) end
+local function lineWanted() return aHas or T.Config.IsShown() end
 
 -- Cells the Toolbelt line takes (0 when hidden or not there).
 function AG.GluedCount()
@@ -3261,7 +3228,7 @@ end
 
 -- Whether an alert can come: one switched on, and the aggro part (which reads the list) on.
 function AG.AlertsSet()
-  return AG.Has() and aprefs.show == true and (aprefs.pulled ~= false or aprefs.lost == true)
+  return aprefs.show == true and (aprefs.pulled ~= false or aprefs.lost == true)
 end
 
 function AG.AlertsCheck(seen)
@@ -3297,7 +3264,7 @@ local function fetch()
   local now = T.Now()
   if now - aReadAt < AG.READ_EVERY then return aGot end
   aReadAt, aGot = now, false
-  if not AG.Has() or not ShroudHasTarget() then
+  if not ShroudHasTarget() then
     aFor, aOnYou = nil, nil
     return false
   end
@@ -3330,7 +3297,7 @@ end
 
 -- From the periodic and a target change.
 function AG.Poll()
-  if not (aprefs.show and AG.Has()) then
+  if not aprefs.show then
     if aHas then
       aHas = false
       fillLine()
@@ -3438,10 +3405,8 @@ end
 -- /toolbox aggro debug: what the game reports.
 function AG.DebugLines()
   local lines = {}
-  lines[1] = string.format("Aggro: setting %s%s, %s; %s", aprefs.show and "on" or "off",
-    AG.Has() and "" or (" (" .. AG.NEEDS .. ")"), AG.Glued() and "in the Toolbelt" or "own strip",
-    T.Hud.Debug("aggro"))
-  if not AG.Has() then return lines end
+  lines[1] = string.format("Aggro: setting %s, %s; %s", aprefs.show and "on" or "off",
+    AG.Glued() and "in the Toolbelt" or "own strip", T.Hud.Debug("aggro"))
   if not ShroudHasTarget() then
     lines[2] = "No target."
     return lines
@@ -3481,11 +3446,10 @@ function AG.ConfigRows(h)
       .. " you are) to taking it; hover it for the list. On its own strip, the whole list. It shows only in a"
       .. " group fight (alone, it is always you).", class = "dim", style = { whiteSpace = "wrap" } },
     ui.Toggle{ id = "ag_pulled", text = "Alert when you pull aggro", value = AG.GetPulled(),
-      tooltip = AG.Has() and "An Aggro alert (Settings, Notifications) when your target turns to you"
-        or AG.NEEDS,
+      tooltip = "An Aggro alert (Settings, Notifications) when your target turns to you",
       onChange = function(_, v) AG.SetPulled(v) end },
     ui.Toggle{ id = "ag_lost", text = "Alert when you lose aggro", value = AG.GetLost(),
-      tooltip = AG.Has() and "An Aggro alert when your target turns away from you (for tanks)" or AG.NEEDS,
+      tooltip = "An Aggro alert when your target turns away from you (for tanks)",
       onChange = function(_, v) AG.SetLost(v) end },
     h.shadeSlider("ag_shade", AG.GetShade(), "the aggro meter (its own strip)", function(n) AG.SetShade(n) end),
   }
@@ -3495,11 +3459,10 @@ function AG.ConfigSync(h)
   h.setValue("ag_pulled", AG.GetPulled())
   h.setValue("ag_lost", AG.GetLost())
   h.sliderValue("ag_shade", AG.GetShade())
-  local on = AG.GetShow() and AG.Has()
+  local on = AG.GetShow()
   h.setEnabled("ag_pulled", on)
   h.setEnabled("ag_lost", on)
   h.setEnabled("ag_shade", on and not AG.Glued())
-  h.setEnabled("toolbelt_aggro", AG.Has())
 end
 
 -- ---------------------------------------------------------------------------
@@ -3518,7 +3481,6 @@ end
 local PE = {}
 Toolbox.Pet = PE
 
-PE.API = 49                    -- dismissing (reading works on every client)
 PE.FRAME_ID = "toolbox_pet"
 PE.HOME = { 40, 700 }
 PE.POLL = 0.5
@@ -3544,10 +3506,6 @@ local peCanDismiss = {}        -- rune name -> bool, for the names in the last r
 local peWasShown = false
 
 local function peSave() T.Save("pet", peprefs) end
-
-function PE.CanDismiss()
-  return type(ShroudDismissPetBuff) == "function" and type(ShroudCanDismissPetBuff) == "function"
-end
 
 -- The pet's name as shown: its first line, without the owner the game adds ("kitty\n<shawn>" -> "kitty"). Pure.
 function PE.Name(full)
@@ -3759,16 +3717,14 @@ local function readPet(buffsNow)
     local okB, raw = pcall(ShroudGetPetBuff)
     PE.Collect(okB and raw ~= nil and T.BuffBar.ReadRunes(raw) or nil, peEffects)
     local can = {}
-    if PE.CanDismiss() then
-      for i = 1, math.min(peEffects.n, PE.SLOTS) do
-        local name = peEffects.list[i].name
-        local was = peCanDismiss[name]
-        if was == nil then
-          local okC, v = pcall(ShroudCanDismissPetBuff, name)
-          was = okC and v == true
-        end
-        can[name] = was
+    for i = 1, math.min(peEffects.n, PE.SLOTS) do
+      local name = peEffects.list[i].name
+      local was = peCanDismiss[name]
+      if was == nil then
+        local okC, v = pcall(ShroudCanDismissPetBuff, name)
+        was = okC and v == true
       end
+      can[name] = was
     end
     peCanDismiss = can
   elseif not pet then
@@ -3794,7 +3750,7 @@ end
 -- A click on effect j (a gesture): dismissed when the game allows it (API 49).
 function PE.Click(j)
   local e = j <= shownIcons() and peEffects.list[j] or nil
-  if not e or not PE.CanDismiss() then return end
+  if not e then return end
   local okC, can = pcall(ShroudCanDismissPetBuff, e.name)
   if not (okC and can == true) then
     T.Print(e.name .. " can't be dismissed (only your pet commands can).")
@@ -3882,8 +3838,7 @@ end
 
 -- /toolbox pet debug: what the game reports.
 function PE.DebugLines()
-  local lines = { string.format("Pet strip: setting %s%s; %s", peprefs.show and "on" or "off",
-    PE.CanDismiss() and "" or " (dismissing needs Lua API " .. PE.API .. ")", T.Hud.Debug("pet")) }
+  local lines = { string.format("Pet strip: setting %s; %s", peprefs.show and "on" or "off", T.Hud.Debug("pet")) }
   local ok, info = pcall(ShroudGetPetInfo)
   if not ok or info == nil then
     lines[2] = "No pet out (ShroudGetPetInfo: " .. tostring(ok and info or info) .. ")."
@@ -3899,11 +3854,8 @@ function PE.DebugLines()
     for _, e in ipairs(r.Effects) do
       if type(e.CurrentDuration) == "number" and e.CurrentDuration > left then left = e.CurrentDuration end
     end
-    local can = "?"
-    if PE.CanDismiss() then
-      local okC, v = pcall(ShroudCanDismissPetBuff, r.RuneName)
-      can = tostring(okC and v)
-    end
+    local okC, v = pcall(ShroudCanDismissPetBuff, r.RuneName)
+    local can = tostring(okC and v)
     lines[#lines + 1] = string.format("  %s (id %s)%s, %s s left, icon %s, can dismiss %s", r.RuneName,
       tostring(r.RuneId), r.IsDebuff == true and ", debuff" or "", tostring(math.floor(left)),
       tostring(iconOf(r.RuneName)), can)
@@ -3924,8 +3876,8 @@ function PE.ConfigRows(h)
   return {
     h.heading("Pet"),
     ui.Label{ text = "Your pet on a strip of its own: its name and health, and its effects at their own icon size"
-      .. " (debuffs outlined red). On newer game clients (Lua API " .. PE.API .. "), click one of your pet commands"
-      .. " (Pet Speed, Pet Strength, Pet Taunting Training) to dismiss it. It shows while your pet is out.",
+      .. " (debuffs outlined red). Click one of your pet commands (Pet Speed, Pet Strength, Pet Taunting Training)"
+      .. " to dismiss it. It shows while your pet is out.",
       class = "dim", style = { whiteSpace = "wrap" } },
     ui.Toggle{ id = "pe_show", text = "Show the pet strip", value = PE.GetShow(),
       tooltip = "Your pet's health and effects, while it's out", onChange = function(_, v) PE.SetShow(v) end },

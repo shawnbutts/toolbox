@@ -2,7 +2,7 @@
 
 [![check](https://github.com/shawnbutts/toolbox/actions/workflows/check.yml/badge.svg)](https://github.com/shawnbutts/toolbox/actions/workflows/check.yml)
 
-A Shroud of the Avatar Lua add-on. It needs Lua API 25 (`min_api_version` in the manifest). Features:
+A Shroud of the Avatar Lua add-on. It needs Lua API 65 (`min_api_version` in the manifest). Features:
 
 - **Toolbelt**: your buffs and debuffs, health, focus and Vigor, consumables, gear repair and target in
   one movable strip, optionally only during combat (the buff bar with the other bars joined to it).
