@@ -7,6 +7,8 @@ ones included).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-10
+
 ### Added
 
 - The farm tracker: Toolbox keeps track of your crops, from the game's own list of the crops near you (in any client

@@ -5,6 +5,7 @@
 
 Toolbox.CHANGELOG = {
   { "version", "Unreleased" },
+  { "version", "2.0.0 - 2026-12-10" },
   { "section", "Added" },
   { "item", "The farm tracker: Toolbox keeps track of your crops, from the game's own list of the crops near you (in any client language). It follows a planter once you plant in it or water one of its plants, or every planter close to you with the Farm window's Add planters near me. The Farm window (the menu's new sprout button, or Settings, Crafting) lists your plants by place, the most urgent first, with when each needs water or will be ready, a Compass button for each place and Forget for plants that aren't yours. A Farm notification says when plants need water (when it's due or up to 30 minutes before: Settings, Crafting, Remind me), when one is ready to harvest, and as you log in what came due while you were away. The Farm HUD (Settings, Crafting) is a small strip that shows only while something needs water, is ready or comes due: the next five jobs across all your places, the most urgent first. Your crops are shared by every character on this computer. /toolbox farm." },
   { "item", "Notifications can show on the game's center-screen banner, over every window: Settings, Notifications, the dropdown beside each, Banner (or /toolbox notify via banner)." },

@@ -4,13 +4,12 @@ Toolbox beta: testing guide
 Thanks for testing Toolbox! It's a Shroud of the Avatar add-on. Its headline is the Toolbelt: your
 buffs and debuffs, health, focus and Vigor, food and potions, gear needing repair and your target in one
 strip you can put anywhere. Around it: XP windows, today's loot, crafting and gathering, a combat stats HUD and
-notifications. New in 1.12.0: a pet strip, your pet's damage in Combat Detailed, the game's tracked skills on the
-skill strip, loot by kind, a longer loot run history and a compass arrow on the location strip. This is a beta:
-please tell us what breaks.
+notifications. New in 2.0.0: a farm tracker (your crops, reminders before they need water, and a Farm HUD of the
+next jobs), bar styles for the health bars, notifications on the game's center-screen banner, item card prices and a
+button to lock or unlock the HUD. This is a beta: please tell us what breaks.
 
-1.12.0's new parts need a newer game client (Lua API 27 to 58; /tbx api prints yours), as 1.10.0's party features
-need Lua API 55. On an older one the rest of Toolbox works as before: the parts it can't use are grayed out or
-left out.
+2.0.0 needs the current game client (Lua API 65; /tbx api prints yours): the add-on manager won't offer it to an
+older one. Everything that used to say "needs a newer game client" is simply there.
 
 To install it, follow INSTALL.txt (in the same zip): the "Installing by hand" part.
 
@@ -60,6 +59,21 @@ while its window is open. Change it or switch it off under Menu, setups, backup 
 --------------
 
 Anything you like, but especially what's new in this version (/tbx version lists it all):
+In 2.0.0:
+  * The farm tracker (the menu's sprout button, or Settings, Crafting). Plant or water at your planter, or
+    click Add planters near me in the Farm window: are your crops listed by place, with when each needs
+    water or is ready? A neighbor's planters shouldn't be.
+  * The Farm notification (Settings, Crafting, Remind me): a line before a crop needs water, when one is
+    ready, and on login what came due while you were away.
+  * The Farm HUD (Settings, Crafting, Show the Farm HUD while something is due): does it show only when
+    a crop needs water, is ready or comes due, and go once everything is done?
+  * Bar styles (Settings, Health bars or General: Bar style): your health bars, your target's and your
+    pet's in Glossy, Glass, Soft, Satin, Raised or Sunken.
+  * Notifications on the game's banner (Settings, Notifications: Banner in the dropdown beside one).
+  * Loot values: items still in your bags take their item card's price, in any language.
+  * Settings, HUD layout: Unlock the HUD / Lock the HUD.
+  * The skill strip's gold square between the arrows: sets a skill to not training.
+  * Docs open beside Map overlays or the crafting planner.
 In 1.12.0:
   * The pet strip (Settings, Health bars, Pet). With a pet out: its name, health and effects as big icons.
     Click Pet Speed, Pet Strength or Pet Taunting Training: is it dismissed? Others should say they can't.
@@ -244,13 +258,12 @@ From beta 3:
 3. Known issues
 ---------------
 
-  * Alert sounds need a recent game client: older macOS clients failed to load add-on sound files
-    (a game bug, now fixed). If /tbx sounds test is silent, update the game, and check for old
-    toolbox_buff_expiring.ogg or toolbox_debuff_landed.ogg loose in your Lua folder: earlier betas put
-    them there, and they override the sounds that now come with the add-on. Delete them.
+  * If /tbx sounds test is silent, check for old toolbox_buff_expiring.ogg or toolbox_debuff_landed.ogg
+    loose in your Lua folder: earlier betas put them there, and they override the sounds that now come with the add-on. Delete them.
   * The settings window is wider now; if the game remembered its old width, drag it wider once.
-  * Target HUD: on a game client before Lua API 47 the game doesn't say who applied an effect, so it
-    lists every effect on your target, not only yours.
+  * The farm tracker sees every planter near you, your neighbors' too, so it follows only the ones you
+    plant in or water (or add with Add planters near me). Forget, in the Farm window, drops one that
+    isn't yours.
   * The Party Toolbelt can't target a member when you click a row: the game doesn't let add-ons set
     your target.
   * The game limits how many HUD strips an add-on can show (25 since the October 2026 update, 8 before).

@@ -4,8 +4,8 @@
 your buffs and debuffs (with clock sweeps and a warning before they run out), your health, focus and
 Vigor, your food and potions, any gear that needs repair, and your target's health and effects into one
 movable HUD strip that can appear only in combat. Around it: XP per hour and time to your next level, everything you looted,
-crafted and gathered today with its market value, a Party Toolbelt for your group, a crafting planner, map overlays,
-DPS and combat stats, and notifications.
+crafted and gathered today with its market value, a Party Toolbelt for your group, a crafting planner, map overlays, a farm
+tracker, DPS and combat stats, and notifications.
 
 **Highlights**
 
@@ -20,6 +20,7 @@ DPS and combat stats, and notifications.
 - **Today:** gold, kills, XP, and every item looted, crafted or gathered, with optional values from shroudoftheavatar.net.
 - **Combat stats:** DPS, damage taken, healing, crits, each skill's share, per-target damage and a fight timeline.
 - **Crafting planner:** a recipe's materials, what you're short of and what to craft from scratch, with a shopping list and a build order by station, and the cost and profit at SotANET's market prices if you like.
+- **Farm tracker:** your crops and when each needs water or is ready, a reminder before it's due, and a small HUD of the next jobs that shows only when there's something to do.
 - **Map overlays:** mark places on your map, or let the auto map mark every resource node you gather and every creature you kill; your last death shows there too.
 - **Notifications:** guild message, mail, rewards, gear needing repair and friends coming online, in a window, on the HUD, in chat or on the game's center-screen banner, with an optional sound.
 - **A one-click menu:** a column of gold buttons that opens any Toolbox window, lit while it's open.
