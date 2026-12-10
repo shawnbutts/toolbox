@@ -18,6 +18,7 @@ Toolbox.CHANGELOG = {
   { "section", "Changed" },
   { "item", "Toolbox now needs the current game client (Lua API 65; the game's add-on manager won't offer it to an older one). Everything that said \"needs a newer game client\" is simply there, and no setting is grayed out for the client." },
   { "item", "Toolbox no longer keeps its own recovery copy of each character's settings in the shared account file: the game's dated backups cover it (Back up now, and one made before a reset, an import or a new version; Settings, Menu, setups, backup & reset). The copies older versions left are removed once the game has backed up that file." },
+  { "item", "The Docs window can stay open beside Map overlays or the crafting planner. Docs and the version notes still take turns, and so do Map overlays and the planner: opening one closes the other of its pair." },
   { "version", "1.12.0 - 2026-12-01" },
   { "section", "Added" },
   { "item", "Combat Detailed shows your pet's damage as its own \"Your pet\" bar among your skills, with its share of your damage, and its skills when you hover it (\"Bite 3,200 (40 hits)\"). Your own skills no longer include the pet's hits. Your pet is counted while Settings, Combat: Count pet damage in DPS is on (the default)." },

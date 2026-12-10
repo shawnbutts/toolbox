@@ -278,8 +278,9 @@ into one if a new file is ever needed).
   Harness: `H.S.crops`, `H.S.cropReads`, `H.S.cropRadius`. Harness: `H.S.clock` set
   AFTER `H.boot` (it starts afresh), `H.craftingState{ open, station }`, `H.S.inventory`, `H.S.underMouse`.
   At the end, `Toolbox.Planner` (PL; owner, 2026-10-15,
-  the 1.9.0 feature; header comment): the crafting planner, `/toolbox plan [recipe]`, the shared 8th window's fourth
-  user (`T.TakeSharedWindow("planner")`). Pure model: `PL.Expand(rootId, crafts, ctx)` (rows, shopping list, build
+  the 1.9.0 feature; header comment): the crafting planner, `/toolbox plan [recipe]`, its own window, taking turns
+  with Map overlays (`PL.Drop` / `OV.DropWindow`; owner, 2026-12-09: Docs and the version notes take turns on another;
+  four apart passed the stress test's text budget, two pairs 48,477 of the 50,000 margin and 1,513 elements of 1,520). Pure model: `PL.Expand(rootId, crafts, ctx)` (rows, shopping list, build
   order; your bags shared across the plan, a tool not used up and a craft's surplus left for the next rows, reviews
   49-50; no recipe inside itself), `PL.PickChoice` (the player's pick, else the first you
   have enough of; the "Use what I have" / "Stats I care about" modes and watched stats were dropped the same day,
@@ -435,7 +436,7 @@ the bags were read every 10 s for good) or while the game's list isn't in, and n
   `OV.RoomNote` past `OV.WARN`; a first mark makes its "Places" overlay in the same save, review 38); `/toolbox overlay scenes` (`OV.Scenes`) and `forget <scene>` (typed twice in
   `OV.FORGET_CONFIRM` s, `OV.Forget`) make room. Every change is undone in memory when its save fails (`ovSnapshot` /
   `ovSave(snap)`, review 34), and every command and button says so. Marking happens in the Map overlays window (owner:
-  not the whole settings page; id `toolbox_marks`, the 8th window's third user, `T.TakeSharedWindow`), opened by the
+  not the whole settings page; id `toolbox_marks`, taking turns with the planner, above), opened by the
   location strip's pin (`loc_pin`, launcher.png's map-pin frame; setting `pin`), `/toolbox overlay window` or the
   Map & location page's button (all the page keeps): shown overlay, New / Rename / Delete (`OV.CONFIRM`), next look,
   Mark here, the shown overlay's places (Compass, Set look, Remove), "Map storage: N% used" (`OV.StorageText`). `OV.Sync`
@@ -1330,7 +1331,7 @@ Rules learned the hard way; keep to them.
   it is always taken. The account file holds the prices, every setup and every character's recovery copy; a full one
   (600 prices, 20 setups, nine characters) measures about 98 KB estimated (`test_stress.lua`). The harness raises at a
   flush for a file past 256 KB (`H.JsonSize`).
-- **Limits** (per add-on): 8 windows, 30 from API 41 (Toolbox has 7 lasting ones; Docs, version and Map overlays share the 8th: `T.TakeSharedWindow`), HUD
+- **Limits** (per add-on): 8 windows, 30 from API 41 (Toolbox has 7 lasting ones, the Farm window, and two that take turns: Docs / the version notes, Map overlays / the planner), HUD
   frames covering <= 35% of the screen (8 by the reference; 25 by the work log of 2026-10-01, unconfirmed in
   game: `Hud.MAX_FRAMES` is 25 and `Hud.FrameCap()` learns the real limit from the game's refusal,
   `Hud.OutOfRoom`), 2,000 elements, 65,536 characters of text in all (one element's text is cut at 4,096, a

@@ -1701,8 +1701,8 @@ end
 -- Shopping list (what to buy or gather) and Build order (the crafts by station, deepest first, ticked off as their
 -- count reaches 0: the game's `have` counts what's on the crafting table, so a craft made counts at once). The
 -- result line adds the picks' stats to the result's base stats (the reference: a slot that doesn't pass its
--- material's bonus on lists only its weight, which isn't added). Its window is the shared 8th one
--- (T.TakeSharedWindow), built when opened. The plan is worked out again on a change: inventory, a craft, a
+-- material's bonus on lists only its weight, which isn't added). Its window takes turns with Map overlays
+-- (OV.DropWindow; the text budget), built when opened. The plan is worked out again on a change: inventory, a craft, a
 -- learned recipe (at most every PL.REFRESH_GAP s while shown), with the plan's recipes read fresh (`have`).
 -- Which recipes make an item: the game's answer (API 55, D.MakersOf); before it, the recipes named like it ("Iron
 -- Ingot", "Iron Ingot from ...", a few calls: `plQuickMakers`). (The recipe book read for it, with its confirmation,
@@ -2213,6 +2213,7 @@ local function plDrop()
   if plWin then pcall(function() plWin:Destroy() end) end
   plWin, plEl, plRows, plBodySig, plBody, plCol = nil, {}, {}, nil, nil, nil
 end
+function PL.Drop() plDrop() end        -- Map overlays opening: they take turns
 
 -- A choice as its dropdown shows it: "Iron Sheet (have 3)" (what it adds: the line under the slot, PL.AddsText).
 local function plChoiceText(c)
@@ -3169,8 +3170,7 @@ function PL.Open(text)
   D.TraceStart()
   D.TraceMark("opening the planner")
   if not plWin then
-    T.TakeSharedWindow("planner", plDrop)
-    D.TraceMark("the shared window taken")
+    T.Overlays.DropWindow()               -- it takes turns with Map overlays (the text budget)
     D.PrepareKnown()                    -- the known recipes, indexed in the background (under a second)
     D.TraceMark("the known recipes' indexing started")
     local ok, err = pcall(T.BuildOrDrop, plBuild)     -- (what a refused build made goes, review 74)

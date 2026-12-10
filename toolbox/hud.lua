@@ -3490,8 +3490,8 @@ T.AddCommand("mark", "mark where you stand in this scene's shown map overlay: ma
 -- The Marks window (owner, 2026-10-13: "i don't like having the whole settings page up while making marks"; then
 -- every overlay control moved here): the overlay shown; New, Rename, Delete (a second click within OV.CONFIRM s);
 -- the next marks' look; Mark here; the shown overlay's places (Compass, Set look, Remove); how full the map storage
--- is. Only this scene's overlays (an overlay belongs to its scene). It shares the 8th window with Docs and the
--- version window (T.TakeSharedWindow), built when opened; opened from the location strip's pin, /toolbox overlay
+-- is. Only this scene's overlays (an overlay belongs to its scene). It takes turns with the crafting planner
+-- (PL.Drop; the text budget), built when opened; opened from the location strip's pin, /toolbox overlay
 -- window, or the settings page's button.
 local MW_ID = "toolbox_marks"
 local mw, mwEl, mwPicks, mwPlaces = nil, {}, {}, {}
@@ -3855,13 +3855,14 @@ end
 function OV.IsWindowShown() return mw ~= nil and mw:IsShown() end
 
 -- Opens the Marks window, or closes it when it's open. Returns true when it shows.
+function OV.DropWindow() mwDrop() end
 function OV.ToggleWindow()
   if OV.IsWindowShown() then
     mw:Hide()
     return false
   end
   if not mw then
-    T.TakeSharedWindow("marks", mwDrop)
+    T.Planner.Drop()                     -- it takes turns with the planner (the text budget)
     local ok, err = pcall(T.BuildOrDrop, mwBuild)     -- (what a refused build made goes, review 74)
     if not ok then
       mwDrop()

@@ -19,17 +19,15 @@ local GUTTER = 10
 local win = nil
 local vwin = nil         -- the version window (below)
 
--- The Docs and version windows share one of the add-on's 8 windows with the Marks window (T.TakeSharedWindow):
--- opening one removes the other.
-local wwin = nil         -- the warning window (D.Warn)
-local function drop(which)
-  local w = nil
-  if which == "docs" then w = win elseif which == "warning" then w = wwin else w = vwin end
+-- The Docs and version windows take turns on one window, built when it opens: opening one destroys the other. Until
+-- 2026-12-09 Map overlays and the planner took turns with them too; now those two take turns on a window of their own
+-- (owner: two pairs, so the guide can stay open beside the planner or the map; four apart passed the text budget).
+local function dropOther(which)
+  local w = which == "docs" and vwin or win
   if not w then return end
   pcall(function() w:Destroy() end)
-  if which == "docs" then win = nil elseif which == "warning" then wwin = nil else vwin = nil end
+  if which == "docs" then vwin = nil else win = nil end
 end
-local function take(which) T.TakeSharedWindow(which, function() drop(which) end) end
 
 -- { heading, paragraph, paragraph, ... }. Plain text: markup is never interpreted.
 D.SECTIONS = {
@@ -143,8 +141,8 @@ D.SECTIONS = {
     "Show switches between the Shopping list (everything to buy or gather, added up; shown first), the "
       .. "Plan and the Build order: the crafts grouped by station, the ones that make materials first. Each is "
       .. "ticked off as you craft (what's on the crafting table counts), with how many you made. The planner "
-      .. "follows your bags as they change, every few seconds. It shares a window with the Docs and Map "
-      .. "overlays: opening one closes the other. Your plan and picks are this character's own.",
+      .. "follows your bags as they change, every few seconds. It takes turns with the Map overlays "
+      .. "window: opening one closes the other. Your plan and picks are this character's own.",
     "Market prices (Settings, Crafting: Market prices; on when the Loot Tracker's estimated values are, until "
       .. "you set it): a line under the plan puts it in gold at SotANET's 90-day average sale prices, the ones "
       .. "the Loot Tracker uses: Estimated Buy (what the shopping list costs), the materials the crafts use up "
@@ -665,7 +663,7 @@ end
 
 function D.Toggle()
   if not win then
-    take("docs")
+    dropOther("docs")
     build()
   end
   if win:IsShown() then
@@ -677,7 +675,7 @@ end
 
 function D.Open()
   if not win then
-    take("docs")
+    dropOther("docs")
     build()
   end
   if not win:IsShown() and not win:Show() then
@@ -833,7 +831,7 @@ end
 -- Opens the version window (leaves it open if it already is), with the version line current.
 function D.OpenVersion()
   if not vwin then
-    take("version")
+    dropOther("version")
     buildVersion()
   end
   vwin:Find("version_line"):SetText(T.VersionLine())
@@ -844,37 +842,6 @@ end
 
 function D.IsVersionShown()
   return vwin ~= nil and vwin:IsShown()
-end
-
--- A warning the player must see (owner, 2026-10-14: a window, not only a chat line): its text in chat too, in case
--- the window can't be made now (the shared window, T.TakeSharedWindow; built from a callback). Returns whether the
--- window showed.
-local WARN_ID = "toolbox_warning"
-function D.Warn(title, text)
-  T.Print(text)
-  drop("warning")
-  take("warning")
-  local ok = pcall(T.BuildOrDrop, function()   -- (what a refused build made goes, review 74)
-    wwin = UI.Window{
-      id = WARN_ID, title = title, width = 440, height = 240, minWidth = 300, minHeight = 160,
-      x = T.Window.DEFAULT_X, y = T.Window.DEFAULT_Y,
-      escCloses = true,
-      style = { paddingTop = 6, paddingBottom = 6, paddingLeft = GUTTER, paddingRight = GUTTER },
-      children = {
-        UI.Scroll{ style = { flexGrow = 1 }, children = {
-          UI.Label{ id = "warning_text", text = text, class = "text", style = { whiteSpace = "wrap" } },
-        } },
-        UI.Row{ style = { justifyContent = "end", marginTop = 6 }, children = {
-          UI.Button{ id = "warning_ok", text = "OK", onClick = function() drop("warning") end },
-        } },
-      },
-    }
-  end)
-  if not ok or not wwin then
-    wwin = nil
-    return false
-  end
-  return wwin:IsShown() or wwin:Show() == true
 end
 
 -- ---------------------------------------------------------------------------

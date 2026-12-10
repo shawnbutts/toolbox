@@ -435,7 +435,6 @@ return function(t)
       end, "toolbox_notify" },
       { "Map overlays", function() Toolbox.Overlays.ToggleWindow() end, "toolbox_marks" },
       { "the planner", function() Toolbox.Planner.Open() end, "toolbox_planner" },
-      { "a warning", function() Toolbox.Docs.Warn("Test", "A warning") end, "toolbox_warning" },
     }
     for _, c in ipairs(cases) do
       local name, fn, id, before, again = c[1], c[2], c[3], c[4], c[5] or c[2]   -- again: the retry

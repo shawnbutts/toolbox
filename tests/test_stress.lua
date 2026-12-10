@@ -297,7 +297,8 @@ return function(t)
   -- columns a track, the buff block's 24 slots, the skill level's two outline copies: 1,417 (1,507 at the peak); with
   -- the Farm window open (1.13.0, 12 rows), 1,472.
   -- STRESS_PRINT=1 lists the elements a frame or window holds; STRESS_DEEP=<id> (STRESS_DEPTH=n) breaks one down.
-  LIMITS.text = 48000
+  -- 50,000 since 2026-12-09 (owner): Docs or the version notes beside Map overlays or the planner, 48,477 measured
+  LIMITS.text = 50000
   t.test("on-screen text at its worst stays well inside the game's 65,536 characters", function()
     local frames = H.MAX_HUD_FRAMES
     H.MAX_HUD_FRAMES = 25
@@ -443,8 +444,8 @@ return function(t)
       LIMITS.text, H.S.textPeak))
     -- elements: 1,400 measured 2026-10-03 with the buff block's 60 slots built, 1,490 after the skill strip's
     -- markers; the block has 40 slots since (the game counts MORE than the harness, against its 2,000: keep a
-    -- margin)
-    t.ok(H.S.live <= 1500, "at most 1,500 live elements with everything open: " .. H.S.live)
+    -- margin); 1,520 since 2026-12-09 (owner): the version notes open beside the planner, 1,513 measured
+    t.ok(H.S.live <= 1520, "at most 1,520 live elements with everything open: " .. H.S.live)
     t.ok(H.S.frames.toolbox_party ~= nil, "the party strip built")
     t.ok(H.S.frames.toolbox_aggro ~= nil and H.S.frames.toolbox_aggro:Find("ag_row_6").visible ~= false,
       "the aggro meter built, its six rows shown")

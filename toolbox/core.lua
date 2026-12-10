@@ -122,14 +122,6 @@ end
 -- module reads it here (tools/build.py refuses ShroudGetPlayerName anywhere else).
 function T.PlayerName() return T.PlainName(ShroudGetPlayerName()) end
 
--- The add-on's 8th window (8 per add-on; Toolbox keeps 7 others): Docs, the version window and the Marks window take
--- turns. Taking it destroys the window that held it (its owner's `drop`); the taker builds its own.
-local sharedOwner, sharedDrop = nil, nil
-function T.TakeSharedWindow(name, drop)
-  if sharedOwner and sharedOwner ~= name and sharedDrop then pcall(sharedDrop) end
-  sharedOwner, sharedDrop = name, drop
-end
-
 -- A text field whose Enter works (owner, 2026-10-15: "when i type in chest in the top field and hit enter, nothing
 -- happens", the handler given only as the spec's onSubmit). The reference lists both the spec field and the
 -- OnSubmit method: the handler goes through both, and runs once for one press (a second call in the same frame with

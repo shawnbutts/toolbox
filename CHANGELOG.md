@@ -42,6 +42,8 @@ ones included).
 - Toolbox no longer keeps its own recovery copy of each character's settings in the shared account file: the game's
   dated backups cover it (Back up now, and one made before a reset, an import or a new version; Settings, Menu, setups,
   backup & reset). The copies older versions left are removed once the game has backed up that file.
+- The Docs window can stay open beside Map overlays or the crafting planner. Docs and the version notes still take
+  turns, and so do Map overlays and the planner: opening one closes the other of its pair.
 
 ## [1.12.0] - 2026-12-01
 
