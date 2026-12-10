@@ -474,7 +474,6 @@ return function(t)
   end)
 
   t.test("the item card's prices (API 63): taken from the bags before SotANET; the rest asked there", function()
-    H.apiVersion = 63
     local ok, err = pcall(function()
       withValues()
       H.S.inventory = {
@@ -494,13 +493,11 @@ return function(t)
       H.reload()
       t.eq(Toolbox.Prices.Average("Iron Ore"), 5, "kept")
     end)
-    H.apiVersion = nil
     if not ok then error(err, 0) end
   end)
 
   t.test("the item card's prices (API 63): the bags read once a new name, not again while SotANET is refused",
     function()
-    H.apiVersion = 63
     local ok, err = pcall(function()
       withValues()
       H.S.httpRefuse = "disabled"
@@ -516,12 +513,10 @@ return function(t)
       t.eq((H.S.inventoryReads or 0) - reads, 1, "a new name: read once")
       t.eq(row("Iron Ore")[3], "200g")
     end)
-    H.apiVersion = nil
     if not ok then error(err, 0) end
   end)
 
   t.test("the item card's prices (API 63): names wait a while for the game's price list after login", function()
-    H.apiVersion = 63
     local ok, err = pcall(function()
       withValues()
       H.S.inventory = { { name = "Iron Ore", quantity = 40 } }        -- the list not fetched yet: no row has sales
@@ -537,7 +532,6 @@ return function(t)
       H.advance(Toolbox.Prices.CARD_WAIT + Toolbox.Prices.CARD_EVERY + 2)
       t.eq(H.requestedItems(1)[1], "Rusty Nail", "after the wait SotANET is asked")
     end)
-    H.apiVersion = nil
     if not ok then error(err, 0) end
   end)
 end

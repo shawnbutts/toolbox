@@ -625,19 +625,7 @@ return function(t)
     t.eq(Toolbox.Config.PageOf("pl_open"), "crafting", "not on XP & Loot any more")
   end)
 
-
-  -- API 50 and 55 (the QA preview, 2026-10-27; owner: "update the existing stuff to the new APIs"). `api` for the
-  -- whole test, put back after it whatever happens.
-  local function onApi(api, fn)
-    return function()
-      H.apiVersion = api
-      local ok, err = pcall(fn)
-      H.apiVersion = nil
-      if not ok then error(err, 0) end
-    end
-  end
-
-  t.test("API 55: I'll craft knows every maker at once, from the game", onApi(55, function()
+  t.test("API 55: I'll craft knows every maker at once, from the game", function()
     open()
     H.change(W, "pl_pick_1", "Iron Sheet (have 3)")
     H.advance(2)
@@ -653,9 +641,9 @@ return function(t)
     H.callback("ShroudOnRecipesChanged")
     H.advance(5)
     t.ok(H.S.makingCalls > calls, "asked again after learning a recipe")
-  end))
+  end)
 
-  t.test("API 55: /toolbox recipe answers from scratch at once", onApi(55, function()
+  t.test("API 55: /toolbox recipe answers from scratch at once", function()
     H.boot()
     book()
     H.clearLogs()
@@ -663,9 +651,9 @@ return function(t)
     t.ok(H.logged("From scratch"), H.logs()[1])
     t.ok(H.logged("<%- 2 x Iron Ingot"), "the ingot's maker: " .. table.concat(H.logs(), " | "))
     t.ok(H.logged("also made by: Iron Ingot from Metal Scraps"), "both makers, from the game")
-  end))
+  end)
 
-  t.test("API 55: a change reads the recipes again, not ShroudGetOwnedCounts (slower in game)", onApi(55, function()
+  t.test("API 55: a change reads the recipes again, not ShroudGetOwnedCounts (slower in game)", function()
     open()
     local reads = H.S.recipeCalls
     H.S.recipes[10].ingredients[3].have = 2
@@ -674,9 +662,9 @@ return function(t)
     t.ok(H.S.recipeCalls > reads, "the recipes read")
     t.eq(H.S.countCalls or 0, 0, "no count read")
     t.ok(body():find("4 x Leather Strap: have 2, 2 short", 1, true), "the recipe's count: " .. body())
-  end))
+  end)
 
-  t.test("plan trace: opening the planner says in chat how far it got", onApi(55, function()
+  t.test("plan trace: opening the planner says in chat how far it got", function()
     H.boot()
     book()
     H.chat("/tbx plan trace")
@@ -693,44 +681,40 @@ return function(t)
     H.clearLogs()
     H.chat("/tbx plan")
     t.no(H.logged("^%[plan trace%]"), "quiet once off")
-  end))
+  end)
 
   t.test("/toolbox perf recipes times the planner's calls", function()
-    for _, api in ipairs({ 65 }) do
-      onApi(api, function()
-        H.boot()
-        book()
-        H.clearLogs()
-        H.chat("/tbx perf recipes")
-        t.ok(H.logged("^Plan a recipe in the crafting planner first"), H.lastLog())
-        open()
-        H.clearLogs()
-        H.chat("/tbx perf recipes")
-        local calls = H.S.recipeCalls
-        t.ok(H.logged("^Timing the crafting planner's game calls, one at a time"), H.lastLog())
-        t.eq(H.S.recipeCalls, calls, "the command itself reads nothing")
-        t.ok(Toolbox.Planner.PerfRunning(), "timing, a call a step")
-        H.chat("/tbx perf recipes")
-        t.ok(H.logged("^Already timing"), H.lastLog())
-        -- one recipe read a step, the plan's working out too (the QA client's watchdog stopped Toolbox when they all
-        -- ran in one go)
-        for _ = 1, 200 do
-          if not Toolbox.Planner.PerfRunning() then break end
-          local before = H.S.recipeCalls
-          local step = H.S.periodics[Toolbox.Planner.PERF_ID]
-          t.ok(step, "its timer")
-          H.call(step.fn)
-          local now = H.S.recipeCalls
-          t.ok(now - before <= 1, "at most one call a step, " .. (now - before))
-        end
-        t.ok(not Toolbox.Planner.PerfRunning(), "done")
-        t.ok(H.logged("^Done timing the crafting planner's calls"), H.lastLog())
-        local all = table.concat(H.logs(), "\n")
-        t.ok(all:find("ShroudGetRecipe, each recipe", 1, true), all)
-        t.ok(all:find("ShroudGetRecipesMaking, each ingredient", 1, true), all)
-        t.ok(all:find("ShroudGetOwnedCounts, each ingredient", 1, true), all)
-      end)()
+    H.boot()
+    book()
+    H.clearLogs()
+    H.chat("/tbx perf recipes")
+    t.ok(H.logged("^Plan a recipe in the crafting planner first"), H.lastLog())
+    open()
+    H.clearLogs()
+    H.chat("/tbx perf recipes")
+    local calls = H.S.recipeCalls
+    t.ok(H.logged("^Timing the crafting planner's game calls, one at a time"), H.lastLog())
+    t.eq(H.S.recipeCalls, calls, "the command itself reads nothing")
+    t.ok(Toolbox.Planner.PerfRunning(), "timing, a call a step")
+    H.chat("/tbx perf recipes")
+    t.ok(H.logged("^Already timing"), H.lastLog())
+    -- one recipe read a step, the plan's working out too (the QA client's watchdog stopped Toolbox when they all
+    -- ran in one go)
+    for _ = 1, 200 do
+      if not Toolbox.Planner.PerfRunning() then break end
+      local before = H.S.recipeCalls
+      local step = H.S.periodics[Toolbox.Planner.PERF_ID]
+      t.ok(step, "its timer")
+      H.call(step.fn)
+      local now = H.S.recipeCalls
+      t.ok(now - before <= 1, "at most one call a step, " .. (now - before))
     end
+    t.ok(not Toolbox.Planner.PerfRunning(), "done")
+    t.ok(H.logged("^Done timing the crafting planner's calls"), H.lastLog())
+    local all = table.concat(H.logs(), "\n")
+    t.ok(all:find("ShroudGetRecipe, each recipe", 1, true), all)
+    t.ok(all:find("ShroudGetRecipesMaking, each ingredient", 1, true), all)
+    t.ok(all:find("ShroudGetOwnedCounts, each ingredient", 1, true), all)
   end)
 
 

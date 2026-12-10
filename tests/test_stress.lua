@@ -301,7 +301,6 @@ return function(t)
   t.test("on-screen text at its worst stays well inside the game's 65,536 characters", function()
     local frames = H.MAX_HUD_FRAMES
     H.MAX_HUD_FRAMES = 25
-    H.apiVersion = 55
     local ok, err = pcall(function()
     H.boot(veteranDisk(false))
     H.advance(70)
@@ -456,7 +455,7 @@ return function(t)
     -- with the buff block's 30 slots
     t.ok(H.S.livePeak <= 1650, "at most 1,650 elements at any moment: " .. H.S.livePeak)
     end)
-    H.MAX_HUD_FRAMES, H.apiVersion = frames, nil
+    H.MAX_HUD_FRAMES = frames
     if not ok then error(err, 0) end
   end)
 

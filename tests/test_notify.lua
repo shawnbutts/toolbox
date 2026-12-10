@@ -112,15 +112,6 @@ return function(t)
     t.no(H.notify():IsShown(), "not again: the getter is read each check, not the stale summary")
   end)
 
-  t.test("an older client without the getter uses the social summary", function()
-    H.boot()
-    H.S.noGuildMotd = true
-    H.reload()
-    t.eq(ShroudGetGuildMotd, nil)
-    H.setGuild("Knights", "Raid at 8")
-    H.advance(1)
-    t.eq(H.notice("motd").text, "Raid at 8")
-  end)
 
   t.test("chat delivery and the notification sound, from settings and chat", function()
     H.boot()
@@ -861,7 +852,6 @@ return function(t)
   end)
 
   t.test("via banner (API 60): the game's center-screen banner, one line a check; retried when refused", function()
-    H.apiVersion = 60
     local ok, err = pcall(function()
       H.boot()
       H.chat("/tbx config")
@@ -887,7 +877,6 @@ return function(t)
       t.eq(Toolbox.Notify.GetVia("mail"), "banner")
       t.ok(H.logged("on the game's center%-screen banner"), H.lastLog())
     end)
-    H.apiVersion = nil
     if not ok then error(err, 0) end
   end)
 end

@@ -33,12 +33,6 @@ return function(t)
     H.S.gesture, H.S.gestureUses = false, 0
     if not ok then error(err, 2) end
   end
-  local function withApi(v, fn)
-    H.apiVersion = v
-    local ok, err = pcall(fn)
-    H.apiVersion = nil
-    if not ok then error(err, 0) end
-  end
 
   t.test("model: the name without its owner, effects debuffs first then the soonest, lasting ones last", function()
     H.boot()
@@ -105,26 +99,24 @@ return function(t)
   end)
 
   t.test("a click dismisses a pet command (API 49); another effect says it can't", function()
-    withApi(49, function()
-      H.boot()
-      H.setPet(copyPet())
-      H.chat("/tbx pet on")
-      H.advance(1)
-      t.ok(icon(3).tip:find("Click to dismiss", 1, true), "Pet Speed's tooltip says so: " .. icon(3).tip)
-      t.no(icon(2).tip:find("Click to dismiss", 1, true), "Regeneration's doesn't")
-      H.clearLogs()
-      clickIcon(2)
-      t.ok(H.logged("Regeneration can't be dismissed"), H.lastLog())
-      t.eq(H.S.petDismissed, nil)
-      clickIcon(3)
-      t.eq(H.S.petDismissed[1], "Pet Speed", "dismissed")
-      local names = {}
-      for j = 1, 4 do
-        local ic = icon(j)
-        if ic then names[#names + 1] = ic.tip:match("^[^\n]+") end
-      end
-      t.eq(table.concat(names, ","), "Poisoned,Regeneration,Aura", "read again at once: it's gone")
-    end)
+    H.boot()
+    H.setPet(copyPet())
+    H.chat("/tbx pet on")
+    H.advance(1)
+    t.ok(icon(3).tip:find("Click to dismiss", 1, true), "Pet Speed's tooltip says so: " .. icon(3).tip)
+    t.no(icon(2).tip:find("Click to dismiss", 1, true), "Regeneration's doesn't")
+    H.clearLogs()
+    clickIcon(2)
+    t.ok(H.logged("Regeneration can't be dismissed"), H.lastLog())
+    t.eq(H.S.petDismissed, nil)
+    clickIcon(3)
+    t.eq(H.S.petDismissed[1], "Pet Speed", "dismissed")
+    local names = {}
+    for j = 1, 4 do
+      local ic = icon(j)
+      if ic then names[#names + 1] = ic.tip:match("^[^\n]+") end
+    end
+    t.eq(table.concat(names, ","), "Poisoned,Regeneration,Aura", "read again at once: it's gone")
   end)
 
 
@@ -173,24 +165,22 @@ return function(t)
   end)
 
   t.test("the command: size, move, debug", function()
-    withApi(49, function()
-      H.boot()
-      H.setPet(copyPet())
-      H.clearLogs()
-      H.chat("/tbx pet")
-      t.ok(H.logged("Pet strip: on"), H.lastLog())
-      H.chat("/tbx pet size 99")
-      t.eq(PE().GetSize(), PE().SIZE_MAX, "kept within its range")
-      H.chat("/tbx pet move 300 200")
-      H.advance(1)
-      t.eq(H.saved("pet").x, 300)
-      H.clearLogs()
-      H.chat("/tbx pet debug")
-      t.ok(H.logged('"kitty\\n<Tester>": health 300 / 400'), table.concat(H.logs(), " | "))
-      t.ok(H.logged("Pet Speed %(id 11%), 500 s left, icon %-1, can dismiss true"), table.concat(H.logs(), " | "))
-      H.chat("/tbx pet off")
-      t.eq(PE().GetShow(), false)
-    end)
+    H.boot()
+    H.setPet(copyPet())
+    H.clearLogs()
+    H.chat("/tbx pet")
+    t.ok(H.logged("Pet strip: on"), H.lastLog())
+    H.chat("/tbx pet size 99")
+    t.eq(PE().GetSize(), PE().SIZE_MAX, "kept within its range")
+    H.chat("/tbx pet move 300 200")
+    H.advance(1)
+    t.eq(H.saved("pet").x, 300)
+    H.clearLogs()
+    H.chat("/tbx pet debug")
+    t.ok(H.logged('"kitty\\n<Tester>": health 300 / 400'), table.concat(H.logs(), " | "))
+    t.ok(H.logged("Pet Speed %(id 11%), 500 s left, icon %-1, can dismiss true"), table.concat(H.logs(), " | "))
+    H.chat("/tbx pet off")
+    t.eq(PE().GetShow(), false)
   end)
 
   t.test("reads are paced: the effects once a second, nothing while off", function()

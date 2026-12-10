@@ -680,11 +680,6 @@ return function(t)
     t.eq(title(), nil, "another scene: its own")
     goTo("Novia")
     t.eq(title(), "Places")
-    H.S.noMapTitle = true
-    H.reload()
-    H.advance(2)
-    t.ok(true, "an older client: no title, no error")
-    H.S.noMapTitle = nil
   end)
 
   t.test("a PvP area: the overlay line says the markers are hidden, chat once a scene; back outside", function()
@@ -1513,9 +1508,7 @@ return function(t)
   end)
   -- API 51's data files: share an overlay. `fn` runs on such a client; the version goes back however it ends.
   local function withFiles(fn)
-    H.apiVersion = 51
     local ok, err = pcall(fn)
-    H.apiVersion = nil
     if not ok then error(err, 0) end
   end
 

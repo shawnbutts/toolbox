@@ -665,7 +665,6 @@ return function(t)
     t.eq(chart.visible, false, "only in the Runs view")
   end)
   t.test("runs to a file (API 51): Save runs to a file adds them to the file's history; once each", function()
-    H.apiVersion = 51
     local ok, err = pcall(function()
       H.boot()
       H.chat("/tbx dd")
@@ -696,13 +695,11 @@ return function(t)
       t.ok(H.logged(": 2 runs in it, 0 new%."), "runs no longer kept in the game stay in the file: " .. H.lastLog())
       t.eq(H.S.dataFiles["loot-runs-tester.json"].data.runs[2].scene, "Old place", "newest first")
     end)
-    H.apiVersion = nil
     if not ok then error(err, 0) end
   end)
 
   t.test("run history (API 51): the Runs view lists 30 of the file's runs, with totals of them all; a refused write"
     .. " is tried again", function()
-    H.apiVersion = 51
     local ok, err = pcall(function()
       H.boot()
       local runs = {}
@@ -735,7 +732,6 @@ return function(t)
       t.eq(#H.S.dataFiles["loot-runs-tester.json"].data.runs, 41, "written on the retry")
       t.eq(H.S.dataFiles["loot-runs-tester.json"].data.runs[1].gold, 50, "newest first")
     end)
-    H.apiVersion = nil
     if not ok then error(err, 0) end
   end)
 

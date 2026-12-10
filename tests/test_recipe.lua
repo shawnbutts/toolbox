@@ -5,15 +5,6 @@ local H = require("harness")
 
 return function(t)
   local function ask(cmd) H.chat(cmd) end
-  -- A test on an API 55 client (the recipes making an item, ShroudGetRecipesMaking).
-  local function on55(fn)
-    return function()
-      H.apiVersion = 55
-      local ok, err = pcall(fn)
-      H.apiVersion = nil
-      if not ok then error(err, 0) end
-    end
-  end
   -- A plate piece made from plates, plates from ingots, ingots from ore; a strap from leather (not a known
   -- recipe: raw); a hammer (a tool) and an optional oil left out of the raw materials.
   local function book()
@@ -36,7 +27,7 @@ return function(t)
   local function all() return table.concat(H.logs(), "\n") end
 
   t.test("one recipe: its fields as given (undocumented ones too), then from scratch with crafts and raw totals",
-      on55(function()
+      function()
     H.boot()
     book()
     H.clearLogs()
@@ -51,7 +42,7 @@ return function(t)
     local at = out:find("Raw materials in all", 1, true)
     t.ok(at and out:sub(at):find("\n  8 x Iron Ore\n  2 x Leather Strap", 1, true), out)
     t.no(out:find("x Hammer\n  ") or out:find("x Polish\n"), "tools and optional ones aren't raw materials")
-  end))
+  end)
 
   t.test("API 37: the station, carried counts, item keys, stats and a group slot's choices", function()
     H.boot()
@@ -83,7 +74,7 @@ return function(t)
     t.no(out:find("other fields"), "every API 37 field has its own line")
   end)
 
-  t.test("from scratch through a group slot: the picked material, else the game's first choice", on55(function()
+  t.test("from scratch through a group slot: the picked material, else the game's first choice", function()
     H.boot()
     book()
     local sheet = function(name, key) return { name = name, key = key, carried = 0, stats = {} } end
@@ -102,7 +93,7 @@ return function(t)
     out = all()
     t.ok(out:find("6 x Iron Plate  <- 2 x Iron Plate (Blacksmithy, makes 4)  (for Metal Sheet: picked)", 1, true), out)
     t.ok(out:find("8 x Iron Ore\n"), "down to the ore: " .. out)
-  end))
+  end)
 
   t.test("several matches are listed; none, or no recipe book, says so", function()
     H.boot()
@@ -128,7 +119,7 @@ return function(t)
     t.ok(all():find("0 known recipes") or all():find("No known recipes yet"), all())
   end)
 
-  t.test("API 55: the makers asked once a session, again after learning a recipe", on55(function()
+  t.test("API 55: the makers asked once a session, again after learning a recipe", function()
     H.boot()
     book()
     ask("/tbx recipe iron plate chest")
@@ -141,10 +132,10 @@ return function(t)
     ask("/tbx recipe iron plate chest")
     t.ok(H.S.makingCalls > calls, "asked again after learning a recipe")
     t.ok(all():find("Raw materials in all", 1, true), all())
-  end))
+  end)
 
   -- In game (2026-10-05) "Iron Ingot from Metal Scraps" was read before "Iron Ingot" and taken for the ingots.
-  t.test("several recipes make an item: the one named like it is used, the others listed", on55(function()
+  t.test("several recipes make an item: the one named like it is used, the others listed", function()
     H.boot()
     book()
     H.S.recipes[5] = { id = 0, name = "Iron Ingot from Metal Scraps", category = "Smelting",
@@ -160,5 +151,5 @@ return function(t)
     t.ok(out:find("4 x Iron Ingot  <%- 4 x Iron Ingot %(Smelting, makes 1%)  %[also made by: Iron Ingot from Metal"),
       out)
     t.no(out:find("Metal Scrap\n"), "no scrap in the raw materials")
-  end))
+  end)
 end

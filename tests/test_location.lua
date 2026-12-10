@@ -45,7 +45,6 @@ return function(t)
     H.boot()
     H.chat("/tbx location on")
     t.eq(strip():Find("loc_needle"), nil, "API 25: no needle")
-    H.apiVersion = 38
     H.boot()
     H.S.files["toolbox/skillmarks.png"] = true
     H.chat("/tbx location on")
@@ -71,7 +70,6 @@ return function(t)
     t.eq(strip():Find("loc_needle").following, true, "back from the settings")
     t.eq(H.config():Find("loc_needle").value, true)
     H.S.files["toolbox/skillmarks.png"] = nil
-    H.apiVersion = nil
   end)
 
   t.test("the hover follows a move inside one whole unit (review 21)", function()
@@ -125,8 +123,7 @@ return function(t)
     t.eq(L.FacingText(nil), "")
     t.eq(L.CoordsText(nil), "--")
     H.boot()
-    H.S.noApi29 = true
-    H.reload()
+    ShroudGetLocationText = function() return "" end   -- (loading: the game has no line yet)
     H.S.pos = { 1.234, 2, 3 }
     H.chat("/tbx location on")
     H.advance(1)
@@ -201,9 +198,6 @@ return function(t)
     t.eq(strip().x .. "," .. strip().y, x .. "," .. (720 - math.max(60, strip().height)), "pulled in by its size")
     t.ok(H.logged("The game window changed: 1 strip moved back on screen."), H.lastLog())
     t.eq(H.saved("location").x, x, "kept")
-    H.S.noScreen = true
-    H.reload()
-    t.eq(Toolbox.Hud.FitScreen(), 0, "an older client: nothing to read")
   end)
 
   -- Review 31: a strip off or hidden while the window shrinks comes back inside when it's built or shown again.

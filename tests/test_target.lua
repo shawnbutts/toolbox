@@ -1035,7 +1035,6 @@ return function(t)
 
   -- API 48 (request 35; the QA preview, 2026-10-27): the name in the game's difficulty color, read once a target.
   t.test("API 48: the target's name in the game's difficulty color, and the tier in the tooltip", function()
-    H.apiVersion = 48
     local ok, err = pcall(function()
       H.boot()
       H.chat("/tbx target on")
@@ -1057,13 +1056,11 @@ return function(t)
       t.eq(name.style.color, "@text", "back to the theme's text color")
       t.no(row:Find("target_info").tooltip:find("Difficulty", 1, true))
     end)
-    H.apiVersion = nil
     if not ok then error(err, 0) end
   end)
 
   -- API 47 (request 31; the QA preview, 2026-10-27): only the effects you cast.
   t.test("API 47: Only mine shows the effects you put on the target", function()
-    H.apiVersion = 47
     local ok, err = pcall(function()
       H.boot()
       H.chat("/tbx target on")
@@ -1077,7 +1074,6 @@ return function(t)
       t.eq(slotNames(), "Bleed", "the others' left out")
       t.eq(H.saved("target").effects, "mine")
     end)
-    H.apiVersion = nil
     if not ok then error(err, 0) end
   end)
 end

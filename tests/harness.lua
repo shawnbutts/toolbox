@@ -243,394 +243,358 @@ local function install_api()
     S.beacon = nil
     return had
   end
-  -- Map markers (API 30; H.S.noMarkers: an older client): ours, per scene, for the session. S.markers[raw scene][id] =
+  -- Map markers (API 30): ours, per scene, for the session. S.markers[raw scene][id] =
   -- { id, x, y, z, label, icon, color, note, at }; H.S.markerRefuse = a reason refuses every set (e.g. "pvp");
   -- H.S.markerAllow = n allows n more sets, then "rate".
-  if not S.noMarkers then
-    local ICONS = { pin = true, diamond = true, circle = true, square = true, star = true, flag = true }
-    local OPTIONS = { label = true, icon = true, color = true, note = true }
-    local function here()
-      local raw = ShroudGetCurrentSceneNameRaw()
-      if raw == "" then return nil end
-      S.markers[raw] = S.markers[raw] or {}
-      return S.markers[raw]
-    end
-    ShroudSetMapMarker = function(id, x, y, z, o)
-      assert(S.inCallback, "ShroudSetMapMarker at file top level")
-      assert(type(o) == "table", "options must be a table")
-      for k in pairs(o) do assert(OPTIONS[k], "unknown option field " .. tostring(k)) end
-      if type(id) ~= "string" or not id:find("^[%w_%.%-]+$") or #id > 32 then return false, "bad_id" end
-      local function coord(v) return type(v) == "number" and v == v and math.abs(v) <= 100000 end
-      if not (coord(x) and coord(z) and (y == nil or coord(y))) then return false, "bad_position" end
-      if type(o.label) ~= "string" or o.label == "" or #o.label > 40 or o.label:find("\n") then
-        return false, "bad_label"
-      end
-      local extra = false
-      for _, name in ipairs(S.markerIcons or {}) do extra = extra or name == o.icon end
-      if o.icon ~= nil and not ICONS[o.icon] and not extra then return false, "bad_icon" end
-      if o.color ~= nil and not (type(o.color) == "string" and (o.color:find("^#%x%x%x$")
-        or o.color:find("^#%x%x%x%x%x%x$"))) then return false, "bad_color" end
-      if o.note ~= nil then
-        local lines = select(2, tostring(o.note):gsub("\n", "")) + 1
-        if type(o.note) ~= "string" or #o.note > 200 or lines > 4 then return false, "bad_note" end
-      end
-      if S.markerRefuse then return false, S.markerRefuse end
-      if S.markerAllow then                         -- H.S.markerAllow = n: n more changes, then "rate"
-        if S.markerAllow <= 0 then return false, "rate" end
-        S.markerAllow = S.markerAllow - 1
-      end
-      local list = here()
-      if not list then return false, "no_scene" end
-      local old = list[id]
-      local m = { id = id, x = x, y = y, z = z, label = o.label, icon = o.icon or "pin", color = o.color or "#ffffff",
-                  note = o.note or "", at = ShroudTime }
-      if old and old.x == x and old.y == y and old.z == z and old.label == m.label and old.icon == m.icon
-          and old.color == m.color and old.note == m.note then return true end      -- the same again: free
-      if old and (old.x ~= x or old.y ~= y or old.z ~= z) and ShroudTime - old.at < 10 then return false, "too_soon" end
-      if not old then
-        local n = 0
-        for _ in pairs(list) do n = n + 1 end
-        if n >= 50 then return false, "too_many" end
-      end
-      S.markerSets = (S.markerSets or 0) + 1
-      list[id] = m
-      return true
-    end
-    ShroudRemoveMapMarker = function(id)
-      local list = here()
-      if not (list and list[id]) then return false end
-      list[id] = nil
-      return true
-    end
-    ShroudClearMapMarkers = function()
-      local list, n = here(), 0
-      for id in pairs(list or {}) do list[id], n = nil, n + 1 end
-      return n
-    end
-    ShroudGetMapMarkers = function()
-      local out, ids = {}, {}
-      for id in pairs(here() or {}) do ids[#ids + 1] = id end
-      table.sort(ids)
-      for i, id in ipairs(ids) do
-        local m = S.markers[ShroudGetCurrentSceneNameRaw()][id]
-        out[i] = { id = m.id, x = m.x, y = m.y, z = m.z, icon = m.icon, color = m.color, label = m.label,
-                   note = m.note }
-      end
-      return out
-    end
-    -- The map title (API 40; H.S.noMapTitle: an older client): H.S.mapTitles[raw] = text; H.S.titleRefuse = a reason;
-    -- H.S.titleSets counts the changes made.
-    if not S.noMapTitle then
-      ShroudSetMapTitle = function(text)
-        assert(S.inCallback, "ShroudSetMapTitle at file top level")
-        if text ~= nil and type(text) ~= "string" then return false, "bad_title" end
-        local raw = ShroudGetCurrentSceneNameRaw()
-        local clean = text and text:gsub("[%[%]<>]", ""):gsub("\n", " ") or ""
-        if #clean > 60 then clean = clean:sub(1, 60) end
-        if clean:find("^%s*$") then
-          S.mapTitles[raw] = nil
-          return true
-        end
-        if raw == "" then return false, "no_scene" end
-        if S.mapTitles[raw] == clean then return true end
-        if S.titleRefuse then return false, S.titleRefuse end
-        S.titleSets = (S.titleSets or 0) + 1
-        S.mapTitles[raw] = clean
-        return true
-      end
-      ShroudGetMapTitle = function() return S.mapTitles[ShroudGetCurrentSceneNameRaw()] end
-    else
-      ShroudSetMapTitle, ShroudGetMapTitle = nil, nil
-    end
-    -- H.S.markerIcons: the shapes a newer client offers (set, then H.reload()).
-    ShroudListMapMarkerIcons = function()
-      return S.markerIcons or { "pin", "diamond", "circle", "square", "star", "flag" }
-    end
-  else
-    ShroudSetMapMarker, ShroudRemoveMapMarker, ShroudClearMapMarkers = nil, nil, nil
-    ShroudGetMapMarkers, ShroudListMapMarkerIcons = nil, nil
-    ShroudSetMapTitle, ShroudGetMapTitle = nil, nil
+  local ICONS = { pin = true, diamond = true, circle = true, square = true, star = true, flag = true }
+  local OPTIONS = { label = true, icon = true, color = true, note = true }
+  local function here()
+    local raw = ShroudGetCurrentSceneNameRaw()
+    if raw == "" then return nil end
+    S.markers[raw] = S.markers[raw] or {}
+    return S.markers[raw]
   end
-  -- The world calendar (API 35; H.S.noCalendar: an older client). H.S.calendar = { status, rows = { row tables },
+  ShroudSetMapMarker = function(id, x, y, z, o)
+    assert(S.inCallback, "ShroudSetMapMarker at file top level")
+    assert(type(o) == "table", "options must be a table")
+    for k in pairs(o) do assert(OPTIONS[k], "unknown option field " .. tostring(k)) end
+    if type(id) ~= "string" or not id:find("^[%w_%.%-]+$") or #id > 32 then return false, "bad_id" end
+    local function coord(v) return type(v) == "number" and v == v and math.abs(v) <= 100000 end
+    if not (coord(x) and coord(z) and (y == nil or coord(y))) then return false, "bad_position" end
+    if type(o.label) ~= "string" or o.label == "" or #o.label > 40 or o.label:find("\n") then
+      return false, "bad_label"
+    end
+    local extra = false
+    for _, name in ipairs(S.markerIcons or {}) do extra = extra or name == o.icon end
+    if o.icon ~= nil and not ICONS[o.icon] and not extra then return false, "bad_icon" end
+    if o.color ~= nil and not (type(o.color) == "string" and (o.color:find("^#%x%x%x$")
+      or o.color:find("^#%x%x%x%x%x%x$"))) then return false, "bad_color" end
+    if o.note ~= nil then
+      local lines = select(2, tostring(o.note):gsub("\n", "")) + 1
+      if type(o.note) ~= "string" or #o.note > 200 or lines > 4 then return false, "bad_note" end
+    end
+    if S.markerRefuse then return false, S.markerRefuse end
+    if S.markerAllow then                         -- H.S.markerAllow = n: n more changes, then "rate"
+      if S.markerAllow <= 0 then return false, "rate" end
+      S.markerAllow = S.markerAllow - 1
+    end
+    local list = here()
+    if not list then return false, "no_scene" end
+    local old = list[id]
+    local m = { id = id, x = x, y = y, z = z, label = o.label, icon = o.icon or "pin", color = o.color or "#ffffff",
+                note = o.note or "", at = ShroudTime }
+    if old and old.x == x and old.y == y and old.z == z and old.label == m.label and old.icon == m.icon
+        and old.color == m.color and old.note == m.note then return true end      -- the same again: free
+    if old and (old.x ~= x or old.y ~= y or old.z ~= z) and ShroudTime - old.at < 10 then return false, "too_soon" end
+    if not old then
+      local n = 0
+      for _ in pairs(list) do n = n + 1 end
+      if n >= 50 then return false, "too_many" end
+    end
+    S.markerSets = (S.markerSets or 0) + 1
+    list[id] = m
+    return true
+  end
+  ShroudRemoveMapMarker = function(id)
+    local list = here()
+    if not (list and list[id]) then return false end
+    list[id] = nil
+    return true
+  end
+  ShroudClearMapMarkers = function()
+    local list, n = here(), 0
+    for id in pairs(list or {}) do list[id], n = nil, n + 1 end
+    return n
+  end
+  ShroudGetMapMarkers = function()
+    local out, ids = {}, {}
+    for id in pairs(here() or {}) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for i, id in ipairs(ids) do
+      local m = S.markers[ShroudGetCurrentSceneNameRaw()][id]
+      out[i] = { id = m.id, x = m.x, y = m.y, z = m.z, icon = m.icon, color = m.color, label = m.label,
+                 note = m.note }
+    end
+    return out
+  end
+  -- The map title (API 40): H.S.mapTitles[raw] = text; H.S.titleRefuse = a reason;
+  -- H.S.titleSets counts the changes made.
+  ShroudSetMapTitle = function(text)
+    assert(S.inCallback, "ShroudSetMapTitle at file top level")
+    if text ~= nil and type(text) ~= "string" then return false, "bad_title" end
+    local raw = ShroudGetCurrentSceneNameRaw()
+    local clean = text and text:gsub("[%[%]<>]", ""):gsub("\n", " ") or ""
+    if #clean > 60 then clean = clean:sub(1, 60) end
+    if clean:find("^%s*$") then
+      S.mapTitles[raw] = nil
+      return true
+    end
+    if raw == "" then return false, "no_scene" end
+    if S.mapTitles[raw] == clean then return true end
+    if S.titleRefuse then return false, S.titleRefuse end
+    S.titleSets = (S.titleSets or 0) + 1
+    S.mapTitles[raw] = clean
+    return true
+  end
+  ShroudGetMapTitle = function() return S.mapTitles[ShroudGetCurrentSceneNameRaw()] end
+  -- H.S.markerIcons: the shapes a newer client offers (set, then H.reload()).
+  ShroudListMapMarkerIcons = function()
+    return S.markerIcons or { "pin", "diamond", "circle", "square", "star", "flag" }
+  end
+  -- The world calendar (API 35). H.S.calendar = { status, rows = { row tables },
   -- stronghold }: a row's documented fields (key, ordinal, occurrence, source, title, location, startsUnix, endsUnix,
   -- startsText, state, callState, featured); S.calendarReads counts the reads of a range.
-  if not S.noCalendar then
-    local function cal() return S.calendar or { status = "ready", rows = {} } end
-    local function copyRow(r)
-      local out = { tags = {}, sceneKey = "", host = "", guild = "", featured = false, contest = false,
-                    reminded = false, reminderLead = -1, callState = "", location = "" }
-      for k, v in pairs(r) do out[k] = v end
-      if out.occurrence == nil and out.key then out.occurrence = out.key .. "." .. tostring(out.ordinal or 0) end
-      return out
-    end
-    ShroudGetCalendarEvents = function(from, to)
-      assert(type(from) == "number" and type(to) == "number", "numbers")
-      if not S.char.present then return {}, "unavailable" end
-      if to <= from then return {}, "bad range" end
-      S.calendarReads = (S.calendarReads or 0) + 1
-      local c, out = cal(), {}
-      for _, r in ipairs(c.rows) do
-        if r.startsUnix >= from and r.startsUnix < to then out[#out + 1] = copyRow(r) end
-      end
-      table.sort(out, function(a, b) return a.startsUnix < b.startsUnix end)
-      return out, c.status or "ready"
-    end
-    ShroudGetCalendarSummary = function()
-      if not S.char.present then return { status = "unavailable", happeningNow = {}, changeKey = "" } end
-      local c = cal()
-      local now, happening, nextRow = os.time(), {}, nil
-      for _, r in ipairs(c.rows) do
-        if r.state == "running" then happening[#happening + 1] = copyRow(r) end
-        if r.state == "scheduled" and now and r.startsUnix >= now
-            and (nextRow == nil or r.startsUnix < nextRow.startsUnix) then nextRow = copyRow(r) end
-      end
-      return { status = c.status or "ready", happeningNow = happening, next = nextRow, stronghold = c.stronghold,
-               changeKey = tostring(#c.rows) }
-    end
-    ShroudGetCalendarEvent = function() return nil end
-    ShroudGetCalendarReminders = function() return {} end
-    ShroudGetCalendarTags = function() return { { key = "pvp", label = "PvP" } } end
-  else
-    ShroudGetCalendarEvents, ShroudGetCalendarSummary, ShroudGetCalendarEvent = nil, nil, nil
-    ShroudGetCalendarReminders, ShroudGetCalendarTags = nil, nil
+  local function cal() return S.calendar or { status = "ready", rows = {} } end
+  local function copyRow(r)
+    local out = { tags = {}, sceneKey = "", host = "", guild = "", featured = false, contest = false,
+                  reminded = false, reminderLead = -1, callState = "", location = "" }
+    for k, v in pairs(r) do out[k] = v end
+    if out.occurrence == nil and out.key then out.occurrence = out.key .. "." .. tostring(out.ordinal or 0) end
+    return out
   end
-  -- The screen (API 31; H.S.noScreen: an older client): H.S.screen's fields; H.screenChanged{...} changes them.
-  if not S.noScreen then
-    ShroudGetScreenInfo = function()
-      local out = {}
-      for k, v in pairs(S.screen) do out[k] = v end
-      return out
+  ShroudGetCalendarEvents = function(from, to)
+    assert(type(from) == "number" and type(to) == "number", "numbers")
+    if not S.char.present then return {}, "unavailable" end
+    if to <= from then return {}, "bad range" end
+    S.calendarReads = (S.calendarReads or 0) + 1
+    local c, out = cal(), {}
+    for _, r in ipairs(c.rows) do
+      if r.startsUnix >= from and r.startsUnix < to then out[#out + 1] = copyRow(r) end
     end
-  else
-    ShroudGetScreenInfo = nil
+    table.sort(out, function(a, b) return a.startsUnix < b.startsUnix end)
+    return out, c.status or "ready"
   end
-  -- Fishable water (API 32; H.S.noWater: an older client): H.S.water = { kind, metres } (nil: none within 30 m),
+  ShroudGetCalendarSummary = function()
+    if not S.char.present then return { status = "unavailable", happeningNow = {}, changeKey = "" } end
+    local c = cal()
+    local now, happening, nextRow = os.time(), {}, nil
+    for _, r in ipairs(c.rows) do
+      if r.state == "running" then happening[#happening + 1] = copyRow(r) end
+      if r.state == "scheduled" and now and r.startsUnix >= now
+          and (nextRow == nil or r.startsUnix < nextRow.startsUnix) then nextRow = copyRow(r) end
+    end
+    return { status = c.status or "ready", happeningNow = happening, next = nextRow, stronghold = c.stronghold,
+             changeKey = tostring(#c.rows) }
+  end
+  ShroudGetCalendarEvent = function() return nil end
+  ShroudGetCalendarReminders = function() return {} end
+  ShroudGetCalendarTags = function() return { { key = "pvp", label = "PvP" } } end
+  -- The screen (API 31): H.S.screen's fields; H.screenChanged{...} changes them.
+  ShroudGetScreenInfo = function()
+    local out = {}
+    for k, v in pairs(S.screen) do out[k] = v end
+    return out
+  end
+  -- Fishable water (API 32): H.S.water = { kind, metres } (nil: none within 30 m),
   -- H.S.sceneWater = the scene's kinds ({} while reading).
-  if not S.noWater then
-    ShroudGetNearestWaterType = function()
-      if not (S.char.present and S.water) then return nil end
-      return S.water[1], S.water[2]
-    end
-    ShroudGetSceneWaterTypes = function()
-      local out = {}
-      for i, k in ipairs(S.char.present and S.sceneWater or {}) do out[i] = k end
-      return out
-    end
-  else
-    ShroudGetNearestWaterType, ShroudGetSceneWaterTypes = nil, nil
+  ShroudGetNearestWaterType = function()
+    if not (S.char.present and S.water) then return nil end
+    return S.water[1], S.water[2]
   end
-  -- API 29 (H.S.noApi29 = true: an older client): /loc's line, and a position as /loc writes it.
-  if not S.noApi29 then
-    ShroudFormatLocation = function(x, y, z)
-      local function n(v)
-        if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then return nil end
-        local text = string.format("%.3f", v):gsub("0+$", ""):gsub("%.$", "")
-        if text == "-0" then text = "0" end
-        return text
-      end
-      local a, b, c = n(x), n(y), n(z)
-      if not (a and b and c) then return nil end
-      return "(" .. a .. ", " .. b .. ", " .. c .. ")"
+  ShroudGetSceneWaterTypes = function()
+    local out = {}
+    for i, k in ipairs(S.char.present and S.sceneWater or {}) do out[i] = k end
+    return out
+  end
+  -- API 29: /loc's line, and a position as /loc writes it.
+  ShroudFormatLocation = function(x, y, z)
+    local function n(v)
+      if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then return nil end
+      local text = string.format("%.3f", v):gsub("0+$", ""):gsub("%.$", "")
+      if text == "-0" then text = "0" end
+      return text
     end
-    ShroudGetLocationText = function()
-      if not S.char.present then return "" end
-      local p = S.pos or { 0, 0, 0 }
-      return "Area: " .. (S.scene or "Novia") .. " (" .. ShroudGetCurrentSceneNameRaw() .. ") Loc: "
-        .. ShroudFormatLocation(p[1], p[2], p[3])
-    end
-  else
-    ShroudFormatLocation, ShroudGetLocationText = nil, nil
+    local a, b, c = n(x), n(y), n(z)
+    if not (a and b and c) then return nil end
+    return "(" .. a .. ", " .. b .. ", " .. c .. ")"
+  end
+  ShroudGetLocationText = function()
+    if not S.char.present then return "" end
+    local p = S.pos or { 0, 0, 0 }
+    return "Area: " .. (S.scene or "Novia") .. " (" .. ShroudGetCurrentSceneNameRaw() .. ") Loc: "
+      .. ShroudFormatLocation(p[1], p[2], p[3])
   end
   ShroudGetPlayerName = function()
     if not S.char.present then return "INVALID" end
     return S.char.name .. (S.char.tags or "")    -- the display name: "[PVP]", "[404040][AFK][-]" (same file)
   end
-  -- API 28 player frame bars (H.S.noApi28 = true: an older client). Released on reload, like the buff bar's.
-  if S.noApi28 then
-    ShroudSetPlayerVitalBarsVisible, ShroudIsPlayerVitalBarsVisible = nil, nil
-  else
-    ShroudSetPlayerVitalBarsVisible = function(v)
-      S.vitalBarsCalls = (S.vitalBarsCalls or 0) + 1
-      S.vitalBarsHidden = v == false
-    end
-    ShroudIsPlayerVitalBarsVisible = function() return not S.vitalBarsHidden end
+  -- API 28 player frame bars. Released on reload, like the buff bar's.
+  ShroudSetPlayerVitalBarsVisible = function(v)
+    S.vitalBarsCalls = (S.vitalBarsCalls or 0) + 1
+    S.vitalBarsHidden = v == false
   end
-  -- API 16 buff bar (H.S.noApi16 = true: an older client without it). Hiding is per add-on and
+  ShroudIsPlayerVitalBarsVisible = function() return not S.vitalBarsHidden end
+  -- API 16 buff bar. Hiding is per add-on and
   -- released on reload (see H.reload); dismissing needs a gesture (H.clickSlot).
-  if S.noApi16 then
-    ShroudSetBuffBarVisible, ShroudIsBuffBarVisible, ShroudCanDismissBuff, ShroudDismissBuff = nil, nil, nil, nil
-    ShroudGetTrackedSkills, ShroudSetSkillTracked = nil, nil
-  else
-    ShroudSetBuffBarVisible = function(v)
-      S.stockCalls = (S.stockCalls or 0) + 1
-      S.stockHidden = v == false
+  ShroudSetBuffBarVisible = function(v)
+    S.stockCalls = (S.stockCalls or 0) + 1
+    S.stockHidden = v == false
+  end
+  ShroudIsBuffBarVisible = function() return not S.stockHidden and not S.otherHides end
+  ShroudCanDismissBuff = function(i)
+    local e = S.char.present and S.buffs[i + 1]
+    return e ~= nil and e ~= false and e.dismissable == true
+  end
+  -- Docs (API 27): a skill's training mode, as the skills window's menu sets it; Set needs a gesture. A skill
+  -- entry's `mastery` makes "train" stop instead (notSpecialized), `low` makes unlearn stop (belowFloor),
+  -- `elixir` refuses (specialRule). S.modeCalls counts the Sets. The retired Maintaining mode (the reference,
+  -- 2026-11-14): its words are still taken and mean Not training.
+  local MODE_WORDS = { learning = "Learning", train = "Learning", learn = "Learning", maintaining = "NotLearning",
+                       maintain = "NotLearning", hold = "NotLearning", lock = "NotLearning",
+                       unlearning = "Unlearning", unlearn = "Unlearning", notlearning = "NotLearning",
+                       off = "NotLearning" }
+  local function findSkill(skill)
+    local sk = nil
+    for _, s in ipairs(S.skills or {}) do
+      if s.id == skill or s.key == skill or (type(skill) == "string" and type(s.name) == "string"
+          and s.name:lower() == skill:lower()) then sk = s end
     end
-    ShroudIsBuffBarVisible = function() return not S.stockHidden and not S.otherHides end
-    ShroudCanDismissBuff = function(i)
-      local e = S.char.present and S.buffs[i + 1]
-      return e ~= nil and e ~= false and e.dismissable == true
+    return sk
+  end
+  local function modeAnswer(skill, mode)
+    local want = type(mode) == "string" and MODE_WORDS[mode:lower()]
+    if not want then return false, "badMode" end
+    local sk = findSkill(skill)
+    if not sk then return false, "unknownSkill" end
+    if sk.elixir then return false, "specialRule", sk.mode, sk end
+    if want == "Learning" and sk.mastery then return true, "notSpecialized", "NotLearning", sk end
+    if want == "Unlearning" and sk.low then
+      return true, "belowFloor", "NotLearning", sk
     end
-    -- Docs (API 27): a skill's training mode, as the skills window's menu sets it; Set needs a gesture. A skill
-    -- entry's `mastery` makes "train" stop instead (notSpecialized), `low` makes unlearn stop (belowFloor),
-    -- `elixir` refuses (specialRule). S.modeCalls counts the Sets. The retired Maintaining mode (the reference,
-    -- 2026-11-14): its words are still taken and mean Not training.
-    local MODE_WORDS = { learning = "Learning", train = "Learning", learn = "Learning", maintaining = "NotLearning",
-                         maintain = "NotLearning", hold = "NotLearning", lock = "NotLearning",
-                         unlearning = "Unlearning", unlearn = "Unlearning", notlearning = "NotLearning",
-                         off = "NotLearning" }
-    local function findSkill(skill)
-      local sk = nil
-      for _, s in ipairs(S.skills or {}) do
-        if s.id == skill or s.key == skill or (type(skill) == "string" and type(s.name) == "string"
-            and s.name:lower() == skill:lower()) then sk = s end
-      end
-      return sk
+    return true, "ok", want, sk
+  end
+  -- A list (docs): one call, one of the gesture's three actions; one unknown skill refuses it all; an elixir
+  -- skill is left as it is; the modes after come back as { [key] = mode }. S.modeLists records the lists set.
+  local function listAnswer(list, mode, set)
+    if not (type(mode) == "string" and MODE_WORDS[mode:lower()]) then return false, "badMode" end
+    for _, k in ipairs(list) do
+      if not findSkill(k) then return false, "unknownSkill" end
     end
-    local function modeAnswer(skill, mode)
-      local want = type(mode) == "string" and MODE_WORDS[mode:lower()]
-      if not want then return false, "badMode" end
-      local sk = findSkill(skill)
-      if not sk then return false, "unknownSkill" end
-      if sk.elixir then return false, "specialRule", sk.mode, sk end
-      if want == "Learning" and sk.mastery then return true, "notSpecialized", "NotLearning", sk end
-      if want == "Unlearning" and sk.low then
-        return true, "belowFloor", "NotLearning", sk
-      end
-      return true, "ok", want, sk
+    local modes, reason = {}, "ok"
+    for _, k in ipairs(list) do
+      local ok, why, now, sk = modeAnswer(k, mode)
+      if why ~= "ok" and reason == "ok" then reason = why end
+      if set and ok and sk then sk.mode = now end
+      modes[sk.key] = now
     end
-    -- A list (docs): one call, one of the gesture's three actions; one unknown skill refuses it all; an elixir
-    -- skill is left as it is; the modes after come back as { [key] = mode }. S.modeLists records the lists set.
-    local function listAnswer(list, mode, set)
-      if not (type(mode) == "string" and MODE_WORDS[mode:lower()]) then return false, "badMode" end
-      for _, k in ipairs(list) do
-        if not findSkill(k) then return false, "unknownSkill" end
-      end
-      local modes, reason = {}, "ok"
-      for _, k in ipairs(list) do
-        local ok, why, now, sk = modeAnswer(k, mode)
-        if why ~= "ok" and reason == "ok" then reason = why end
-        if set and ok and sk then sk.mode = now end
-        modes[sk.key] = now
-      end
-      return true, reason, modes
-    end
-    ShroudCanSetSkillMode = function(skill, mode)
-      if type(skill) == "table" and skill[1] ~= nil then return listAnswer(skill, mode, false) end
-      local ok, reason, now = modeAnswer(skill, mode)
-      return ok, reason, now
-    end
-    -- S.modeThrow: the call raises; S.modeObjects: a list's modes come back as a game object (read by name only).
-    ShroudSetSkillMode = function(skill, mode)
-      if S.modeThrow then error("ShroudSetSkillMode: " .. tostring(S.modeThrow)) end
-      if S.modeRefuse then return false, S.modeRefuse end
-      if not S.gesture then return false, "needsGesture" end
-      S.gestureUses = (S.gestureUses or 0) + 1
-      if S.gestureUses > 3 then return false, "gestureSpent" end
-      S.modeCalls = (S.modeCalls or 0) + 1
-      if type(skill) == "table" and skill[1] ~= nil then
-        S.modeLists = S.modeLists or {}
-        S.modeLists[#S.modeLists + 1] = { skills = skill, mode = mode }
-        local ok, reason, modes = listAnswer(skill, mode, true)
-        if S.modeObjects and type(modes) == "table" then
-          local proxy = rawget(_G, "newproxy")
-          if proxy then
-            local u = proxy(true)
-            getmetatable(u).__index = modes
-            modes = u
-          else
-            modes = setmetatable({}, { __index = modes })
-          end
-        end
-        return ok, reason, modes
-      end
-      local ok, reason, now, sk = modeAnswer(skill, mode)
-      if ok and sk then sk.mode = now end
-      return ok, reason, now
-    end
-    -- Docs (API 27): the HUD's skill advancement column, top to bottom (S.tracked = { skill ids }, S.pinned = { [id] =
-    -- true }); at most 7, 6 pinned. A full column takes the newest in place of its oldest unpinned ("queued", the pin
-    -- not kept). No gesture. S.trackReads / S.trackCalls count. The skill tables carry tracked / pinned too.
-    ShroudGetTrackedSkills = function()
-      S.trackReads = (S.trackReads or 0) + 1
-      local out = {}
-      if not S.char.present then return out end
-      for _, id in ipairs(S.tracked or {}) do
-        local sk = findSkill(id)
-        if sk then
-          out[#out + 1] = { id = sk.id, key = sk.key, name = sk.name, pinned = (S.pinned or {})[id] == true }
-        end
-      end
-      return out
-    end
-    ShroudSetSkillTracked = function(skill, tracked, pinned)
-      S.trackCalls = (S.trackCalls or 0) + 1
-      if not S.char.present then return false, "notNow" end
-      local sk = findSkill(skill)
-      if not sk then return false, "unknownSkill" end
-      S.tracked, S.pinned = S.tracked or {}, S.pinned or {}
-      local at = nil
-      for i, id in ipairs(S.tracked) do if id == sk.id then at = i end end
-      if tracked == false then
-        if at then table.remove(S.tracked, at) end
-        S.pinned[sk.id] = nil
-        return true, "ok"
-      end
-      local reason = "ok"
-      if not at then
-        if #S.tracked >= 7 then
-          for i, id in ipairs(S.tracked) do
-            if not S.pinned[id] then table.remove(S.tracked, i); break end
-          end
-          reason = "queued"
-        end
-        S.tracked[#S.tracked + 1] = sk.id
-      end
-      if reason == "ok" and pinned ~= nil then
-        if pinned then
-          local n = 0
-          for _ in pairs(S.pinned) do n = n + 1 end
-          if not S.pinned[sk.id] and n >= 6 then return false, "pinLimit" end
-          S.pinned[sk.id] = true
+    return true, reason, modes
+  end
+  ShroudCanSetSkillMode = function(skill, mode)
+    if type(skill) == "table" and skill[1] ~= nil then return listAnswer(skill, mode, false) end
+    local ok, reason, now = modeAnswer(skill, mode)
+    return ok, reason, now
+  end
+  -- S.modeThrow: the call raises; S.modeObjects: a list's modes come back as a game object (read by name only).
+  ShroudSetSkillMode = function(skill, mode)
+    if S.modeThrow then error("ShroudSetSkillMode: " .. tostring(S.modeThrow)) end
+    if S.modeRefuse then return false, S.modeRefuse end
+    if not S.gesture then return false, "needsGesture" end
+    S.gestureUses = (S.gestureUses or 0) + 1
+    if S.gestureUses > 3 then return false, "gestureSpent" end
+    S.modeCalls = (S.modeCalls or 0) + 1
+    if type(skill) == "table" and skill[1] ~= nil then
+      S.modeLists = S.modeLists or {}
+      S.modeLists[#S.modeLists + 1] = { skills = skill, mode = mode }
+      local ok, reason, modes = listAnswer(skill, mode, true)
+      if S.modeObjects and type(modes) == "table" then
+        local proxy = rawget(_G, "newproxy")
+        if proxy then
+          local u = proxy(true)
+          getmetatable(u).__index = modes
+          modes = u
         else
-          S.pinned[sk.id] = nil
+          modes = setmetatable({}, { __index = modes })
         end
       end
-      return true, reason
+      return ok, reason, modes
     end
-    -- The bags as rows (base API; API 52's itemClass / itemType as given): S.inventory = { { name, quantity, ... } }.
-    -- S.inventoryReads counts the calls.
-    ShroudGetInventoryItems = function()
-      S.inventoryReads = (S.inventoryReads or 0) + 1
-      if not S.char.present then return nil end
-      return copy(S.inventory or {})
+    local ok, reason, now, sk = modeAnswer(skill, mode)
+    if ok and sk then sk.mode = now end
+    return ok, reason, now
+  end
+  -- Docs (API 27): the HUD's skill advancement column, top to bottom (S.tracked = { skill ids }, S.pinned = { [id] =
+  -- true }); at most 7, 6 pinned. A full column takes the newest in place of its oldest unpinned ("queued", the pin
+  -- not kept). No gesture. S.trackReads / S.trackCalls count. The skill tables carry tracked / pinned too.
+  ShroudGetTrackedSkills = function()
+    S.trackReads = (S.trackReads or 0) + 1
+    local out = {}
+    if not S.char.present then return out end
+    for _, id in ipairs(S.tracked or {}) do
+      local sk = findSkill(id)
+      if sk then
+        out[#out + 1] = { id = sk.id, key = sk.key, name = sk.name, pinned = (S.pinned or {})[id] == true }
+      end
     end
-    -- What's under the mouse (base API): S.underMouse = { kind, name, text, id } or nil (nothing: "none").
-    ShroudGetKindUnderMouse = function() return S.underMouse and S.underMouse.kind or "none" end
-    ShroudGetNameUnderMouse = function() return S.underMouse and S.underMouse.name or "" end
-    ShroudGetDescriptionUnderMouse = function() return S.underMouse and S.underMouse.text or "" end
-    ShroudGetIdUnderMouse = function() return S.underMouse and S.underMouse.id or -1 end
-    -- Docs (API 14): the game's own windows, opened or closed only on a player gesture.
-    ShroudToggleWindow = function(name, open)
-      local known = { skills = true, map = true, bags = true, character = true, journal = true }
-      if not known[name] then return false, "unknownWindow" end
-      if not S.gesture then return false, "needsGesture" end
-      S.stockOpen = S.stockOpen or {}
-      if open == nil then open = not S.stockOpen[name] end
-      S.stockOpen[name] = open == true
+    return out
+  end
+  ShroudSetSkillTracked = function(skill, tracked, pinned)
+    S.trackCalls = (S.trackCalls or 0) + 1
+    if not S.char.present then return false, "notNow" end
+    local sk = findSkill(skill)
+    if not sk then return false, "unknownSkill" end
+    S.tracked, S.pinned = S.tracked or {}, S.pinned or {}
+    local at = nil
+    for i, id in ipairs(S.tracked) do if id == sk.id then at = i end end
+    if tracked == false then
+      if at then table.remove(S.tracked, at) end
+      S.pinned[sk.id] = nil
       return true, "ok"
     end
-    ShroudDismissBuff = function(i)
-      local e = S.char.present and S.buffs[i + 1]
-      if type(i) ~= "number" or not e then return false, "badIndex" end
-      if not e.dismissable then return false, "notDismissable" end
-      if not S.gesture then return false, "needsGesture" end
-      S.dismissed = S.dismissed or {}
-      S.dismissed[#S.dismissed + 1] = e.name
-      local kept = {}
-      for _, b in ipairs(S.buffs) do if b.name ~= e.name then kept[#kept + 1] = b end end
-      S.buffs = kept                       -- every effect of that rune
-      return true, "ok"
+    local reason = "ok"
+    if not at then
+      if #S.tracked >= 7 then
+        for i, id in ipairs(S.tracked) do
+          if not S.pinned[id] then table.remove(S.tracked, i); break end
+        end
+        reason = "queued"
+      end
+      S.tracked[#S.tracked + 1] = sk.id
     end
+    if reason == "ok" and pinned ~= nil then
+      if pinned then
+        local n = 0
+        for _ in pairs(S.pinned) do n = n + 1 end
+        if not S.pinned[sk.id] and n >= 6 then return false, "pinLimit" end
+        S.pinned[sk.id] = true
+      else
+        S.pinned[sk.id] = nil
+      end
+    end
+    return true, reason
+  end
+  -- The bags as rows (base API; API 52's itemClass / itemType as given): S.inventory = { { name, quantity, ... } }.
+  -- S.inventoryReads counts the calls.
+  ShroudGetInventoryItems = function()
+    S.inventoryReads = (S.inventoryReads or 0) + 1
+    if not S.char.present then return nil end
+    return copy(S.inventory or {})
+  end
+  -- What's under the mouse (base API): S.underMouse = { kind, name, text, id } or nil (nothing: "none").
+  ShroudGetKindUnderMouse = function() return S.underMouse and S.underMouse.kind or "none" end
+  ShroudGetNameUnderMouse = function() return S.underMouse and S.underMouse.name or "" end
+  ShroudGetDescriptionUnderMouse = function() return S.underMouse and S.underMouse.text or "" end
+  ShroudGetIdUnderMouse = function() return S.underMouse and S.underMouse.id or -1 end
+  -- Docs (API 14): the game's own windows, opened or closed only on a player gesture.
+  ShroudToggleWindow = function(name, open)
+    local known = { skills = true, map = true, bags = true, character = true, journal = true }
+    if not known[name] then return false, "unknownWindow" end
+    if not S.gesture then return false, "needsGesture" end
+    S.stockOpen = S.stockOpen or {}
+    if open == nil then open = not S.stockOpen[name] end
+    S.stockOpen[name] = open == true
+    return true, "ok"
+  end
+  ShroudDismissBuff = function(i)
+    local e = S.char.present and S.buffs[i + 1]
+    if type(i) ~= "number" or not e then return false, "badIndex" end
+    if not e.dismissable then return false, "notDismissable" end
+    if not S.gesture then return false, "needsGesture" end
+    S.dismissed = S.dismissed or {}
+    S.dismissed[#S.dismissed + 1] = e.name
+    local kept = {}
+    for _, b in ipairs(S.buffs) do if b.name ~= e.name then kept[#kept + 1] = b end end
+    S.buffs = kept                       -- every effect of that rune
+    return true, "ok"
   end
   -- The client: H.S.language = { "German", "de" } sets its language (default English); H.S.noLanguage leaves
   -- the language fields out.
@@ -663,187 +627,158 @@ local function install_api()
     if not S.char.present or not S.vigor then return nil end
     return copy(S.vigor)
   end
-  -- Crafting window state (API 18; current clients have it). H.S.noCrafting = true: an older client.
-  if not S.noCrafting then
-    ShroudGetCraftingState = function()
-      return copy(S.craftingState or { open = false, station = "", busy = false })
+  -- Crafting window state (API 18; current clients have it).
+  ShroudGetCraftingState = function()
+    return copy(S.craftingState or { open = false, station = "", busy = false })
+  end
+  -- A known recipe by id (H.S.recipes[id] = { name, ingredients = { { name, quantity, tool, optional } } }).
+  ShroudGetRecipe = function(id)
+    S.recipeCalls = (S.recipeCalls or 0) + 1
+    local r = S.recipes and S.recipes[id]
+    return r and copy(r) or nil
+  end
+  -- The recipe book: every H.S.recipes entry as { id, name, category, categoryKey, requiredLevel, favorite }.
+  ShroudGetKnownRecipes = function()
+    if not S.char.present then return nil end
+    local ids = {}
+    for id in pairs(S.recipes or {}) do ids[#ids + 1] = id end
+    table.sort(ids)
+    local out = {}
+    for _, id in ipairs(ids) do
+      local r = S.recipes[id]
+      out[#out + 1] = { id = id, name = r.name, category = r.category or "Blacksmithy",
+                        categoryKey = r.categoryKey or "Blacksmithy", requiredLevel = r.requiredLevel or 1,
+                        favorite = r.favorite == true }
     end
-    -- A known recipe by id (H.S.recipes[id] = { name, ingredients = { { name, quantity, tool, optional } } }).
-    ShroudGetRecipe = function(id)
-      S.recipeCalls = (S.recipeCalls or 0) + 1
-      local r = S.recipes and S.recipes[id]
-      return r and copy(r) or nil
-    end
-    -- The recipe book: every H.S.recipes entry as { id, name, category, categoryKey, requiredLevel, favorite }.
-    ShroudGetKnownRecipes = function()
-      if not S.char.present then return nil end
-      local ids = {}
-      for id in pairs(S.recipes or {}) do ids[#ids + 1] = id end
-      table.sort(ids)
-      local out = {}
-      for _, id in ipairs(ids) do
-        local r = S.recipes[id]
-        out[#out + 1] = { id = id, name = r.name, category = r.category or "Blacksmithy",
-                          categoryKey = r.categoryKey or "Blacksmithy", requiredLevel = r.requiredLevel or 1,
-                          favorite = r.favorite == true }
+    return out
+  end
+  -- API 37: the book in one call, each as ShroudGetRecipe gives it (one categoryKey's only, when given);
+  -- H.S.bookCalls counts the calls.
+  ShroudGetRecipeBook = function(categoryKey)
+    if not S.char.present then return nil end
+    S.bookCalls = (S.bookCalls or 0) + 1
+    local ids = {}
+    for id in pairs(S.recipes or {}) do ids[#ids + 1] = id end
+    table.sort(ids)
+    local out = {}
+    for _, id in ipairs(ids) do
+      local r = S.recipes[id]
+      if categoryKey == nil or (r.categoryKey or "Blacksmithy") == categoryKey then
+        local c = copy(r)
+        c.id = c.id or id
+        out[#out + 1] = c
       end
-      return out
     end
-    -- API 37: the book in one call, each as ShroudGetRecipe gives it (one categoryKey's only, when given);
-    -- H.S.noRecipeBook = true: an older client. H.S.bookCalls counts the calls.
-    if not S.noRecipeBook then
-      ShroudGetRecipeBook = function(categoryKey)
-        if not S.char.present then return nil end
-        S.bookCalls = (S.bookCalls or 0) + 1
-        local ids = {}
-        for id in pairs(S.recipes or {}) do ids[#ids + 1] = id end
-        table.sort(ids)
-        local out = {}
-        for _, id in ipairs(ids) do
-          local r = S.recipes[id]
-          if categoryKey == nil or (r.categoryKey or "Blacksmithy") == categoryKey then
-            local c = copy(r)
-            c.id = c.id or id
-            out[#out + 1] = c
-          end
+    return out
+  end
+  -- API 50 (H.apiVersion >= 50): the known recipes making an item, by key or name (case ignored), and the index.
+  -- H.S.makingCalls / H.S.indexCalls count the calls.
+  local function sortedIds()
+    local ids = {}
+    for id in pairs(S.recipes or {}) do ids[#ids + 1] = id end
+    table.sort(ids)
+    return ids
+  end
+  ShroudGetRecipesMaking = function(keyOrName)
+    if not S.char.present then return nil end
+    S.makingCalls = (S.makingCalls or 0) + 1
+    local want, out = tostring(keyOrName):lower(), {}
+    for _, id in ipairs(sortedIds()) do
+      local r = S.recipes[id]
+      for _, res in ipairs(r.results or {}) do
+        if (res.key and res.key:lower() == want) or (res.name and res.name:lower() == want) then
+          out[#out + 1] = { id = id, name = r.name, quantity = res.quantity or 1, station = r.station or "",
+                            stationKey = r.categoryKey or "" }
+          break
         end
-        return out
       end
-    else
-      ShroudGetRecipeBook = nil
     end
-    -- API 50 (H.apiVersion >= 50): the known recipes making an item, by key or name (case ignored), and the index.
-    -- H.S.makingCalls / H.S.indexCalls count the calls.
-    if (H.apiVersion or 65) >= 50 then
-      local function sortedIds()
-        local ids = {}
-        for id in pairs(S.recipes or {}) do ids[#ids + 1] = id end
-        table.sort(ids)
-        return ids
-      end
-      ShroudGetRecipesMaking = function(keyOrName)
-        if not S.char.present then return nil end
-        S.makingCalls = (S.makingCalls or 0) + 1
-        local want, out = tostring(keyOrName):lower(), {}
-        for _, id in ipairs(sortedIds()) do
-          local r = S.recipes[id]
-          for _, res in ipairs(r.results or {}) do
-            if (res.key and res.key:lower() == want) or (res.name and res.name:lower() == want) then
-              out[#out + 1] = { id = id, name = r.name, quantity = res.quantity or 1, station = r.station or "",
-                                stationKey = r.categoryKey or "" }
-              break
-            end
-          end
+    return out
+  end
+  ShroudGetRecipeIndex = function(categoryKey)
+    if not S.char.present then return nil end
+    S.indexCalls = (S.indexCalls or 0) + 1
+    local out = {}
+    for _, id in ipairs(sortedIds()) do
+      local r = S.recipes[id]
+      if categoryKey == nil or (r.categoryKey or "Blacksmithy") == categoryKey then
+        local results = {}
+        for i, res in ipairs(r.results or {}) do
+          results[i] = { key = res.key, name = res.name, quantity = res.quantity or 1 }
         end
-        return out
+        out[#out + 1] = { id = id, name = r.name, station = r.station or "", stationKey = r.categoryKey or "",
+                          results = results }
       end
-      ShroudGetRecipeIndex = function(categoryKey)
-        if not S.char.present then return nil end
-        S.indexCalls = (S.indexCalls or 0) + 1
-        local out = {}
-        for _, id in ipairs(sortedIds()) do
-          local r = S.recipes[id]
-          if categoryKey == nil or (r.categoryKey or "Blacksmithy") == categoryKey then
-            local results = {}
-            for i, res in ipairs(r.results or {}) do
-              results[i] = { key = res.key, name = res.name, quantity = res.quantity or 1 }
-            end
-            out[#out + 1] = { id = id, name = r.name, station = r.station or "", stationKey = r.categoryKey or "",
-                              results = results }
-          end
-        end
-        return out
-      end
-    else
-      ShroudGetRecipesMaking, ShroudGetRecipeIndex = nil, nil
     end
-  else
-    ShroudGetCraftingState, ShroudGetRecipe, ShroudGetRecipeBook = nil, nil, nil
-    ShroudGetRecipesMaking, ShroudGetRecipeIndex = nil, nil
+    return out
   end
   -- API 55 (H.apiVersion >= 55): what you own of an item, by key or exact name (case ignored). H.S.owned[key or
   -- name] = { carried, bank, bankInContainers, bankKnown } wins; else an item the recipes list counts its `carried`
   -- (first seen), bank 0; nil for an unknown item or no character. H.S.countCalls counts the calls.
-  if (H.apiVersion or 65) >= 55 then
-    ShroudGetOwnedCounts = function(keyOrName)
-      if not S.char.present then return nil end
-      S.countCalls = (S.countCalls or 0) + 1
-      local want = tostring(keyOrName):lower()
-      for k, o in pairs(S.owned or {}) do
-        if k:lower() == want then
-          local bankKnown = o.bankKnown ~= false
-          local bank = bankKnown and (o.bank or 0) or 0
-          return { key = o.key or k, name = o.name or k, carried = o.carried or 0, bank = bank,
-                   bankInContainers = o.bankInContainers or 0, bankKnown = bankKnown,
-                   total = (o.carried or 0) + bank }
-        end
+  ShroudGetOwnedCounts = function(keyOrName)
+    if not S.char.present then return nil end
+    S.countCalls = (S.countCalls or 0) + 1
+    local want = tostring(keyOrName):lower()
+    for k, o in pairs(S.owned or {}) do
+      if k:lower() == want then
+        local bankKnown = o.bankKnown ~= false
+        local bank = bankKnown and (o.bank or 0) or 0
+        return { key = o.key or k, name = o.name or k, carried = o.carried or 0, bank = bank,
+                 bankInContainers = o.bankInContainers or 0, bankKnown = bankKnown,
+                 total = (o.carried or 0) + bank }
       end
-      local found = nil                 -- an entry with a count wins over one without (a result): any order of pairs
-      local function look(item)
-        if type(item) ~= "table" then return end
-        if (item.key and item.key:lower() == want) or (item.name and item.name:lower() == want and item.key) then
-          local counted = item.carried ~= nil or item.have ~= nil
-          if not found or (counted and found.carried == nil and found.have == nil) then found = item end
-        end
-      end
-      for _, r in pairs(S.recipes or {}) do
-        for _, ing in ipairs(r.ingredients or {}) do
-          look(ing)
-          for _, c in ipairs(ing.choices or {}) do look(c) end
-        end
-        for _, res in ipairs(r.results or {}) do look(res) end
-      end
-      if not found then return nil end
-      local carried = found.carried or found.have or 0
-      return { key = found.key, name = found.name, carried = carried, bank = 0, bankInContainers = 0,
-               bankKnown = true, total = carried }
     end
-  else
-    ShroudGetOwnedCounts = nil
+    local found = nil                 -- an entry with a count wins over one without (a result): any order of pairs
+    local function look(item)
+      if type(item) ~= "table" then return end
+      if (item.key and item.key:lower() == want) or (item.name and item.name:lower() == want and item.key) then
+        local counted = item.carried ~= nil or item.have ~= nil
+        if not found or (counted and found.carried == nil and found.have == nil) then found = item end
+      end
+    end
+    for _, r in pairs(S.recipes or {}) do
+      for _, ing in ipairs(r.ingredients or {}) do
+        look(ing)
+        for _, c in ipairs(ing.choices or {}) do look(c) end
+      end
+      for _, res in ipairs(r.results or {}) do look(res) end
+    end
+    if not found then return nil end
+    local carried = found.carried or found.have or 0
+    return { key = found.key, name = found.name, carried = carried, bank = 0, bankInContainers = 0,
+             bankKnown = true, total = carried }
   end
   -- API 56 (H.apiVersion >= 56): combat decks' share codes and layouts. Toolbox doesn't use them; /toolbox api tells
   -- them. Answered as the reference's "not loaded".
-  if (H.apiVersion or 65) >= 56 then
-    ShroudGetDeckCode = function() return nil, "not_loaded" end
-    ShroudGetDeckLayout = function() return nil, "not_loaded" end
-  else
-    ShroudGetDeckCode, ShroudGetDeckLayout = nil, nil
-  end
+  ShroudGetDeckCode = function() return nil, "not_loaded" end
+  ShroudGetDeckLayout = function() return nil, "not_loaded" end
   -- API 57: nameplates' places on screen. Unused; /toolbox api tells them. No plate drawn in the harness.
-  if (H.apiVersion or 65) >= 57 then
-    ShroudGetNameplateRect = function() return nil, "not_found" end
-    ShroudGetNameplateRects = function() return {} end
-  else
-    ShroudGetNameplateRect, ShroudGetNameplateRects = nil, nil
-  end
+  ShroudGetNameplateRect = function() return nil, "not_found" end
+  ShroudGetNameplateRects = function() return {} end
   -- API 49: dismissing your pet's effects (a gesture; only one marked `dismissable`), by rune id or name (any case).
   -- H.S.petDismissed lists what went.
-  if (H.apiVersion or 65) >= 49 then
-    local function petRune(idOrName)
-      for i, b in ipairs(S.pet and S.pet.buffs or {}) do
-        if b.id == idOrName or (type(idOrName) == "string" and b.name:lower() == idOrName:lower()) then return b, i end
-      end
-      return nil
+  local function petRune(idOrName)
+    for i, b in ipairs(S.pet and S.pet.buffs or {}) do
+      if b.id == idOrName or (type(idOrName) == "string" and b.name:lower() == idOrName:lower()) then return b, i end
     end
-    ShroudCanDismissPetBuff = function(idOrName)
-      local b = petRune(idOrName)
-      return b ~= nil and b.dismissable == true
-    end
-    ShroudDismissPetBuff = function(idOrName)
-      if not S.pet then return false, "noPet" end
-      local b, i = petRune(idOrName)
-      if not b then return false, "notFound" end
-      if not b.dismissable then return false, "notDismissable" end
-      if not S.gesture then return false, "needsGesture" end
-      S.gestureUses = (S.gestureUses or 0) + 1
-      if S.gestureUses > 1 then return false, "gestureSpent" end
-      table.remove(S.pet.buffs, i)
-      S.petDismissed = S.petDismissed or {}
-      S.petDismissed[#S.petDismissed + 1] = b.name
-      return true, "ok"
-    end
-  else
-    ShroudCanDismissPetBuff, ShroudDismissPetBuff = nil, nil
+    return nil
+  end
+  ShroudCanDismissPetBuff = function(idOrName)
+    local b = petRune(idOrName)
+    return b ~= nil and b.dismissable == true
+  end
+  ShroudDismissPetBuff = function(idOrName)
+    if not S.pet then return false, "noPet" end
+    local b, i = petRune(idOrName)
+    if not b then return false, "notFound" end
+    if not b.dismissable then return false, "notDismissable" end
+    if not S.gesture then return false, "needsGesture" end
+    S.gestureUses = (S.gestureUses or 0) + 1
+    if S.gestureUses > 1 then return false, "gestureSpent" end
+    table.remove(S.pet.buffs, i)
+    S.petDismissed = S.petDismissed or {}
+    S.petDismissed[#S.petDismissed + 1] = b.name
+    return true, "ok"
   end
   -- API 58: the HUD lock (Lock HUD Positions; locked by default in game). H.S.hudUnlocked = false: locked, true:
   -- unlocked; nil: H.hudLocked (set it for a whole test; nil, the tests' default, is unlocked, so the strips keep the
@@ -852,163 +787,138 @@ local function install_api()
     if S.hudUnlocked == nil then return H.hudLocked == true end
     return S.hudUnlocked == false
   end
-  if (H.apiVersion or 65) >= 58 then
-    ShroudIsHudLocked = hudLocked
-  else
-    ShroudIsHudLocked = nil
-  end
+  ShroudIsHudLocked = hudLocked
   -- API 61: the lock set on a gesture (one action a gesture here); ShroudOnHudLockChanged fires as for the player's.
-  if (H.apiVersion or 65) >= 61 then
-    ShroudSetHudLocked = function(on)
-      if type(on) ~= "boolean" then return false, "badValue" end
-      if not S.gesture then return false, "needsGesture" end
-      if hudLocked() == on then return true, "ok" end
-      S.gestureUses = (S.gestureUses or 0) + 1
-      if S.gestureUses > 1 then return false, "gestureSpent" end
-      S.hudUnlocked = not on
-      H.callback("ShroudOnHudLockChanged", on)
-      return true, "ok"
-    end
-    ShroudToggleHudLock = function() return ShroudSetHudLocked(not hudLocked()) end
-  else
-    ShroudSetHudLocked, ShroudToggleHudLock = nil, nil
+  ShroudSetHudLocked = function(on)
+    if type(on) ~= "boolean" then return false, "badValue" end
+    if not S.gesture then return false, "needsGesture" end
+    if hudLocked() == on then return true, "ok" end
+    S.gestureUses = (S.gestureUses or 0) + 1
+    if S.gestureUses > 1 then return false, "gestureSpent" end
+    S.hudUnlocked = not on
+    H.callback("ShroudOnHudLockChanged", on)
+    return true, "ok"
   end
+  ShroudToggleHudLock = function() return ShroudSetHudLocked(not hudLocked()) end
   -- API 60: the center-screen banner. H.S.notices lists the lines shown ("Toolbox: " + the text, cleaned and cut
   -- as the game does); one an add-on in 10 s of ShroudTime ("tooSoon"); H.S.noticeRefuse = a reason refuses each.
-  if (H.apiVersion or 65) >= 60 then
-    ShroudShowNotice = function(text, seconds)
-      if seconds ~= nil and type(seconds) ~= "number" then error("ShroudShowNotice: seconds must be a number") end
-      local line = tostring(text or ""):gsub("[%[%]<>]", ""):gsub("%s+", " ")
-      line = line:match("^%s*(.-)%s*$")
-      if line == "" then return false, "empty" end
-      if S.noticeRefuse then return false, S.noticeRefuse end
-      if S.noticeAt and ShroudTime - S.noticeAt < 10 then return false, "tooSoon" end
-      if #line > 200 then line = line:sub(1, 197) .. "..." end
-      S.noticeAt = ShroudTime
-      S.notices = S.notices or {}
-      S.notices[#S.notices + 1] = "Toolbox: " .. line
-      return true, "ok"
-    end
-  else
-    ShroudShowNotice = nil
+  ShroudShowNotice = function(text, seconds)
+    if seconds ~= nil and type(seconds) ~= "number" then error("ShroudShowNotice: seconds must be a number") end
+    local line = tostring(text or ""):gsub("[%[%]<>]", ""):gsub("%s+", " ")
+    line = line:match("^%s*(.-)%s*$")
+    if line == "" then return false, "empty" end
+    if S.noticeRefuse then return false, S.noticeRefuse end
+    if S.noticeAt and ShroudTime - S.noticeAt < 10 then return false, "tooSoon" end
+    if #line > 200 then line = line:sub(1, 197) .. "..." end
+    S.noticeAt = ShroudTime
+    S.notices = S.notices or {}
+    S.notices[#S.notices + 1] = "Toolbox: " .. line
+    return true, "ok"
   end
   -- API 64: the game's options, read only. H.S.options = { { id, section, name, type, value, default, choices } }.
-  if (H.apiVersion or 65) >= 64 then
-    ShroudGetOptions = function() return copy(S.options or {}) end
-    ShroudGetOption = function(id)
-      for _, o in ipairs(S.options or {}) do
-        if o.id == id then return copy(o.value) end
-      end
-      return nil, "unknownOption"
+  ShroudGetOptions = function() return copy(S.options or {}) end
+  ShroudGetOption = function(id)
+    for _, o in ipairs(S.options or {}) do
+      if o.id == id then return copy(o.value) end
     end
-  else
-    ShroudGetOptions, ShroudGetOption = nil, nil
+    return nil, "unknownOption"
   end
   -- API 59: the planting spots near you. H.S.crops = { { id, planter, slot, x, y, z, stage, key, name, growth,
   -- growthRate, watered, needsWater, nextWaterIn, matureIn, paused }, ... } (as the game's rows); ShroudGetCrops
   -- gives copies within the radius (default 60, at most 200) of H.S.pos, nearest first. H.S.cropReads counts the
   -- calls, H.S.cropRadius is the last radius.
-  if (H.apiVersion or 65) >= 59 then
-    ShroudGetCrops = function(radius)
-      if radius ~= nil and (type(radius) ~= "number" or radius ~= radius or radius == math.huge) then
-        error("ShroudGetCrops: radius must be a number")
-      end
-      local r = math.max(1, math.min(200, radius or 60))
-      S.cropReads, S.cropRadius = (S.cropReads or 0) + 1, r
-      local pos = S.pos or { 0, 0, 0 }
-      local out = {}
-      for _, c in ipairs(S.crops or {}) do
-        local dx, dy, dz = c.x - pos[1], c.y - pos[2], c.z - pos[3]
-        local d = math.sqrt(dx * dx + dy * dy + dz * dz)
-        if d <= r then
-          local row = {}
-          for k, v in pairs(c) do row[k] = v end
-          out[#out + 1] = { d = d, row = row }
-        end
-      end
-      table.sort(out, function(a, b) return a.d < b.d end)
-      for i, e in ipairs(out) do out[i] = e.row end
-      return out
+  ShroudGetCrops = function(radius)
+    if radius ~= nil and (type(radius) ~= "number" or radius ~= radius or radius == math.huge) then
+      error("ShroudGetCrops: radius must be a number")
     end
-  else
-    ShroudGetCrops = nil
+    local r = math.max(1, math.min(200, radius or 60))
+    S.cropReads, S.cropRadius = (S.cropReads or 0) + 1, r
+    local pos = S.pos or { 0, 0, 0 }
+    local out = {}
+    for _, c in ipairs(S.crops or {}) do
+      local dx, dy, dz = c.x - pos[1], c.y - pos[2], c.z - pos[3]
+      local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+      if d <= r then
+        local row = {}
+        for k, v in pairs(c) do row[k] = v end
+        out[#out + 1] = { d = d, row = row }
+      end
+    end
+    table.sort(out, function(a, b) return a.d < b.d end)
+    for i, e in ipairs(out) do out[i] = e.row end
+    return out
   end
   -- API 51: the add-on's data files (docs, "Add-on data files"), kept in H.S.dataFiles[name] = { data, time }
   -- across reloads and restarts. Names 1-64 of [A-Za-z0-9_-] and ".json"; 16 files; 1 MB (H.JsonSize); one write a
   -- file in 10 s and 4 an add-on in 10 s (ShroudTime); no function / cycle / nesting past 64. H.S.dataRefuse = a
   -- reason refuses every write; H.S.folderOpened counts ShroudOpenDataFolder (a gesture).
-  if (H.apiVersion or 65) >= 51 then
-    S.dataFiles = S.dataFiles or {}
-    S.dataWrites = S.dataWrites or {}
-    local function goodName(name)
-      return type(name) == "string" and #name <= 69 and name:match("^[A-Za-z0-9_%-]+%.json$") ~= nil
-        and #name - 5 >= 1 and #name - 5 <= 64
+  S.dataFiles = S.dataFiles or {}
+  S.dataWrites = S.dataWrites or {}
+  local function goodName(name)
+    return type(name) == "string" and #name <= 69 and name:match("^[A-Za-z0-9_%-]+%.json$") ~= nil
+      and #name - 5 >= 1 and #name - 5 <= 64
+  end
+  local function plain(v, depth, seen)
+    local kind = type(v)
+    if kind == "string" or kind == "boolean" then return true end
+    if kind == "number" then return v == v and v ~= math.huge and v ~= -math.huge end
+    if kind ~= "table" or depth > 64 or seen[v] then return false end
+    seen[v] = true
+    for k, x in pairs(v) do
+      if (type(k) ~= "string" and type(k) ~= "number") or not plain(x, depth + 1, seen) then return false end
     end
-    local function plain(v, depth, seen)
-      local kind = type(v)
-      if kind == "string" or kind == "boolean" then return true end
-      if kind == "number" then return v == v and v ~= math.huge and v ~= -math.huge end
-      if kind ~= "table" or depth > 64 or seen[v] then return false end
-      seen[v] = true
-      for k, x in pairs(v) do
-        if (type(k) ~= "string" and type(k) ~= "number") or not plain(x, depth + 1, seen) then return false end
-      end
-      seen[v] = nil
-      return true
+    seen[v] = nil
+    return true
+  end
+  ShroudWriteDataFile = function(name, value)
+    if not goodName(name) then return false, "badName" end
+    if type(value) ~= "table" or not plain(value, 1, {}) then return false, "badValue" end
+    if S.dataRefuse then return false, S.dataRefuse end
+    local now = ShroudTime
+    local recent = {}
+    for _, w in ipairs(S.dataWrites) do
+      if now - w.at < 10 then recent[#recent + 1] = w end
     end
-    ShroudWriteDataFile = function(name, value)
-      if not goodName(name) then return false, "badName" end
-      if type(value) ~= "table" or not plain(value, 1, {}) then return false, "badValue" end
-      if S.dataRefuse then return false, S.dataRefuse end
-      local now = ShroudTime
-      local recent = {}
-      for _, w in ipairs(S.dataWrites) do
-        if now - w.at < 10 then recent[#recent + 1] = w end
-      end
-      S.dataWrites = recent
-      if #recent >= 4 then return false, "tooOften" end
-      for _, w in ipairs(recent) do
-        if w.name == name then return false, "tooOften" end
-      end
-      if not S.dataFiles[name] then
-        local n = 0
-        for _ in pairs(S.dataFiles) do n = n + 1 end
-        if n >= 16 then return false, "tooMany" end
-      end
-      if H.JsonSize(value) > 1024 * 1024 then return false, "tooBig" end
-      S.dataFiles[name] = { data = copy(value), time = math.floor(S.clock or 1700000000) }
-      recent[#recent + 1] = { name = name, at = now }
-      return true, "ok"
+    S.dataWrites = recent
+    if #recent >= 4 then return false, "tooOften" end
+    for _, w in ipairs(recent) do
+      if w.name == name then return false, "tooOften" end
     end
-    ShroudReadDataFile = function(name)
-      if not goodName(name) then return nil, "badName" end
-      local f = S.dataFiles[name]
-      if not f then return nil, "notFound" end
-      if f.unreadable then return nil, "unreadable" end
-      return copy(f.data), "ok"
+    if not S.dataFiles[name] then
+      local n = 0
+      for _ in pairs(S.dataFiles) do n = n + 1 end
+      if n >= 16 then return false, "tooMany" end
     end
-    ShroudDeleteDataFile = function(name)
-      if not goodName(name) then return false, "badName" end
-      if not S.dataFiles[name] then return false, "notFound" end
-      S.dataFiles[name] = nil
-      return true, "ok"
+    if H.JsonSize(value) > 1024 * 1024 then return false, "tooBig" end
+    S.dataFiles[name] = { data = copy(value), time = math.floor(S.clock or 1700000000) }
+    recent[#recent + 1] = { name = name, at = now }
+    return true, "ok"
+  end
+  ShroudReadDataFile = function(name)
+    if not goodName(name) then return nil, "badName" end
+    local f = S.dataFiles[name]
+    if not f then return nil, "notFound" end
+    if f.unreadable then return nil, "unreadable" end
+    return copy(f.data), "ok"
+  end
+  ShroudDeleteDataFile = function(name)
+    if not goodName(name) then return false, "badName" end
+    if not S.dataFiles[name] then return false, "notFound" end
+    S.dataFiles[name] = nil
+    return true, "ok"
+  end
+  ShroudListDataFiles = function()
+    local out = {}
+    for name, f in pairs(S.dataFiles) do
+      out[#out + 1] = { name = name, size = H.JsonSize(f.data), time = f.time }
     end
-    ShroudListDataFiles = function()
-      local out = {}
-      for name, f in pairs(S.dataFiles) do
-        out[#out + 1] = { name = name, size = H.JsonSize(f.data), time = f.time }
-      end
-      table.sort(out, function(a, b) return a.name < b.name end)
-      return out
-    end
-    ShroudOpenDataFolder = function()
-      if not S.gesture then return false, "needsGesture" end
-      S.folderOpened = (S.folderOpened or 0) + 1
-      return true, "ok"
-    end
-  else
-    ShroudWriteDataFile, ShroudReadDataFile, ShroudDeleteDataFile = nil, nil, nil
-    ShroudListDataFiles, ShroudOpenDataFolder = nil, nil
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+  end
+  ShroudOpenDataFolder = function()
+    if not S.gesture then return false, "needsGesture" end
+    S.folderOpened = (S.folderOpened or 0) + 1
+    return true, "ok"
   end
   -- Worn items (documented fields; empty slots skipped). Game objects when H.S.buffObjects is set.
   ShroudGetEquipmentItems = function()
@@ -1030,18 +940,18 @@ local function install_api()
   -- Sentinels as documented: -1 for a member out of your scene, "None" past the end. H.S.partyReads counts
   -- ShroudGetParty calls.
   local function pm(slot) local p = S.char.present and S.party; return p and type(slot) == "number" and p[slot + 1] end
-  local function here(m) return m and m.inScene ~= false and m.online ~= false end
+  local function inHere(m) return m and m.inScene ~= false and m.online ~= false end
   local function byName(name)
     for _, m in ipairs(S.char.present and S.party or {}) do
       if type(name) == "string" and m.name:lower() == name:lower() then return m end
     end
     return nil
   end
-  local function vital(m, k) if here(m) then return m[k] or -1 end return -1 end
+  local function vital(m, k) if inHere(m) then return m[k] or -1 end return -1 end
   ShroudGetPartyMemberCount = function() return S.char.present and S.party and #S.party or 0 end
   ShroudGetPartyMemberCountInScene = function()
     local n = 0
-    for _, m in ipairs(S.char.present and S.party or {}) do if here(m) then n = n + 1 end end
+    for _, m in ipairs(S.char.present and S.party or {}) do if inHere(m) then n = n + 1 end end
     return n
   end
   ShroudGetPartyMemberName = function(slot) local m = pm(slot); return m and m.name or "None" end
@@ -1051,7 +961,7 @@ local function install_api()
   ShroudGetPartyMemberMaxFocus = function(slot) return vital(pm(slot), "maxFocus") end
   ShroudGetPartyMemberNamesInScene = function()
     local out = {}
-    for _, m in ipairs(S.char.present and S.party or {}) do if here(m) then out[#out + 1] = m.name end end
+    for _, m in ipairs(S.char.present and S.party or {}) do if inHere(m) then out[#out + 1] = m.name end end
     return out
   end
   ShroudGetPartyMemberCurrentHealthInScene = function(name) local m = byName(name); return vital(m, "hp") end
@@ -1060,40 +970,32 @@ local function install_api()
   ShroudGetPartyMemberMaxFocusInScene = function(name) local m = byName(name); return vital(m, "maxFocus") end
   ShroudGetPartyMemberBuffs = function(slotOrName)
     local m = type(slotOrName) == "number" and pm(slotOrName) or byName(slotOrName)
-    if not here(m) then return nil end
+    if not inHere(m) then return nil end
     return copy(m.buffs or {})
   end
-  if (H.apiVersion or 65) >= 45 then              -- API 45: the whole party in one call
-    ShroudGetParty = function()
-      S.partyReads = (S.partyReads or 0) + 1
-      local out = {}
-      for i, m in ipairs(S.char.present and S.party or {}) do
-        local row = { slot = i - 1, name = m.name, online = m.online ~= false, inScene = here(m),
-                      role = m.leader and "leader" or "member", leader = m.leader == true }
-        if m.online ~= false then row.scene = m.scene or (here(m) and "Here" or nil) end
-        if here(m) then
-          row.dead, row.health, row.maxHealth, row.focus, row.maxFocus = m.dead == true, m.hp, m.maxHp, m.focus,
-            m.maxFocus
-        end
-        out[i] = row
+  ShroudGetParty = function()
+    S.partyReads = (S.partyReads or 0) + 1
+    local out = {}
+    for i, m in ipairs(S.char.present and S.party or {}) do
+      local row = { slot = i - 1, name = m.name, online = m.online ~= false, inScene = inHere(m),
+                    role = m.leader and "leader" or "member", leader = m.leader == true }
+      if m.online ~= false then row.scene = m.scene or (inHere(m) and "Here" or nil) end
+      if inHere(m) then
+        row.dead, row.health, row.maxHealth, row.focus, row.maxFocus = m.dead == true, m.hp, m.maxHp, m.focus,
+          m.maxFocus
       end
-      return out
+      out[i] = row
     end
-  else
-    ShroudGetParty = nil
+    return out
   end
   -- API 46: near or far within `meters` (a member's `distance` in metres; none: near).
-  if (H.apiVersion or 65) >= 46 then
-    ShroudGetPartyMemberRange = function(slotOrName, meters)
-      local m = type(slotOrName) == "number" and pm(slotOrName) or byName(slotOrName)
-      if not here(m) then return nil end
-      if slotOrName == 0 or m == (S.party or {})[1] then return "near" end
-      meters = math.max(1, math.min(200, meters or 30))
-      if m.distance and m.distance > meters then return "far" end
-      return "near"
-    end
-  else
-    ShroudGetPartyMemberRange = nil
+  ShroudGetPartyMemberRange = function(slotOrName, meters)
+    local m = type(slotOrName) == "number" and pm(slotOrName) or byName(slotOrName)
+    if not inHere(m) then return nil end
+    if slotOrName == 0 or m == (S.party or {})[1] then return "near" end
+    meters = math.max(1, math.min(200, meters or 30))
+    if m.distance and m.distance > meters then return "far" end
+    return "near"
   end
   -- The target (H.S.target, set by H.setTarget): { id, name, hp, maxHp, focus, maxFocus, dead, hidden,
   -- effects = { { name, remaining, total, icon, debuff, category, tooltip } } }. Sentinels as documented.
@@ -1117,25 +1019,17 @@ local function install_api()
   ShroudGetTargetId = function() local t = tg(); return t and t.id or -1 end
   -- API 48 (H.apiVersion >= 48): H.setTarget{ ..., difficulty = { tier, rank, color } } (nil: a player, friendly...).
   -- H.S.difficultyCalls counts the calls.
-  if (H.apiVersion or 65) >= 48 then
-    ShroudGetTargetDifficulty = function()
-      S.difficultyCalls = (S.difficultyCalls or 0) + 1
-      local t = tg()
-      return t and t.difficulty and copy(t.difficulty) or nil
-    end
-  else
-    ShroudGetTargetDifficulty = nil
+  ShroudGetTargetDifficulty = function()
+    S.difficultyCalls = (S.difficultyCalls or 0) + 1
+    local t = tg()
+    return t and t.difficulty and copy(t.difficulty) or nil
   end
   -- API 54 (H.apiVersion >= 54): H.setTarget{ ..., aggro = { target = name, entries = { { name, value, share,
   -- unreachable, you } } } } (nil: none yet, a player...). H.S.aggroCalls counts the calls.
-  if (H.apiVersion or 65) >= 54 then
-    ShroudGetTargetAggro = function()
-      S.aggroCalls = (S.aggroCalls or 0) + 1
-      local t = tg()
-      return t and t.aggro and copy(t.aggro) or nil
-    end
-  else
-    ShroudGetTargetAggro = nil
+  ShroudGetTargetAggro = function()
+    S.aggroCalls = (S.aggroCalls or 0) + 1
+    local t = tg()
+    return t and t.aggro and copy(t.aggro) or nil
   end
   ShroudIsTargetDead = function() local t = tg(); return t ~= nil and t.dead == true end
   ShroudIsTargetHealthHidden = function() local t = tg(); return t ~= nil and t.hidden == true end
@@ -1198,11 +1092,9 @@ local function install_api()
       r.StackCount = r.StackCount + 1
       local eff = { Description = "", Value = 0, CurrentDuration = e.remaining or 0,
                     TotalDuration = e.total or 0, TotalTick = 0 }
-      if (H.apiVersion or 65) >= 47 then          -- API 47: who applied it (an effect's `fromYou` in H.setTarget)
-        eff.FromYou, eff.SourceKey = e.fromYou == true, e.fromYou and 1 or (e.source or 0)
-        r.FromYou = r.FromYou == true or e.fromYou == true
-        r.FromYouCount = (r.FromYouCount or 0) + (e.fromYou and 1 or 0)
-      end
+      eff.FromYou, eff.SourceKey = e.fromYou == true, e.fromYou and 1 or (e.source or 0)
+      r.FromYou = r.FromYou == true or e.fromYou == true
+      r.FromYouCount = (r.FromYouCount or 0) + (e.fromYou and 1 or 0)
       r.Effects[#r.Effects + 1] = eff
     end
     return out
@@ -1211,14 +1103,10 @@ local function install_api()
     if not S.char.present then return nil end
     return copy(S.social)
   end
-  -- API 18: the guild message ("" outside a guild). H.S.noGuildMotd = true: an older client.
-  if S.noGuildMotd then
-    ShroudGetGuildMotd = nil
-  else
-    ShroudGetGuildMotd = function()
-      if not S.char.present or not S.social.inGuild then return "" end
-      return S.social.motdGetter or S.social.guildMotd or ""
-    end
+  -- API 18: the guild message ("" outside a guild).
+  ShroudGetGuildMotd = function()
+    if not S.char.present or not S.social.inGuild then return "" end
+    return S.social.motdGetter or S.social.guildMotd or ""
   end
   ShroudGetTotalAdventurerExperience = function() return S.char.present and S.char.adv or 0 end
   ShroudGetTotalProducerExperience = function() return S.char.present and S.char.prod or 0 end
@@ -1266,9 +1154,9 @@ local function install_api()
     return copy(S.char.progress)
   end
 
-  -- H.S.api43: the client refuses a character-scope write with no character (one console line an add-on).
+  -- The client refuses a character-scope write with no character (API 43; one console line an add-on).
   local function noCharRefused(scope)
-    if not (S.api43 and scopeOf(scope) == "character:nochar") then return false end
+    if scopeOf(scope) ~= "character:nochar" then return false end
     if not S.noCharLogged then
       S.noCharLogged = true
       S.logs[#S.logs + 1] = "[game] no character: character-scope saved variable not written"
@@ -1314,7 +1202,7 @@ local function install_api()
     return true
   end
   ShroudGetSavedVar = function(key, scope)
-    if S.api43 and scopeOf(scope) == "character:nochar" then return nil end
+    if scopeOf(scope) == "character:nochar" then return nil end
     local t = S.memory[scopeOf(scope)]
     return t and t[key]      -- by reference, as documented
   end
@@ -1355,60 +1243,54 @@ local function install_api()
     S.dirty = false
     return true
   end
-  -- Backups (API 39; H.S.noBackups: an older client): H.S.backups[file] = { { name, data = the file on disk } },
+  -- Backups (API 39): H.S.backups[file] = { { name, data = the file on disk } },
   -- newest first, 5 kept, one a minute a file; the name names the file (the scope's).
-  if not S.noBackups and not H.olderClient then
-    S.backupAt = S.backupAt or {}
-    ShroudBackupSavedVars = function(scope)
-      if not S.inCallback then return false, "noAddon" end
-      local sc = scopeOf(scope)
-      if S.disk[sc] == nil or next(S.disk[sc]) == nil then return false, "noFile" end
-      if S.backupAt[sc] and ShroudTime - S.backupAt[sc] < 60 then return false, "rateLimited" end
-      S.backupAt[sc] = ShroudTime
-      local list = S.backups[sc] or {}
-      S.backups[sc] = list
-      local name = H.BackupName(sc)
-      table.insert(list, 1, { name = name, data = copy(S.disk[sc]) })
+  S.backupAt = S.backupAt or {}
+  ShroudBackupSavedVars = function(scope)
+    if not S.inCallback then return false, "noAddon" end
+    local sc = scopeOf(scope)
+    if S.disk[sc] == nil or next(S.disk[sc]) == nil then return false, "noFile" end
+    if S.backupAt[sc] and ShroudTime - S.backupAt[sc] < 60 then return false, "rateLimited" end
+    S.backupAt[sc] = ShroudTime
+    local list = S.backups[sc] or {}
+    S.backups[sc] = list
+    local name = H.BackupName(sc)
+    table.insert(list, 1, { name = name, data = copy(S.disk[sc]) })
+    while #list > 5 do table.remove(list) end
+    return true, name
+  end
+  ShroudListSavedVarBackups = function(scope)
+    if not S.inCallback then return nil, "noAddon" end
+    local out = {}
+    for i, b in ipairs(S.backups[scopeOf(scope)] or {}) do out[i] = { name = b.name, time = 0, size = 100 } end
+    return out
+  end
+  -- The backup in place of the file, on disk and in memory (unflushed changes lost); the replaced file kept as a
+  -- backup first (nil when there was none). H.S.restoreRefuse = a reason.
+  ShroudRestoreSavedVarBackup = function(scope, name)
+    if not S.inCallback then return false, "noAddon" end
+    if S.restoreRefuse then return false, S.restoreRefuse end
+    local sc = scopeOf(scope)
+    local list = S.backups[sc] or {}
+    local found = nil
+    for _, b in ipairs(list) do
+      if b.name == name then found = b end
+    end
+    if type(name) ~= "string" or not name:find("^toolbox%.") then return false, "badName" end
+    if not found then return false, "notFound" end
+    S.restoreAt = S.restoreAt or {}        -- one a minute a file, counted only when it passes every check
+    if S.restoreAt[sc] and ShroudTime - S.restoreAt[sc] < 60 then return false, "rateLimited" end
+    S.restoreAt[sc] = ShroudTime
+    local kept = nil
+    if S.disk[sc] ~= nil and next(S.disk[sc]) ~= nil then
+      kept = H.BackupName(sc)
+      table.insert(list, 1, { name = kept, data = copy(S.disk[sc]) })
       while #list > 5 do table.remove(list) end
-      return true, name
     end
-    ShroudListSavedVarBackups = function(scope)
-      if not S.inCallback then return nil, "noAddon" end
-      local out = {}
-      for i, b in ipairs(S.backups[scopeOf(scope)] or {}) do out[i] = { name = b.name, time = 0, size = 100 } end
-      return out
-    end
-    -- The backup in place of the file, on disk and in memory (unflushed changes lost); the replaced file kept as a
-    -- backup first (nil when there was none). H.S.restoreRefuse = a reason.
-    ShroudRestoreSavedVarBackup = function(scope, name)
-      if not S.inCallback then return false, "noAddon" end
-      if S.restoreRefuse then return false, S.restoreRefuse end
-      local sc = scopeOf(scope)
-      local list = S.backups[sc] or {}
-      local found = nil
-      for _, b in ipairs(list) do
-        if b.name == name then found = b end
-      end
-      if type(name) ~= "string" or not name:find("^toolbox%.") then return false, "badName" end
-      if not found then return false, "notFound" end
-      S.restoreAt = S.restoreAt or {}        -- one a minute a file, counted only when it passes every check
-      if S.restoreAt[sc] and ShroudTime - S.restoreAt[sc] < 60 then return false, "rateLimited" end
-      S.restoreAt[sc] = ShroudTime
-      local kept = nil
-      if S.disk[sc] ~= nil and next(S.disk[sc]) ~= nil then
-        kept = H.BackupName(sc)
-        table.insert(list, 1, { name = kept, data = copy(S.disk[sc]) })
-        while #list > 5 do table.remove(list) end
-      end
-      S.disk[sc] = copy(found.data)
-      S.memory[sc] = copy(found.data)
-      S.restores = (S.restores or 0) + 1
-      return true, kept
-    end
-  else
-    ShroudBackupSavedVars = nil
-    ShroudListSavedVarBackups = nil
-    ShroudRestoreSavedVarBackup = nil
+    S.disk[sc] = copy(found.data)
+    S.memory[sc] = copy(found.data)
+    S.restores = (S.restores or 0) + 1
+    return true, kept
   end
 
   ShroudRegisterPeriodic = function(name, fn, period, repeating)
@@ -1439,7 +1321,7 @@ local function install_api()
   ShroudLoadTexture = function(path) return S.files[path] and 7 or -1 end
   ShroudLoadSound = function(path, _)
     if type(path) ~= "string" or path:find("%.%.") then return false end
-    if not S.files[path] and not S.acceptMissing then return false end
+    if not S.files[path] then return false end
     if S.files[path] then
       S.pendingClips[#S.pendingClips + 1] = { name = path:match("([^/\\]+)%.%w+$"), due = ShroudTime + 0.5 }
     end
@@ -1450,54 +1332,46 @@ local function install_api()
     for i, c in ipairs(S.clips) do out[i] = c end
     return out
   end
-  -- Sound handles (API 34; H.S.noSoundHandles: an older client). The id is the clip's slot, taken at the call and
+  -- Sound handles (API 34). The id is the clip's slot, taken at the call and
   -- listed as "" until loaded; the same path (any case, \ or /) loading or loaded gives the same id; a failed load's
   -- slot stays empty. S.clipPaths[id] = its path; H.S.failSounds[path] = true: the file is found but won't decode.
-  if not S.noSoundHandles then
-    local function samePath(a, b) return a:gsub("\\", "/"):lower() == b:gsub("\\", "/"):lower() end
-    ShroudLoadSoundHandle = function(path, _)
-      if type(path) ~= "string" or path == "" or path:find("%.%.") or path:find("^/") or path:find("^%a:") then
-        return nil, "badPath"
-      end
-      if not S.files[path] then return nil, "missing" end
-      for id, p in pairs(S.clipPaths) do
-        if samePath(p, path) and S.clipState[id] ~= "failed" then return id end
-      end
-      local id = #S.clips + 1
-      S.clips[id], S.clipPaths[id], S.clipState[id] = "", path, "loading"
-      S.pendingClips[#S.pendingClips + 1] = { id = id, name = path:match("([^/\\]+)%.%w+$"), due = ShroudTime + 0.5,
-        fail = S.failSounds and S.failSounds[path] }
-      return id
+  local function samePath(a, b) return a:gsub("\\", "/"):lower() == b:gsub("\\", "/"):lower() end
+  ShroudLoadSoundHandle = function(path, _)
+    if type(path) ~= "string" or path == "" or path:find("%.%.") or path:find("^/") or path:find("^%a:") then
+      return nil, "badPath"
     end
-    ShroudGetSoundState = function(id)
-      return type(id) == "number" and S.clipState[id] or "none"
+    if not S.files[path] then return nil, "missing" end
+    for id, p in pairs(S.clipPaths) do
+      if samePath(p, path) and S.clipState[id] ~= "failed" then return id end
     end
-    ShroudListSoundPaths = function()
-      local out = {}
-      for i = 1, #S.clips do out[i] = S.clipPaths[i] or "" end
-      return out
-    end
-  else
-    ShroudLoadSoundHandle, ShroudGetSoundState, ShroudListSoundPaths = nil, nil, nil
+    local id = #S.clips + 1
+    S.clips[id], S.clipPaths[id], S.clipState[id] = "", path, "loading"
+    S.pendingClips[#S.pendingClips + 1] = { id = id, name = path:match("([^/\\]+)%.%w+$"), due = ShroudTime + 0.5,
+      fail = S.failSounds and S.failSounds[path] }
+    return id
   end
-  -- The file picker (API 33; H.S.noPicker: an older client): opens on a gesture, one list at a time; H.pickFile(path)
+  ShroudGetSoundState = function(id)
+    return type(id) == "number" and S.clipState[id] or "none"
+  end
+  ShroudListSoundPaths = function()
+    local out = {}
+    for i = 1, #S.clips do out[i] = S.clipPaths[i] or "" end
+    return out
+  end
+  -- The file picker (API 33): opens on a gesture, one list at a time; H.pickFile(path)
   -- answers it (nil = the player closed it). S.pick = { kind, fn, title } while open.
-  if not S.noPicker then
-    ShroudPickFile = function(kind, fn, options)
-      if kind ~= "sound" and kind ~= "image" then return false, "badKind" end
-      if type(fn) ~= "function" then return false, "badCallback" end
-      if options ~= nil then
-        assert(type(options) == "table", "options must be a table")
-        for k in pairs(options) do assert(k == "title", "unknown option " .. tostring(k)) end
-        assert(options.title == nil or (type(options.title) == "string" and #options.title <= 64), "title: 64 at most")
-      end
-      if S.pick then return false, "busy" end
-      if not S.gesture then return false, "needsGesture" end
-      S.pick = { kind = kind, fn = fn, title = options and options.title }
-      return true
+  ShroudPickFile = function(kind, fn, options)
+    if kind ~= "sound" and kind ~= "image" then return false, "badKind" end
+    if type(fn) ~= "function" then return false, "badCallback" end
+    if options ~= nil then
+      assert(type(options) == "table", "options must be a table")
+      for k in pairs(options) do assert(k == "title", "unknown option " .. tostring(k)) end
+      assert(options.title == nil or (type(options.title) == "string" and #options.title <= 64), "title: 64 at most")
     end
-  else
-    ShroudPickFile = nil
+    if S.pick then return false, "busy" end
+    if not S.gesture then return false, "needsGesture" end
+    S.pick = { kind = kind, fn = fn, title = options and options.title }
+    return true
   end
   ShroudListSoundReset = function()
     local had = #S.clips > 0
@@ -1533,14 +1407,10 @@ local function install_api()
     return e.remaining
   end
   ShroudGetBuffIcon = function(i) local e = effect(i); return e and (e.icon or -1) or -1 end
-  -- Buff categories (API 23). H.S.noCategories = true: an older client.
-  if not S.noCategories then
-    ShroudBuffCategories = { "Other", "Food", "Potion", "Blessing", "Poison", "Skill", "Song", "Pet", "Consumable",
-                             "Equipment", "Event", "Environment", "Creature" }
-    ShroudGetBuffCategory = function(i) local e = effect(i); return e and H.categoryOf(e) or nil end
-  else
-    ShroudBuffCategories, ShroudGetBuffCategory = nil, nil
-  end
+  -- Buff categories (API 23).
+  ShroudBuffCategories = { "Other", "Food", "Potion", "Blessing", "Poison", "Skill", "Song", "Pet", "Consumable",
+                           "Equipment", "Event", "Environment", "Creature" }
+  ShroudGetBuffCategory = function(i) local e = effect(i); return e and H.categoryOf(e) or nil end
   ShroudGetBuffDescription = function(i) local e = effect(i); return e and (e.label or e.name) or "Invalid" end
   ShroudGetBuffTooltip = function(i)
     local e = effect(i)
@@ -1555,7 +1425,7 @@ local function install_api()
       if not r then
         r = { RuneName = e.name, RuneId = #out + 1, IsDebuff = e.debuff == true, IconId = e.icon or -1,
               StackCount = 0, Effects = {} }
-        if not S.noCategories then r.Category = H.categoryOf(e) end
+        r.Category = H.categoryOf(e)
         by[e.name] = r
         out[#out + 1] = r
       end
@@ -1807,7 +1677,6 @@ function Element:SetTint(color) self.tint = color end
 -- API 38: the game turns the picture with the compass heading (true: a needle; a table: { offset, reverse }; false
 -- stops it). A client below 38 has no such method: calling it raises, as a missing method on a game object does.
 function Element:FollowHeading(on)
-  if (H.apiVersion or 65) < 38 then error("attempt to call a nil value (method 'FollowHeading')", 2) end
   if self.kind ~= "Image" and self.kind ~= "IconButton" then
     error("Shroud.UI: FollowHeading is for an Image or IconButton", 2)
   end
@@ -2148,12 +2017,10 @@ end
 -- flushes, the character leaves (the character scope is then "nochar"), then ShroudOnLogOut. `stay`: still at the
 -- login screen afterwards (H.S.char.present = true logs in again); else back in the world at once, as
 -- H.S.char.name (set it first, or after: the next tick follows).
--- H.S.api43: ShroudOnBeforeLogOut first, the character still in, and the game's flush right after.
+-- ShroudOnBeforeLogOut first (API 43), the character still in, and the game's flush right after.
 function H.logout(stay)
-  if S.api43 then
-    H.callback("ShroudOnBeforeLogOut")
-    ShroudFlushSavedVars()
-  end
+  H.callback("ShroudOnBeforeLogOut")
+  ShroudFlushSavedVars()
   H.callback("ShroudOnSceneUnloaded")
   ShroudFlushSavedVars()
   S.char.present = false
@@ -2182,17 +2049,6 @@ function H.BackupName(sc)
   local t = math.floor(ShroudTime or 0) % 86400
   return "toolbox." .. sc:gsub(":", ".") .. ".json.20261016-" .. string.format("%02d%02d%02d", math.floor(t / 3600),
     math.floor(t / 60) % 60, t % 60)
-end
-
--- H.olderClient = true: every boot and reload is a client without API 39's backups (the recovery copies' path);
--- H.OlderClient(fn) wraps a test in it.
-function H.OlderClient(fn)
-  return function()
-    H.olderClient = true
-    local ok, err = pcall(fn)
-    H.olderClient = nil
-    if not ok then error(err, 0) end
-  end
 end
 
 function H.boot(disk, time, firstRun)

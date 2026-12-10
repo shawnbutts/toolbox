@@ -38,7 +38,7 @@ return function(t)
   end)
 
   -- API 58: the grip's room only while the HUD is unlocked (Hud.Grip), set in place on a change.
-  local function withApi58(fn)
+  local function withLockedHud(fn)
     H.hudLocked = true
     local ok, err = pcall(fn)
     H.hudLocked = nil
@@ -71,7 +71,7 @@ return function(t)
   end)
 
   t.test("HUD locked (API 58): no room for the grip, on the Toolbelt and an own strip", function()
-    withApi58(function()
+    withLockedHud(function()
       gluedWithBoth()
       H.chat("/tbx combat")                            -- an own strip too
       local hud = H.hud()
@@ -84,7 +84,7 @@ return function(t)
   end)
 
   t.test("HUD unlocked and locked again (API 58): the grip's room comes and goes in place", function()
-    withApi58(function()
+    withLockedHud(function()
       gluedWithBoth()
       H.chat("/tbx combat")
       local w0, cw0 = H.hud().width, H.combatHud().width
@@ -104,7 +104,7 @@ return function(t)
   end)
 
   t.test("a lock change keeps the contents still (API 58): the frame moves, the right edge stays", function()
-    withApi58(function()
+    withLockedHud(function()
       H.boot()
       H.chat("/tbx buffs")
       H.chat("/tbx buffs move 500 60")
@@ -128,7 +128,7 @@ return function(t)
   end)
 
   t.test("a strip against the screen's left edge sits flush there while locked (API 58)", function()
-    withApi58(function()
+    withLockedHud(function()
       H.boot()
       H.chat("/tbx buffs")
       H.chat("/tbx buffs move 0 60")
@@ -141,7 +141,7 @@ return function(t)
   end)
 
   t.test("a strip dragged while unlocked keeps its place across a lock and a restart (API 58)", function()
-    withApi58(function()
+    withLockedHud(function()
       H.boot()
       H.chat("/tbx buffs")
       H.hudLock(false)
@@ -158,7 +158,7 @@ return function(t)
   end)
 
   t.test("HUD unlocked at start (API 58), and a rebuild keeps what the lock says", function()
-    withApi58(function()
+    withLockedHud(function()
       gluedWithBoth()
       H.S.hudUnlocked = true                           -- unlocked while Toolbox wasn't running
       H.reload()
@@ -172,7 +172,7 @@ return function(t)
   end)
 
   t.test("the Toolbelt's target row above the columns follows the lock (API 58)", function()
-    withApi58(function()
+    withLockedHud(function()
       gluedWithBoth()
       H.chat("/tbx target on")
       H.setTarget{ id = 7, name = "Wolf", hp = 50, maxHp = 100 }

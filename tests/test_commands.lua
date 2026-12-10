@@ -692,7 +692,6 @@ return function(t)
   end)
 
   t.test("options (API 64): the game's settings by section, or those matching a part of the id", function()
-    H.apiVersion = 64
     local ok, err = pcall(function()
       H.boot()
       H.S.options = {
@@ -714,7 +713,6 @@ return function(t)
       H.chat("/tbx options nothing")
       t.ok(H.logged('No game option has "nothing"'), H.lastLog())
     end)
-    H.apiVersion = nil
     if not ok then error(err, 0) end
   end)
 

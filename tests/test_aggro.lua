@@ -4,10 +4,8 @@ local H = require("harness")
 return function(t)
   local AG = function() return Toolbox.Aggro end
   local function boot()
-    H.apiVersion = 54
     H.boot()
   end
-  local function done() H.apiVersion = nil end
 
   -- a skeleton on phil, you second
   local function onPhil()
@@ -65,7 +63,6 @@ return function(t)
     t.eq(AG().Change(false, true), "pulled")
     t.eq(AG().Change(true, false), "lost")
     t.eq(AG().Change(nil, true), nil, "the first read of a target")
-    done()
   end)
 
 
@@ -95,7 +92,6 @@ return function(t)
     H.advance(1)
     t.eq(line(), nil)
     t.no(H.S.frames.toolbox_aggro, "no strip of its own")
-    done()
   end)
 
   t.test("its own strip: the creature, a row a name, who it's on", function()
@@ -119,7 +115,6 @@ return function(t)
     H.setTarget(nil)
     H.advance(1)
     t.ok(f.visible == false, "hidden with no list")
-    done()
   end)
 
   t.test("alerts: pulled (on by default) and lost (off), once a turn, not on a new target's first read", function()
@@ -146,11 +141,9 @@ return function(t)
     local n = 0
     for _, l in ipairs(H.logs()) do if l:find("You pulled aggro", 1, true) then n = n + 1 end end
     t.eq(n, 1, "pulled off: not again")
-    done()
   end)
 
   t.test("the Party Toolbelt marks who your target is attacking, with the aggro part off too", function()
-    H.apiVersion = 55
     H.boot()
     H.chat("/tbx party on")
     H.setParty{ { name = "Tester", hp = 900, maxHp = 1000 }, { name = "phil", hp = 500, maxHp = 1000 },
@@ -181,13 +174,11 @@ return function(t)
     H.setTarget(nil)
     H.advance(1)
     t.eq(names(), "phil,Ann", "no target: no mark")
-    done()
   end)
 
   -- Review 81: the Party Toolbelt's 0.5 s poll asked the game for the list twice a second; it changes once a second.
   t.test("the game's list read once a second: the party marker alone, and with the meter; fresh for a new target",
       function()
-    H.apiVersion = 55
     H.boot()
     H.chat("/tbx party on")
     H.setParty{ { name = "Tester", hp = 900, maxHp = 1000 }, { name = "phil", hp = 500, maxHp = 1000 } }
@@ -209,7 +200,6 @@ return function(t)
     H.setTarget{ id = 8, name = "Wolf", hp = 50, maxHp = 50, focus = 0, maxFocus = 0, aggro = onYou() }
     t.eq(H.S.aggroCalls, from + 1, "a new target is read at once")
     t.eq(AG().AttackingNow(), "tester", "the new target's list, not the last one's")
-    done()
   end)
 
   t.test("settings: the place dropdown, the alerts and the shade; the meter's position row", function()
@@ -228,6 +218,5 @@ return function(t)
     t.no(AG().GetShow())
     t.ok(c:Find("ag_pulled").enabled == false, "greyed out while off")
     t.ok(c:Find("aggro_pos"), "a Position row on HUD layout")
-    done()
   end)
 end

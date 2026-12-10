@@ -32,7 +32,6 @@ return function(t)
   end)
 
   t.test("farm probe: stop; the readings to a data file on API 51", function()
-    H.apiVersion = 51
     local ok, err = pcall(function()
       H.boot()
       H.chat("/tbx farm probe")
@@ -49,7 +48,6 @@ return function(t)
       H.chat("/tbx farm help me")
       t.ok(H.logged("farm probe"), H.lastLog())
     end)
-    H.apiVersion = nil
     if not ok then error(err, 0) end
   end)
 

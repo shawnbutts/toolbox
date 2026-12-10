@@ -346,9 +346,7 @@ return function(t)
   end)
   -- API 51's data files: a setup carried to another computer as a file.
   local function withFiles(fn)
-    H.apiVersion = 51
     local ok, err = pcall(fn)
-    H.apiVersion = nil
     if not ok then error(err, 0) end
   end
 

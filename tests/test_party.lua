@@ -3,12 +3,9 @@ local H = require("harness")
 
 return function(t)
   local PT = function() return Toolbox.Party end
-  -- the party manager is for API 55 clients (owner, 2026-10-27)
   local function boot()
-    H.apiVersion = 55
     H.boot()
   end
-  local function done() H.apiVersion = nil end
 
   -- you, then three others; Bob is lowest, Cy elsewhere
   local function party()
@@ -63,7 +60,6 @@ return function(t)
     t.eq(PT().StateText(list[4]), "dead")
     t.eq(PT().StateText({ slot = 5, inScene = false, online = false }), "offline")
     t.eq(PT().Lowest({ list[1] }, 1), nil, "nobody hurt: nobody flagged")
-    done()
   end)
 
   t.test("off by default; on, a strip only while in a party", function()
@@ -89,7 +85,6 @@ return function(t)
     t.ok(r[3].tip:find("In Ardoris", 1, true), r[3].tip)
     H.setParty(nil)
     t.eq(frame(), nil, "left the party: the strip goes")
-    done()
   end)
 
   t.test("the bars follow the polls; health order; yourself included", function()
@@ -113,7 +108,6 @@ return function(t)
     t.eq(PT().GetSort(), "health", "kept over a reload")
     t.eq(PT().GetSelf(), true)
     t.eq(names(), "Bob,Ann,Tester,Cy")
-    done()
   end)
 
   t.test("ShroudGetParty tells offline, the scene, dead and the leader", function()
@@ -133,7 +127,6 @@ return function(t)
     t.ok(r[4].tip:find("In Ardoris", 1, true), r[4].tip)
     t.eq(r[5].text, "offline")
     t.ok(H.S.partyReads > 0)
-    done()
   end)
 
   t.test("reach (API 46): a member in your scene farther than it is dimmed less than one elsewhere", function()
@@ -155,7 +148,6 @@ return function(t)
     p[2].distance = 100
     H.advance(1)
     t.eq(rows()[1].opacity, 1, "off: not asked")
-    done()
   end)
 
 
@@ -174,7 +166,6 @@ return function(t)
     H.setParty(p)
     t.eq(#rows(), 5, "fewer: rows hidden, not rebuilt")
     t.ok(frame():Find("pt_row_16"))
-    done()
   end)
 
   t.test("only during combat", function()
@@ -189,7 +180,6 @@ return function(t)
     H.setCombat(false)
     H.advance(60)
     t.eq(frame():IsVisible(), false)
-    done()
   end)
 
   t.test("settings: the Party page; its hint while open with no party; a reset clears it", function()
@@ -212,7 +202,6 @@ return function(t)
     H.advance(1)
     t.eq(frame(), nil, "closed, no party: no strip at the next poll")
     t.eq(H.saved("party").sort, "health")
-    done()
   end)
 
   -- a member's effects as ShroudGetPartyMemberBuffs gives them (RuneEffects, API 47's FromYou)
@@ -253,7 +242,6 @@ return function(t)
     t.eq(out[1].left, 12, "your own copy's time")
     t.eq(PT().CollectEffects(runes, out, true, {}, false, 1), 1, "capped")
     t.eq(out[1].name, "Bleed")
-    done()
   end)
 
   t.test("effects on the rows: debuffs outlined, watched buffs, a wedge; read in turn; settings", function()
@@ -293,7 +281,6 @@ return function(t)
     t.eq(PT().GetWatch()[1], "regen", "kept")
     t.eq(PT().GetMine(), true)
     t.eq(PT().GetIcons(), 2)
-    done()
   end)
 
   t.test("effects: a full party's reads are spread over the polls", function()
@@ -313,7 +300,6 @@ return function(t)
     H.advance(3)
     t.eq(fx(12), "Poison", "everyone read within a few seconds")
     ShroudGetPartyMemberBuffs = real
-    done()
   end)
 
   -- Its share of the add-on's elements (2,000, the game counting more than the harness) and on-screen text: a full
@@ -342,7 +328,6 @@ return function(t)
       .. "A Long Debuff Name Number 4,A Long Debuff Name Number 5,A Long Debuff Name Number 6")
     t.ok(els <= 420, "at most 420 elements: " .. els)
     t.ok(chars <= 4200, "at most 4,200 characters of text: " .. chars)
-    done()
   end)
 
   t.test("Changes: joins, leaves, scenes (not while quiet), offline only for a friend or guild member", function()
@@ -364,7 +349,6 @@ return function(t)
     t.eq(PT().Changes(prev, {}, 0, false, isFriend)[1], "You're no longer in a party.")
     t.eq(PT().Changes({}, list, 5, false, isFriend)[1], "You're in a party with Ann, Bob, Cy, Dee.")
     t.eq(#PT().Changes(nil, list, 5, false, isFriend), 0, "no baseline: nothing")
-    done()
   end)
 
   t.test("comings and goings in chat, the strip on or off; a scene change of yours tells nothing", function()
@@ -402,7 +386,6 @@ return function(t)
     local before = #H.logs()
     H.setParty(party())
     for i = before + 1, #H.logs() do t.ok(not H.logs()[i]:find("in a party", 1, true), "off: " .. H.logs()[i]) end
-    done()
   end)
 
   t.test("comings and goings: a start in a party tells nothing for those already there", function()
@@ -414,7 +397,6 @@ return function(t)
     local before = #H.logs()
     H.setParty(party())
     for i = before + 1, #H.logs() do t.ok(not H.logs()[i]:find("joined", 1, true), H.logs()[i]) end
-    done()
   end)
 
   t.test("alerts: a member under the health level (once, the bar flashing), a named debuff landing", function()
@@ -452,7 +434,6 @@ return function(t)
     t.eq(PT().GetAlertBelow(), 0)
     H.chat("/tbx party alert 3")
     t.ok(H.logged("from 5 to 90"))
-    done()
   end)
 
   -- Review finding 71: the notices waiting were the last character's; the sources' `seen` starts afresh for the next.
@@ -483,7 +464,6 @@ return function(t)
     H.setParty(p)
     H.advance(1)
     t.ok(H.logged("Dee joined the party."), "Alt's own notices still come")
-    done()
   end)
 
   -- Review finding 72: one member leaving as another joins keeps the count; what was kept for the one gone goes.
@@ -503,7 +483,6 @@ return function(t)
     end
     local kept = PT().CacheNames()
     t.ok(kept <= 4, "cached names " .. kept)
-    done()
   end)
 
   t.test("combat model: the party's damage, healing and damage taken by name; the last hits at a death", function()
@@ -530,7 +509,6 @@ return function(t)
     t.eq(C.DeathText(list[3]), "Wolf 70 (Bite), 1.0 s before; Wolf 60 (Bite), 2.0 s before; Wolf 50 (Bite), 3.0 s"
       .. " before; Wolf 40 (Bite), 4.0 s before; Wolf 30 (Bite), 5.0 s before")
     t.eq(#list[3].hits, 0, "the next death's hits start over")
-    done()
   end)
 
   t.test("Combat Detailed: a Party section, its rows and a death's last hits", function()
@@ -557,7 +535,6 @@ return function(t)
     t.eq(table.concat(shown, ","), "Ann=300 / 40,Tester=100 / 0,Bob=0 / 0")
     local bob = w:Find("cd_party").children[2].children[3].children[1].tooltip
     t.ok(bob:find("90 taken", 1, true) and bob:find("Died once; the last hits: Wolf 90 (Bite)", 1, true), bob)
-    done()
   end)
 
 end
