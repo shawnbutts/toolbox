@@ -825,8 +825,8 @@ local function install_api()
   end
   -- API 59: the planting spots near you. H.S.crops = { { id, planter, slot, x, y, z, stage, key, name, growth,
   -- growthRate, watered, needsWater, nextWaterIn, matureIn, paused }, ... } (as the game's rows); ShroudGetCrops
-  -- gives copies within the radius (default 60, at most 200) of H.S.pos, nearest first. H.S.cropReads counts the
-  -- calls, H.S.cropRadius is the last radius.
+  -- gives copies within the radius (default 60, at most 200) of H.S.pos, nearest first, at most 1,000. H.S.cropReads
+  -- counts the calls, H.S.cropRadius is the last radius.
   ShroudGetCrops = function(radius)
     if radius ~= nil and (type(radius) ~= "number" or radius ~= radius or radius == math.huge) then
       error("ShroudGetCrops: radius must be a number")
@@ -845,8 +845,12 @@ local function install_api()
       end
     end
     table.sort(out, function(a, b) return a.d < b.d end)
-    for i, e in ipairs(out) do out[i] = e.row end
-    return out
+    local list = {}
+    for i, e in ipairs(out) do
+      if i > 1000 then break end                         -- the documented most: the nearest 1,000
+      list[i] = e.row
+    end
+    return list
   end
   -- API 51: the add-on's data files (docs, "Add-on data files"), kept in H.S.dataFiles[name] = { data, time }
   -- across reloads and restarts. Names 1-64 of [A-Za-z0-9_-] and ".json"; 16 files; 1 MB (H.JsonSize); one write a

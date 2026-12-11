@@ -212,13 +212,15 @@ return function(t)
     t.ok(H.logged("^Farm: planted Red Rose Bush %(Brittany Lot%)%.$"), H.lastLog())
     t.eq(#FA().Plants(), 1)
     local r = FA().Plants()[1]
-    t.eq(r.crop, "aaaaaaaaaaaa:1")
+    t.eq(r.spots, "aaaaaaaaaaaa:1")
+    t.eq(r.n, 1)
     t.eq(r.water, "needs")
     t.eq(r.x, 122, "the spot's own place")
     H.advance(Toolbox.Farm.CHECK_EVERY + 1)
     t.eq(FA().NotesCheck(0), nil, "no reminder for the first watering: you're there")
     mine1.needsWater, mine1.watered, mine1.nextWaterIn = false, true, 7 * 3600
     read()
+    r = FA().Plants()[1]
     t.eq(r.water, "watered")
     t.eq(r.due, T0 + 7 * 3600)
     t.eq(r.ripe, T0 + 86400)
@@ -251,50 +253,45 @@ return function(t)
     t.eq(#FA().Plants(), 1, "harvested: gone")
     H.advance(Toolbox.Farm.SAVE_EVERY + 1)
     local saved = H.saved("farm", "account")
-    t.eq(saved and saved.planters and saved.planters.aaaaaaaaaaaa, "POT_Brittany", "the planter saved")
+    t.eq(saved and saved.v, 2)
+    t.eq(saved.planters.POT_Brittany, "aaaaaaaaaaaa 122 42 -56", "the planter saved, with its place")
     H.chat("/tbx farm")
     t.eq(H.S.windows.toolbox_farm:Find("fa_add"):IsVisible(), true, "Add planters near me")
   end)
 
-  t.test("farm: a plant hovered before is taken over; Add planters near me; Forget; a planter picked up",
-    function()
+  t.test("farm: Add planters near me; Forget; a planter picked up", function()
     lot()
-    local plants = FA().Plants()
-    plants[1] = { id = 99, plant = "Red Rose Bush", raw = "POT_Brittany", scene = "Brittany Lot", x = 120, y = 42,
-                  z = -56, stage = "plant", water = "watered", due = T0 + 9000, seen = T0 - 60 }
     local rose = spot("cccccccccccc", 1, 125, { stage = "growing", name = "Red Rose Bush", watered = true,
                                                  nextWaterIn = 3600, growthRate = 1 })
     local carrot = spot("dddddddddddd", 1, 128, { stage = "mature", name = "Carrot", growthRate = 1 })
     local far = spot("eeeeeeeeeeee", 1, 170, { stage = "mature", name = "Onion", growthRate = 1 })
     H.S.crops = { rose, carrot, far }
-    read()
-    t.eq(#plants, 1, "taken over, not a second one")
-    t.eq(plants[1].crop, "cccccccccccc:1")
-    t.eq(plants[1].due, T0 + 3600, "the game's time now")
     H.chat("/tbx farm add")
-    t.ok(H.logged("^Farm: added 1 planter near you%.$"), H.lastLog())
-    t.eq(#plants, 2, "the carrot; the onion 50 m off isn't")
+    t.ok(H.logged("^Farm: added 2 planters near you%.$"), H.lastLog())
+    local plants = function() return FA().Plants() end
+    t.eq(#plants(), 2, "the rose and the carrot; the onion 50 m off isn't")
     H.chat("/tbx farm add")
     t.ok(H.logged("^Farm: no new planter within 10 m of you%.$"), H.lastLog())
     H.chat("/tbx farm forget carrot")
     t.ok(H.logged("^Farm: forgot 1 carrot%.$"), table.concat(H.logs(), " | "))
     read()
-    t.eq(#plants, 1, "its planter given up: it doesn't come back")
+    t.eq(#plants(), 1, "its planter given up: it doesn't come back")
+    t.eq(FA().PlanterCount(), 1)
     H.S.crops = { carrot, far }                       -- the rose's planter picked up, you 5 m from it
     read()
-    t.eq(#plants, 0, "gone while in range")
+    t.eq(#plants(), 0, "gone while in range")
+    t.eq(FA().PlanterCount(), 0)
   end)
 
   t.test("farm: the reading's radius and how often (the load in a busy town)", function()
     local F = Toolbox.Farm
-    local plants = { { raw = "A", x = 30, y = 0, z = 0 }, { raw = "A", x = 10, y = 0, z = 0 },
-                     { raw = "B", x = 55, y = 0, z = 0 }, { raw = "A" } }
-    t.eq(F.CropRadius(plants, "A", 0, 0, 0, false, false, false), F.NEAR, "nothing of yours: near you only")
-    t.eq(F.CropRadius(plants, "A", 0, 0, 0, false, false, true), F.ADD_NEAR, "Add planters near me")
-    t.eq(F.CropRadius(plants, "A", 0, 0, 0, true, true, false), F.CROPS_RADIUS, "a full reading")
-    t.eq(F.CropRadius(plants, "A", 0, 0, 0, true, false, false), 30 + F.CROPS_MARGIN, "the farthest crop here")
-    t.eq(F.CropRadius(plants, "A", -40, 0, 0, true, false, false), F.CROPS_RADIUS, "at most the full radius")
-    t.eq(F.CropRadius({}, "A", 0, 0, 0, true, false, false), F.NEAR, "planters with nothing planted: near you")
+    local planters = { a = { x = 30, y = 0, z = 0 }, b = { x = 10, y = 0, z = 0 }, c = {} }
+    t.eq(F.CropRadius(planters, 0, 0, 0, false, false, false), F.NEAR, "nothing of yours: near you only")
+    t.eq(F.CropRadius(planters, 0, 0, 0, false, false, true), F.ADD_NEAR, "Add planters near me")
+    t.eq(F.CropRadius(planters, 0, 0, 0, true, true, false), F.CROPS_RADIUS, "a full reading")
+    t.eq(F.CropRadius(planters, 0, 0, 0, true, false, false), 30 + F.CROPS_MARGIN, "the farthest planter here")
+    t.eq(F.CropRadius(planters, -40, 0, 0, true, false, false), F.CROPS_RADIUS, "at most the full radius")
+    t.eq(F.CropRadius({ c = {} }, 0, 0, 0, true, false, false), F.CROPS_RADIUS, "places not known: a full reading")
     lot()
     H.S.crops = {}
     H.advance(2 * F.CROPS_EVERY)
@@ -317,6 +314,133 @@ return function(t)
     c.growthRate = 2
     H.advance(F.CROPS_EVERY + F.SAVE_EVERY + 1)
     t.eq(H.saved("farm", "account").plants[1].rate, 2, "a real change of rate is saved")
+  end)
+
+  -- batches (owner, 2026-12-11: bulk planting, watering and harvesting; 10,000+ plants) ------------------------
+
+  local function field(n, base, x0, fields)          -- n spots, 4 a planter, within 4 m of x0
+    local list = {}
+    for i = 1, n do
+      list[i] = spot(string.format("%012x", base + math.floor((i - 1) / 4)), (i - 1) % 4, x0 + (i % 9) - 4, fields)
+    end
+    return list
+  end
+  local function harvest(c)
+    for k in pairs(c) do
+      if k ~= "id" and k ~= "planter" and k ~= "slot" and k ~= "x" and k ~= "y" and k ~= "z" then c[k] = nil end
+    end
+    c.stage = "empty"
+  end
+
+  t.test("farm batches: bulk planting is one batch; watering within a minute stays one, two minutes apart splits",
+    function()
+    lot()
+    local list = field(400, 0xf00000, 120)
+    adopt(list)
+    t.ok(H.logged("^Farm: added 100 planters near you%.$"), H.lastLog())
+    for _, c in ipairs(list) do
+      c.stage, c.name, c.needsWater, c.nextWaterIn, c.matureIn, c.growthRate =
+        "sprout", "Royal Elderberry", true, 0, 86400, 0.1
+    end
+    read()
+    t.ok(H.logged("^Farm: planted 400 Royal Elderberry %(Brittany Lot%)%.$"), H.lastLog())
+    t.eq(#FA().Plants(), 1, "one batch")
+    t.eq(FA().Plants()[1].n, 400)
+    t.eq(FA().PlantCount(), 400)
+    for i, c in ipairs(list) do c.needsWater, c.watered, c.nextWaterIn = false, true, 3600 + (i % 2) * 50 end
+    read()
+    t.eq(#FA().Plants(), 1, "watered 50 s apart: still one")
+    t.eq(FA().Plants()[1].water, "watered")
+    for i, c in ipairs(list) do if i > 300 then c.nextWaterIn = 3600 + 120 end end
+    read()
+    t.eq(#FA().Plants(), 2, "two minutes apart: two batches")
+    local counts = {}
+    for _, b in ipairs(FA().Plants()) do counts[#counts + 1] = b.n end
+    table.sort(counts)
+    t.eq(counts[1] .. "," .. counts[2], "100,300")
+    H.chat("/tbx farm list")
+    t.ok(H.logged("^  Royal Elderberry x400: water in 1h 0m"), H.lastLog())
+    H.S.clock = T0 + 3600 - 60                           -- the reminder counts the plants, both batches of the kind
+    for _, c in ipairs(list) do c.nextWaterIn = c.nextWaterIn - (3600 - 60) end
+    H.advance(FA().CHECK_EVERY + 1)
+    local n = FA().NotesCheck(0)
+    t.ok(n and n.text:find(": 400 Royal Elderberry %(Brittany Lot%)%.$"), n and n.text)
+    H.advance(FA().SAVE_EVERY + 1)
+    local saved = H.saved("farm", "account")
+    t.ok(Toolbox.SavedSize(saved) < 6000, "400 plants and 100 planters: " .. Toolbox.SavedSize(saved) .. " bytes")
+    for _, c in ipairs(list) do harvest(c) end            -- bulk harvest
+    read()
+    t.eq(#FA().Plants(), 0, "harvested: gone")
+    t.eq(FA().PlanterCount(), 100, "the planters stay yours")
+  end)
+
+  t.test("farm batches: plants out of reach are kept; a busy reading cut at 1,000 spots drops nothing", function()
+    lot()
+    adopt({ growing("aaaaaaaaaaaa", 0, 121, "Carrot", { watered = true, nextWaterIn = 3600 }) })
+    H.S.crops = { H.S.crops[1], growing("bbbbbbbbbbbb", 0, 201, "Garlic", { watered = true, nextWaterIn = 7200 }) }
+    H.S.pos = { 200, 42, -56 }
+    H.advance(1)                                         -- (the game's per-frame position)
+    H.chat("/tbx farm add")
+    t.eq(#FA().Plants(), 2)
+    H.advance(FA().CROPS_FULL_EVERY + 1)
+    t.eq(#FA().Plants(), 2, "the carrot 80 m off: not read, kept")
+    -- your planter 20 m off behind 1,000 of a neighbor's spots closer to you
+    local busy = field(1000, 0xe00000, 200, { stage = "growing", name = "Wheat", growthRate = 1 })
+    for _, c in ipairs(busy) do c.z = -56 + 1 end
+    local garlic = H.S.crops[2]
+    garlic.x = 220
+    H.S.crops = busy
+    H.S.crops[#H.S.crops + 1] = garlic
+    H.advance(FA().CROPS_FULL_EVERY + 1)
+    t.eq(#FA().Plants(), 2, "not listed (the 1,000 nearest were the neighbor's): kept")
+  end)
+
+  t.test("farm batches: 2.0.0's records (one a plant) are grouped at the first start", function()
+    lot()
+    local function rec(id, crop, due) return { id = id, plant = "Carrot", raw = "POT_Brittany", scene = "Brittany Lot",
+      x = 121, y = 42, z = -56, stage = "plant", water = "watered", due = due, rate = 1, seen = T0, crop = crop,
+      by = "shawn" } end
+    local v1 = { v = 1, on = true, lead = 15, nextId = 5, hud = true,
+      plants = { rec(1, "aaaaaaaaaaaa:1", T0 + 3600), rec(2, "aaaaaaaaaaaa:2", T0 + 3630),
+                 rec(3, "bbbbbbbbbbbb:0", T0 + 7200),
+                 { id = 4, plant = "Onion", raw = "POT_Brittany", scene = "Brittany Lot", stage = "plant" } },
+      planters = { aaaaaaaaaaaa = "POT_Brittany", bbbbbbbbbbbb = "POT_Brittany" } }
+    Toolbox.SetSavedVar("farm", Toolbox.ForSaving(v1), "account")
+    H.reload()
+    t.eq(FA().PlantCount(), 3, "the hovered onion (no spot) left out")
+    t.eq(#FA().Plants(), 2, "the two carrots watered 30 s apart: one batch")
+    t.eq(FA().PlanterCount(), 2)
+    t.eq(FA().GetLead(), 15, "settings kept")
+    t.ok(FA().GetHud())
+    local saved = H.saved("farm", "account")
+    t.eq(saved.v, 2, "saved in the new form at once")
+    t.eq(saved.planters.POT_Brittany, "aaaaaaaaaaaa 121 42 -56;bbbbbbbbbbbb 121 42 -56")
+    H.S.crops = { growing("aaaaaaaaaaaa", 1, 121, "Carrot", { watered = true, nextWaterIn = 3600 }),
+                  growing("aaaaaaaaaaaa", 2, 121, "Carrot", { watered = true, nextWaterIn = 3630 }),
+                  growing("bbbbbbbbbbbb", 0, 121, "Carrot", { watered = true, nextWaterIn = 7200 }) }
+    read()
+    t.eq(FA().PlantCount(), 3, "followed on by the game's reading")
+  end)
+
+  t.test("farm batches: 10,000 plants on 2,500 planters in ten places fit the account file", function()
+    lot()
+    for place = 1, 10 do
+      H.S.scene, H.S.sceneRaw = "Lot " .. place, "POT_Lot_Number_" .. place
+      H.callback("ShroudOnSceneLoaded", H.S.scene)
+      H.S.crops = field(1000, place * 0x10000, 120, { stage = "growing", name = "Royal Elderberry", growthRate = 0.1,
+        watered = true, nextWaterIn = 3600 * place, matureIn = 86400 })
+      H.chat("/tbx farm add")
+      H.advance(1)
+    end
+    t.eq(FA().PlantCount(), 10000)
+    t.eq(FA().PlanterCount(), 2500)
+    t.eq(#FA().Plants(), 10, "a batch a place")
+    H.advance(FA().SAVE_EVERY + 1)
+    local size = Toolbox.SavedSize(H.saved("farm", "account"))
+    if os.getenv("STRESS_PRINT") then print("farm: 10,000 plants, 2,500 planters: " .. size .. " bytes") end
+    t.ok(size < 85000, size .. " bytes")                -- (81,643 on 2026-12-11)
+    H.chat("/tbx farm list")
+    t.ok(H.logged("^  Royal Elderberry x1000: water in"), H.lastLog())
   end)
 
   t.test("farm HUD: lines (pure), the most urgent first across places, with the place's name", function()

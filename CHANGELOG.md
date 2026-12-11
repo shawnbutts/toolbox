@@ -7,6 +7,18 @@ ones included).
 
 ## [Unreleased]
 
+### Changed
+
+- The farm tracker handles large farms: plants of one kind in one place that were planted and watered within a minute
+  of each other (bulk planting and watering) are kept together, so thousands of plants across your lots and towns
+  take little room. It follows up to 3,000 planters (60 before), and the 150-plant limit is gone. Bulk planting says
+  "Farm: planted 400 Royal Elderberry" once. Your plants from 2.0.0 are carried over.
+
+### Fixed
+
+- The farm tracker past 150 plants: plants were dropped and noted again every few seconds, so their reminders could be
+  missed.
+
 ## [2.0.0] - 2026-12-10
 
 ### Added

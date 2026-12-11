@@ -260,7 +260,17 @@ into one if a new file is ever needed).
   with where you stood, and on API 51 writes them to farm-probe.json; harness `H.S.underMouse = { kind, name, text,
   id }`, `H.S.inventory` (`ShroudGetInventoryItems`' rows).
   And the farm tracker (owner, 2026-12-01, for 1.13.0; header comment above `FA.KEY`): ACCOUNT-wide plants (saved var
-  `farm`), read by `FA.Watch` (its own `toolbox_farm` periodic, only in a scene with plants or a player town /
+  `farm`) kept as BATCHES (owner, 2026-12-11: large farmers have 10,000+ plants; the game has bulk planting, watering
+  and harvesting): one record for the plants of a kind in a scene, same stage and water state, whose watering and
+  ripe times are within `FA.BATCH_SECONDS` (60, owner) of the batch's first, its spots packed as text (`FA.PackSpots`,
+  "planter:0,2-5;..."; saved by the planter's place in the scene's list, `FB.renameSpots`), its times the soonest;
+  while in a scene its batches are unpacked one entry a spot (`faCur`, memory only), a reading updates them and only
+  the kinds that changed are grouped again (`FB.regroup`); planters `{ [scene] = { [planter] = { x, y, z } } }`, at
+  most `FA.PLANTERS_MAX` (3,000), saved packed a scene at a time; one not listed well inside the reading's reach is
+  gone (the reach is the last listed spot's when the game cut the list at `FA.CROPS_LISTED`, 1,000). 2.0.0's v = 1
+  (a record a plant, at most 150: past it they churned) is grouped at the first start (`FB.convert`). Measured:
+  10,000 plants on 2,500 planters in ten places, 81,643 bytes (test_farm); a reading of 1,000 of your spots about
+  1 ms in the harness, no garbage (`faPrev` stamped in place). Read by `FA.Watch` (its own `toolbox_farm` periodic, only in a scene with plants or a player town /
   basement: `faWatching` reads `ShroudGetSceneInfo` itself, not `OV.SceneKind`, whose once-a-scene cache a too-early
   read would fix; the hovering, seed watch and relog matching of the first builds went with API 65 the minimum,
   owner 2026-12-09), the "farm" notification source
@@ -871,7 +881,7 @@ owner 2026-10-19, a player's request), x, y }` (a saved place "left", from beta 
 | `notify` | `{ v = 1, compact = bool (the window), font = 9..32 (the window; unset: the theme's), sources = { [key] = { on = bool, seen = last value delivered, via = "window"/"hud"/"chat"/"banner" (API 60), sound = bool, soundKey = one of N.SOUNDS (default "notify") } } }`; durability's `seen` is `{ [item key] = "low"/"broken" }`, events' `{ [occurrence] = start (UTC seconds, as text) }`; friends / guild don't keep `seen`; the older `guild_motd` `{ show, seen }` is read once to take over |
 | `notify_hud` | `{ shade = 0..90 (% black behind the HUD strip; default T.SHADE_DEFAULT, 60, every strip alike), hideAfter = seconds (0 never, 5..60), font = 9..32, spacing = 0..12 (each unset: the XP windows'), x, y }` |
 | `notify_history` | `{ v = 1, list = { { when = "HH:MM", title, text } } }`, newest first, at most 20 (which are new, `fresh`, is kept in memory only) |
-| `farm` (ACCOUNT scope) | `{ v = 1, on = bool (default true), lead = minutes (`FA.LEADS`, default 5), x, y (the Farm window), hud = bool (the Farm HUD, default off), hx, hy (its place), shade = 0..90, nextId, plants = { { id, plant, raw, scene, x, y, z (where you stood), planted = clock or nil, found = true (first seen by hovering), stage = "sprout"/"plant"/"mature", stageText, water = "needs"/"watered"/nil, due = clock of the next watering or nil, rate, seen = clock, by = character, told = the due last told, toldReady, crop = the spot's id (API 59), ripe = clock when grown, paused } }, planters = { [planter id] = scene id } (API 59, at most `FA.PLANTERS_MAX`) }`, at most `FA.MAX` (150) plants; kept by a reset (data, not a setting) |
+| `farm` (ACCOUNT scope) | `{ v = 2, on = bool (default true), lead = minutes (`FA.LEADS`, default 5), x, y (the Farm window), hud = bool (the Farm HUD, default off), hx, hy (its place), shade = 0..90, nextId, plants = BATCHES { { id, plant, raw, scene, x, y, z (one of its spots), n = plants, spots = "3:0-3;7:1" (planters by their place in that scene's list), stage = "sprout"/"plant"/"mature", water = "needs"/"watered"/nil, due = the soonest watering or nil, ripe = the soonest grown or nil, rate, paused, told = the due last told, toldReady } }, planters = { [scene id] = "planter x y z;..." (sorted by id; at most `FA.PLANTERS_MAX` in all) } }`; v = 1 (2.0.0: a record a plant, `crop` = its spot, planters = { [planter] = scene }) is converted at start; kept by a reset (data, not a setting) |
 | `prices` (ACCOUNT scope) | `{ v = 1, items = { [lower item name] = { avg = n or false (no sales), sold, last, day, at, game = true (the item card's price, API 63), quest = true (a quest item, API 52's `isQuest` on `ShroudOnItemsGained`: never looked up, kept by a refresh, cleared by a gain saying false) } } }`, at most `P.MAX_KEEP` (600, about 70 KB; 2,000 before 1.8.0, cut at start by `P.KeepSize`) |
 | `welcomed` (ACCOUNT scope) | set after the first-run welcome |
 | `version_seen` (ACCOUNT scope) | the last `T.version` started on this install: another one opens the version window once (`T.WhatsNew`, after the welcome's delay; a new install only notes it; absent = 1.7.0 or before) |

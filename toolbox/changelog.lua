@@ -5,6 +5,10 @@
 
 Toolbox.CHANGELOG = {
   { "version", "Unreleased" },
+  { "section", "Changed" },
+  { "item", "The farm tracker handles large farms: plants of one kind in one place that were planted and watered within a minute of each other (bulk planting and watering) are kept together, so thousands of plants across your lots and towns take little room. It follows up to 3,000 planters (60 before), and the 150-plant limit is gone. Bulk planting says \"Farm: planted 400 Royal Elderberry\" once. Your plants from 2.0.0 are carried over." },
+  { "section", "Fixed" },
+  { "item", "The farm tracker past 150 plants: plants were dropped and noted again every few seconds, so their reminders could be missed." },
   { "version", "2.0.0 - 2026-12-10" },
   { "section", "Added" },
   { "item", "The farm tracker: Toolbox keeps track of your crops, from the game's own list of the crops near you (in any client language). It follows a planter once you plant in it or water one of its plants, or every planter close to you with the Farm window's Add planters near me. The Farm window (the menu's new sprout button, or Settings, Crafting) lists your plants by place, the most urgent first, with when each needs water or will be ready, a Compass button for each place and Forget for plants that aren't yours. A Farm notification says when plants need water (when it's due or up to 30 minutes before: Settings, Crafting, Remind me), when one is ready to harvest, and as you log in what came due while you were away. The Farm HUD (Settings, Crafting) is a small strip that shows only while something needs water, is ready or comes due: the next five jobs across all your places, the most urgent first. Your crops are shared by every character on this computer. /toolbox farm." },

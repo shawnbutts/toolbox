@@ -115,7 +115,9 @@ D.SECTIONS = {
     "The Farm window (the menu's sprout button, or the button under Settings, Crafting) lists your plants by "
       .. "place, the most urgent first: need water, ready, or water in 2h 10m. Compass points your compass at a "
       .. "place's plants (in that scene); Forget (click twice) drops plants you dug up or don't tend. A plant "
-      .. "you harvest goes when its spot is empty.",
+      .. "you harvest goes when its spot is empty. Large farms are fine: plants of one kind planted and watered "
+      .. "within a minute of each other are kept together, so bulk planting and watering keep thousands of "
+      .. "plants small (up to 3,000 planters).",
     "The Farm notification (Notifications page; on the notification HUD with a ping at first) says when "
       .. "plants need water (Settings, Crafting, Remind me: when it's due, or 5, 15 or 30 minutes before), when "
       .. "one is ready to harvest, and as you log in what came due while you were away. Your crops are shared "

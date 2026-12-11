@@ -3423,27 +3423,33 @@ function FA.IsProbing() return probe ~= nil end
 
 -- ---------------------------------------------------------------------------
 -- The farm tracker (owner, 2026-12-01, for 1.13.0; FUTURE.md: what the probe found, and the decisions): your crops,
--- ACCOUNT-wide (any character tends the same lot), saved var "farm" (account scope): { v = 1, on = bool (default
--- true), lead = minutes (FA.LEADS; default 5), x, y (the window), nextId, plants = { { id, plant, raw, scene, x, y, z,
--- planted = clock or nil, found = true (first seen growing), stage = "sprout"/"plant"/"mature", water =
--- "needs"/"watered" or nil, due = clock (the next watering) or nil, rate = n or nil, seen = clock, by = character,
--- told = the due last told, toldReady = bool, crop = the spot's id, ripe = clock when grown, paused } }, planters = {
--- [planter id] = scene id } }. Clock = T.Clock() (os.time): no clock, no tracker.
+-- ACCOUNT-wide (any character tends the same lot), saved var "farm" (account scope): { v = 2, on = bool (default
+-- true), lead = minutes (FA.LEADS; default 5), x, y (the window), hud, hx, hy, shade (the Farm HUD), nextId, plants =
+-- BATCHES { { id, plant, raw, scene, x, y, z (one of its spots), n = plants, spots = "planter:0,2-5;planter:1",
+-- stage = "sprout"/"plant"/"mature", water = "needs"/"watered" or nil, due = clock (the soonest watering) or nil,
+-- ripe = clock (the soonest grown) or nil, rate, paused, told = the due last told, toldReady } }, planters = {
+-- [scene id] = "planter x y z;..." } }. Clock = T.Clock() (os.time): no clock, no tracker.
+-- Batches (owner, 2026-12-11: large farmers have 10,000+ plants across lots and towns; bulk planting, watering and
+-- harvesting): the plants of one kind in one scene, in the same stage and water state, whose watering and ripe times
+-- are within FA.BATCH_SECONDS of the batch's first are one record, holding their spots packed as text. A batch shows
+-- its soonest times (a reminder is never late). 1.13.0 / 2.0.0 kept one record a plant (`crop` = the spot), at most
+-- 150: v = 1 is grouped at the first start (FA.Init). While you're in a scene its batches are unpacked into one entry a
+-- spot (`faCur`, memory only), readings update the entries, and the kinds that changed are grouped again (FB.regroup).
 -- How it learns (API 59, owner 2026-12-07): the game lists the planting spots near you (ShroudGetCrops: an id the same
 -- every session, the stage, needs water, seconds to the next watering and to ripe, in every language): FA.ReadCrops
 -- every FA.CROPS_EVERY s (the periodic's own period) while in a scene with your planters or a player town / basement,
--- out to your farthest crop there (FA.CropRadius), the full FA.CROPS_RADIUS every FA.CROPS_FULL_EVERY s. It lists
+-- out to your farthest planter there (FA.CropRadius), the full FA.CROPS_RADIUS every FA.CROPS_FULL_EVERY s. It lists
 -- EVERY planter in range, a neighbor's too, with no owner, so a planter is yours (at most FA.PLANTERS_MAX) once you
 -- plant in or water one of its spots within FA.NEAR m (two readings apart: a spot first seen is no change), or Add
--- planters near me (FA.AddNear, FA.ADD_NEAR m). A record follows its spot (`crop`); a spot read empty, or gone while in
--- range, drops it; Forget gives up the planters too. A record without a spot (hovered by the development builds
--- before API 59) is taken over by a spot of its kind in its scene (FA.MIGRATE_NEAR m from where you stood).
+-- planters near me (FA.AddNear, FA.ADD_NEAR m). A spot read empty, or a planter of yours not listed while well in
+-- range (it was picked up), drops its plants; Forget gives up the planters too.
 -- Telling: the "farm" notification source (docs.lua): water due (FA lead minutes early), ready to harvest, and once a
 -- session what came due while away; the Farm window (FA.Open). Not saved per change: FA.SAVE_EVERY s, and
 -- T.SavePrefs.
 -- ---------------------------------------------------------------------------
 FA.KEY = "farm"
-FA.MAX = 150                    -- plants kept (the account file's room: about 150 bytes each)
+FA.FORMAT = 2                   -- the saved form: 2 = batches (2.1.0); 1 = a record a plant (2.0.0)
+FA.BATCH_SECONDS = 60           -- plants whose watering and ripe times are this close share a batch (owner)
 FA.SAVE_EVERY = 10
 FA.CHECK_EVERY = 5              -- seconds between due checks
 FA.LEADS = { { 0, "When it's due" }, { 5, "5 minutes before" }, { 15, "15 minutes before" },
@@ -3454,19 +3460,27 @@ FA.CONFIRM = 5
 FA.STAGES = { sprout = "sprout", plant = "growing", mature = "ready" }
 FA.CROPS_EVERY = 5              -- seconds between crop readings
 FA.CROPS_RADIUS = 60            -- metres of the full reading where you have planters (the game's default)
-FA.CROPS_FULL_EVERY = 60        -- seconds between full readings; between them only out to your farthest crop
-FA.CROPS_MARGIN = 15            -- metres read past your farthest crop (FA.MIGRATE_NEAR: a hovered one taken over)
+FA.CROPS_FULL_EVERY = 60        -- seconds between full readings; between them only out to your farthest planter
+FA.CROPS_MARGIN = 15            -- metres read past your farthest planter
+FA.CROPS_LISTED = 1000          -- the most spots one reading lists (nearest first): past it, the reach is the last's
+FA.GONE_INSIDE = 5              -- metres inside the reach: a planter of yours not listed there was picked up
 FA.NEAR = 8                     -- metres: a spot you plant in or water this close is yours
 FA.ADD_NEAR = 10                -- metres: Add planters near me
-FA.MIGRATE_NEAR = 15            -- metres from where you stood hovering: a plant of before taken over by a spot
-FA.PLANTERS_MAX = 60
+FA.PLANTERS_MAX = 3000          -- planters followed, every scene together (about 30 bytes each saved)
+FA.MOVED = 2                    -- metres a planter's kept place may be off before it is saved again
 FA.RATE_SLACK = 0.01            -- a growth rate this share off the one kept is the same (no save for a wobble)
 FA.CROP_STAGES = { sprout = "sprout", growing = "plant", mature = "mature" }
-local faPrefs = { on = true, lead = 5, plants = {}, nextId = 1, planters = {} }
+local FB = {}                   -- the batches' helpers (one local: the file's 200)
+local function faFresh() return { on = true, lead = 5, plants = {}, nextId = 1, planters = {} } end
+local faPrefs = faFresh()       -- planters in memory: { [scene id] = { [planter] = { x, y, z } or {} } }
+local faPlanterCount = 0
+local faPacked = {}             -- scene id -> its planters packed as saved (remade when they change)
+local faCur = { raw = nil, entries = nil }   -- the scene being read: its batches unpacked, spot id -> entry
+local faFullWarned = false      -- FA.PLANTERS_MAX told once a session
 local faDirty, faSavedAt, faCheckedAt = false, -math.huge, -math.huge
 local faNotes = { n = 0, list = {} }    -- the notification queue (transient)
 local faSummed = nil            -- the character the login summary was told for
-local faPrev = { raw = nil, spots = {} }  -- the last crop reading's spots near you: id -> { at, planted, watered }
+local faPrev = { raw = nil, spots = {}, listed = {} }  -- the last reading's spots near you: id -> { at, planted, ... }
 local faCropsAt = -math.huge
 local faFullAt = -math.huge     -- the last full (FA.CROPS_RADIUS) reading
 local faFullRaw = nil           -- ... and its scene (a new scene starts with one)
@@ -3475,20 +3489,13 @@ local faAddNear = false         -- Add planters near me asked: the next reading 
 local function faClock() return T.Clock() end
 function FA.Has() return faClock() ~= nil end
 function FA.GetOn() return faPrefs.on ~= false end
-function FA.Plants() return faPrefs.plants end
-
-local function faById(id)
-  for i, r in ipairs(faPrefs.plants) do
-    if r.id == id then return r, i end
-  end
-  return nil
+function FA.Plants() return faPrefs.plants end   -- the batches
+function FA.PlantCount()
+  local n = 0
+  for _, b in ipairs(faPrefs.plants) do n = n + (b.n or 1) end
+  return n
 end
-
-local function faHere()
-  local x, y, z = ShroudPlayerX, ShroudPlayerY, ShroudPlayerZ
-  if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then return nil end
-  return math.floor(x + 0.5), math.floor(y + 0.5), math.floor(z + 0.5)
-end
+function FA.PlanterCount() return faPlanterCount end
 
 local function faScene()
   local okR, raw = pcall(T.SceneRaw)
@@ -3496,52 +3503,280 @@ local function faScene()
   return (okR and type(raw) == "string") and raw or "", (okS and type(scene) == "string") and scene or ""
 end
 
-local function faNew(plant, now)
-  if #faPrefs.plants >= FA.MAX then                      -- full: the one seen longest ago makes room
-    local old, at = nil, nil
-    for i, r in ipairs(faPrefs.plants) do
-      if not old or (r.seen or 0) < (old.seen or 0) then old, at = r, i end
+-- ---------------------------------------------------------------------------
+-- Batches: spots packed as text, entries, grouping
+-- ---------------------------------------------------------------------------
+
+-- "planter:0,2-5;planter2:1" from entries (each with planter, slot). Pure.
+function FB.slotSort(a, b) return a < b end
+function FA.PackSpots(list)
+  local by, order = {}, {}
+  for _, e in ipairs(list) do
+    local s = by[e.planter]
+    if not s then
+      s = {}
+      by[e.planter], order[#order + 1] = s, e.planter
     end
-    if at then table.remove(faPrefs.plants, at) end
+    s[#s + 1] = e.slot
   end
-  local raw, scene = faScene()
-  local x, y, z = faHere()
-  local r = { id = faPrefs.nextId, plant = plant, raw = raw, scene = scene, x = x, y = y, z = z, seen = now,
-              stage = "sprout", by = T.PlayerName() }
-  faPrefs.nextId = faPrefs.nextId + 1
-  faPrefs.plants[#faPrefs.plants + 1] = r
-  faDirty = true
-  return r
+  table.sort(order)
+  local parts = {}
+  for _, planter in ipairs(order) do
+    local slots = by[planter]
+    table.sort(slots, FB.slotSort)
+    local ranges, i = {}, 1
+    while i <= #slots do
+      local j = i
+      while j < #slots and slots[j + 1] == slots[j] + 1 do j = j + 1 end
+      ranges[#ranges + 1] = (j > i) and (slots[i] .. "-" .. slots[j]) or tostring(slots[i])
+      i = j + 1
+    end
+    parts[#parts + 1] = planter .. ":" .. table.concat(ranges, ",")
+  end
+  return table.concat(parts, ";")
 end
 
-local function faForgetRecord(id)
-  local _, i = faById(id)
-  if not i then return false end
-  table.remove(faPrefs.plants, i)
+-- Calls fn(planter, slot) for each spot of a packed text. Pure.
+function FA.EachSpot(packed, fn)
+  if type(packed) ~= "string" then return end
+  for part in packed:gmatch("[^;]+") do
+    local colon = part:find(":", 1, true)
+    if colon and colon > 1 then
+      local planter = part:sub(1, colon - 1)
+      for run in part:sub(colon + 1):gmatch("[^,]+") do
+        local dash = run:find("-", 1, true)
+        local a = tonumber(dash and run:sub(1, dash - 1) or run)
+        local b = dash and tonumber(run:sub(dash + 1)) or a
+        if a and b and b >= a and b - a < 10000 then
+          for slot = math.floor(a), math.floor(b) do fn(planter, slot) end
+        end
+      end
+    end
+  end
+end
+
+-- The grouping key: plants that may share a batch.
+function FB.key(plant, stage, water, paused, rate)
+  return tostring(plant):lower() .. "|" .. tostring(stage) .. "|" .. (water or "") .. "|" .. (paused and "p" or "")
+    .. "|" .. (rate and string.format("%.2f", rate) or "")
+end
+function FB.keyOf(r) return FB.key(r.plant, r.stage, r.water, r.paused, r.rate) end
+
+function FB.near(a, b)
+  if a == nil or b == nil then return a == b end
+  return math.abs(a - b) <= FA.BATCH_SECONDS
+end
+-- Told for its watering: the due told is this one's (the times shift by a second or so a reading).
+local function faToldNear(r) return r.told ~= nil and r.due ~= nil and FB.near(r.told, r.due) end
+FA.ToldFor = faToldNear
+
+-- A scene's batches unpacked: spot id -> { id, planter, slot, plant, stage, water, due, ripe, rate, paused, told,
+-- toldReady, x, y, z, b = its batch }.
+function FB.expand(raw)
+  local entries = {}
+  for _, b in ipairs(faPrefs.plants) do
+    if b.raw == raw then
+      FA.EachSpot(b.spots, function(planter, slot)
+        local id = planter .. ":" .. slot
+        entries[id] = { id = id, planter = planter, slot = slot, plant = b.plant, stage = b.stage, water = b.water,
+                        due = b.due, ripe = b.ripe, rate = b.rate, paused = b.paused, told = b.told,
+                        toldReady = b.toldReady, x = b.x, y = b.y, z = b.z, b = b }
+      end)
+    end
+  end
+  return entries
+end
+
+function FB.entries(raw)
+  if faCur.raw ~= raw or not faCur.entries then faCur = { raw = raw, entries = FB.expand(raw) } end
+  return faCur.entries
+end
+
+function FB.timeOrder(field)
+  return function(a, b)
+    local x, y = a[field] or -1, b[field] or -1
+    if x ~= y then return x < y end
+    return a.id < b.id
+  end
+end
+FB.byDue, FB.byRipe = FB.timeOrder("due"), FB.timeOrder("ripe")
+
+-- Runs of a sorted list whose `field` is within FA.BATCH_SECONDS of the run's first. Pure.
+function FB.runs(list, field)
+  local out, cur = {}, nil
+  for _, e in ipairs(list) do
+    if not cur or not FB.near(e[field], cur[1][field]) then
+      cur = {}
+      out[#out + 1] = cur
+    end
+    cur[#cur + 1] = e
+  end
+  return out
+end
+
+function FB.batchOf(list, raw, scene)
+  local first = list[1]
+  local b = { id = faPrefs.nextId, plant = first.plant, raw = raw, scene = scene, x = first.x, y = first.y,
+              z = first.z, n = #list, spots = FA.PackSpots(list), stage = first.stage, water = first.water,
+              rate = first.rate, paused = first.paused }
+  faPrefs.nextId = faPrefs.nextId + 1
+  local told, ready = true, true
+  for _, e in ipairs(list) do
+    if e.due and (b.due == nil or e.due < b.due) then b.due = e.due end
+    if e.ripe and (b.ripe == nil or e.ripe < b.ripe) then b.ripe = e.ripe end
+    if not faToldNear(e) then told = false end
+    if not e.toldReady then ready = false end
+  end
+  if told and b.due then b.told = b.due end
+  if ready and b.stage == "mature" then b.toldReady = true end
+  for _, e in ipairs(list) do e.b = b end
+  return b
+end
+
+-- Groups again the entries of scene `raw` whose key is in `keys` (the kinds that changed): their old batches go, new
+-- ones come. A batch's told marks (DueGroups, the summary) reach its entries first.
+function FB.regroup(raw, scene, entries, keys)
+  local kept = {}
+  for _, b in ipairs(faPrefs.plants) do
+    if b.raw ~= raw or not keys[FB.keyOf(b)] then
+      kept[#kept + 1] = b
+    elseif scene == "" then
+      scene = b.scene or ""
+    end
+  end
+  local byKey, order = {}, {}
+  for _, e in pairs(entries) do
+    local k = FB.keyOf(e)
+    if keys[k] then
+      local b = e.b
+      if b then
+        if b.told and (e.told == nil or b.told > e.told) then e.told = b.told end
+        if b.toldReady and e.stage == "mature" then e.toldReady = true end
+      end
+      local list = byKey[k]
+      if not list then
+        list = {}
+        byKey[k], order[#order + 1] = list, k
+      end
+      list[#list + 1] = e
+    end
+  end
+  table.sort(order)
+  for _, k in ipairs(order) do
+    local list = byKey[k]
+    table.sort(list, FB.byDue)
+    for _, run in ipairs(FB.runs(list, "due")) do
+      table.sort(run, FB.byRipe)
+      for _, batch in ipairs(FB.runs(run, "ripe")) do kept[#kept + 1] = FB.batchOf(batch, raw, scene) end
+    end
+  end
+  faPrefs.plants = kept
   faDirty = true
-  return true
+end
+
+-- Every kind in a scene grouped again (a conversion, Forget).
+function FB.regroupAll(raw, scene, entries)
+  local keys = {}
+  for _, b in ipairs(faPrefs.plants) do if b.raw == raw then keys[FB.keyOf(b)] = true end end
+  for _, e in pairs(entries) do keys[FB.keyOf(e)] = true end
+  FB.regroup(raw, scene, entries, keys)
+end
+
+-- ---------------------------------------------------------------------------
+-- Planters: { [scene id] = { [planter] = { x, y, z } } }, saved packed a scene at a time: "planter x y z;...", sorted.
+-- A saved batch names a planter by its place in that list ("3:0-3"), not its 12-character id (10,000 plants on 2,500
+-- planters: 105 KB with the ids twice).
+-- ---------------------------------------------------------------------------
+-- { text, index = { [planter] = "n" } }
+function FB.packPlanters(list)
+  local ids = {}
+  for planter in pairs(list) do ids[#ids + 1] = planter end
+  table.sort(ids)
+  local parts, index = {}, {}
+  for i, planter in ipairs(ids) do
+    local p = list[planter]
+    parts[i] = (p.x and (planter .. " " .. p.x .. " " .. p.y .. " " .. p.z)) or planter
+    index[planter] = tostring(i)
+  end
+  return { text = table.concat(parts, ";"), index = index }
+end
+
+-- The planters, how many, and { ["n"] = planter } (their places in the text).
+function FB.unpackPlanters(text)
+  local list, n, byIndex = {}, 0, {}
+  if type(text) ~= "string" then return list, n, byIndex end
+  for part in text:gmatch("[^;]+") do
+    local w = {}
+    for word in part:gmatch("%S+") do w[#w + 1] = word end
+    if w[1] then
+      local x, y, z = tonumber(w[2]), tonumber(w[3]), tonumber(w[4])
+      list[w[1]] = (x and y and z) and { x = x, y = y, z = z } or {}
+      n = n + 1
+      byIndex[tostring(n)] = w[1]
+    end
+  end
+  return list, n, byIndex
+end
+
+-- A packed spots text with each part's planter renamed through `map` (planter -> index, or back); a part whose
+-- planter isn't in it is left out. Pure.
+function FB.renameSpots(text, map)
+  local parts = {}
+  for part in tostring(text):gmatch("[^;]+") do
+    local colon = part:find(":", 1, true)
+    local to = colon and map[part:sub(1, colon - 1)]
+    if to then parts[#parts + 1] = to .. part:sub(colon) end
+  end
+  return table.concat(parts, ";")
+end
+
+function FB.plantersChanged(raw)
+  faPacked[raw] = nil
+  faDirty = true
 end
 
 local function faSave()
   faDirty, faSavedAt = false, T.Now()
-  return T.SetSavedVar(FA.KEY, T.ForSaving(faPrefs), "account")
+  local out = {}
+  for k, v in pairs(faPrefs) do out[k] = v end
+  out.v = FA.FORMAT
+  out.planters, out.plants = {}, {}
+  for raw, list in pairs(faPrefs.planters) do
+    if next(list) then
+      faPacked[raw] = faPacked[raw] or FB.packPlanters(list)
+      out.planters[raw] = faPacked[raw].text
+    end
+  end
+  for i, b in ipairs(faPrefs.plants) do
+    local packed = faPacked[b.raw]
+    if packed and (b.savedFor ~= packed or b.savedOf ~= b.spots) then   -- (kept until the planters change)
+      b.savedFor, b.savedOf, b.saved = packed, b.spots, FB.renameSpots(b.spots, packed.index)
+    end
+    local copy = {}
+    for k, v in pairs(b) do
+      if k ~= "savedFor" and k ~= "savedOf" and k ~= "saved" then copy[k] = v end
+    end
+    copy.spots = packed and b.saved or ""
+    out.plants[i] = copy
+  end
+  return T.SetSavedVar(FA.KEY, T.ForSaving(out), "account")
 end
 function FA.SaveNow() if faDirty then faSave() end end
 
--- Where to read the crops: a scene with your plants, or a player town or basement (a lot, a home), read from the
+-- Where to read the crops: a scene with your planters, or a player town or basement (a lot, a home), read from the
 -- scene's info at most every FA.TOWN_EVERY s (its own reading: the auto map's is kept once a scene).
 FA.TOWN_EVERY = 10
 local faTown = { raw = nil, at = -math.huge, yes = false }
+local function faPlantersIn(raw)
+  local list = faPrefs.planters[raw]
+  return list ~= nil and next(list) ~= nil
+end
+
 local function faWatching()
   if not (FA.GetOn() and FA.Has()) then return false end
   local raw = faScene()
   if raw == "" then return false end
-  for _, r in ipairs(faPrefs.plants) do
-    if r.raw == raw then return true end
-  end
-  for _, praw in pairs(faPrefs.planters) do
-    if praw == raw then return true end
-  end
+  if faPlantersIn(raw) then return true end
   local now = T.Now()
   if faTown.raw ~= raw or now - faTown.at >= FA.TOWN_EVERY then
     local ok, info = pcall(ShroudGetSceneInfo)
@@ -3565,24 +3800,24 @@ local function faDist(ax, ay, az, bx, by, bz)
   return math.sqrt(dx * dx + dy * dy + dz * dz)
 end
 
--- Yours in this scene: a planter, or a plant hovered before (to be taken over). Else only FA.NEAR m is read.
-local function faPlantersIn(raw)
-  for _, praw in pairs(faPrefs.planters) do
-    if praw == raw then return true end
-  end
-  for _, r in ipairs(faPrefs.plants) do
-    if r.raw == raw then return true end
-  end
-  return false
-end
-
 local function faAdopt(planter, raw)
-  if faPrefs.planters[planter] then return false end
-  local n = 0
-  for _ in pairs(faPrefs.planters) do n = n + 1 end
-  if n >= FA.PLANTERS_MAX then return false end
-  faPrefs.planters[planter] = raw
-  faDirty = true
+  local list = faPrefs.planters[raw]
+  if list and list[planter] then return false end
+  if faPlanterCount >= FA.PLANTERS_MAX then
+    if not faFullWarned then
+      faFullWarned = true
+      T.Print("Farm: Toolbox follows at most " .. FA.PLANTERS_MAX .. " planters; Forget plants you no longer tend"
+        .. " (the Farm window) to follow new ones.")
+    end
+    return false
+  end
+  if not list then
+    list = {}
+    faPrefs.planters[raw] = list
+  end
+  list[planter] = {}
+  faPlanterCount = faPlanterCount + 1
+  FB.plantersChanged(raw)
   return true
 end
 
@@ -3590,7 +3825,7 @@ end
 -- second or so each reading, and the growth rate may wobble (FA.RATE_SLACK): each would save the account file.
 local function faMoved(a, b, slack) return (a == nil) ~= (b == nil) or (a ~= nil and math.abs(a - b) > slack) end
 
--- A spot's reading onto its record; true when something shown changed. `now` = clock.
+-- A spot's reading onto its entry; true when something kept changed. `now` = clock.
 local function faApplySpot(r, c, now)
   local stage = FA.CROP_STAGES[c.stage] or "plant"
   local water, due = nil, nil
@@ -3606,23 +3841,31 @@ local function faApplySpot(r, c, now)
   local ripe = (type(c.matureIn) == "number" and c.matureIn > 0) and (now + c.matureIn) or nil
   local rate = type(c.growthRate) == "number" and c.growthRate or nil
   local paused = c.paused == true or nil
+  local rateMoved = faMoved(r.rate, rate, FA.RATE_SLACK * math.max(rate or 0, r.rate or 0))
   local diff = r.stage ~= stage or r.water ~= water or faMoved(r.due, due, 60) or faMoved(r.ripe, ripe, 60)
-    or faMoved(r.rate, rate, FA.RATE_SLACK * math.max(rate or 0, r.rate or 0)) or r.paused ~= paused
+    or rateMoved or r.paused ~= paused
   if faMoved(r.due, due, 60) then r.due = due end
   if faMoved(r.ripe, ripe, 60) then r.ripe = ripe end
-  if faMoved(r.rate, rate, FA.RATE_SLACK * math.max(rate or 0, r.rate or 0)) then r.rate = rate end
-  r.stage, r.water, r.paused, r.seen = stage, water, paused, now
+  if rateMoved then r.rate = rate end
+  r.stage, r.water, r.paused = stage, water, paused
   if stage ~= "mature" then r.toldReady = nil end
   return diff
+end
+
+function FB.slotOf(c)
+  if type(c.slot) == "number" then return math.floor(c.slot) end
+  local colon = c.id:find(":", 1, true)
+  return colon and tonumber(c.id:sub(colon + 1)) or nil
 end
 
 -- One reading: adopts what you planted in or watered near you, then follows your planters' spots. `rows` =
 -- ShroudGetCrops' list, `raw`/`scene` where you are, `x, y, z` you, `radius` what was read, `now` the clock.
 function FA.ApplyCrops(rows, raw, scene, x, y, z, radius, now)
   local tnow = T.Now()
-  if faPrev.raw ~= raw then faPrev = { raw = raw, spots = {} } end
-  local prev, nextPrev = faPrev.spots, {}
-  local mine, added, adopted = {}, 0, {}
+  if faPrev.raw ~= raw then faPrev = { raw = raw, spots = {}, listed = {} } end
+  local prev = faPrev.spots                              -- (kept in place, stamped `at`: no garbage a reading)
+  local added, sown = 0, nil                             -- sown: spots near you planted since the last reading
+  local reach = radius
   for _, c in ipairs(rows) do
     if type(c) == "table" and type(c.id) == "string" and type(c.planter) == "string" and type(c.x) == "number"
         and type(c.y) == "number" and type(c.z) == "number" then
@@ -3632,99 +3875,100 @@ function FA.ApplyCrops(rows, raw, scene, x, y, z, radius, now)
         local was = prev[c.id]
         local byYou = was and tnow - was.at <= 3 * FA.CROPS_EVERY
           and ((planted and not was.planted) or (c.watered == true and not was.watered))
-        if (byYou or (faAddNear and d <= FA.ADD_NEAR)) and faAdopt(c.planter, raw) then
-          adopted[#adopted + 1] = c.planter
-        end
-        nextPrev[c.id] = { at = tnow, planted = planted, watered = c.watered == true }
-      end
-      if faPrefs.planters[c.planter] then mine[c.id] = c end
-    end
-  end
-  faPrev.spots = nextPrev
-  if faAddNear then
-    faAddNear = false
-    added = #adopted
-  end
-  -- the records of this scene: by spot, and the hovered ones of before (no spot yet)
-  local byCrop, loose = {}, {}
-  for _, r in ipairs(faPrefs.plants) do
-    if r.raw == raw then
-      if r.crop then byCrop[r.crop] = r else loose[#loose + 1] = r end
-    end
-  end
-  -- a hovered plant of before: its spot (same kind, near where you stood) makes its planter yours
-  for _, r in ipairs(loose) do
-    if r.x and not r.crop then
-      for _, c in ipairs(rows) do
-        if type(c) == "table" and c.stage ~= "empty" and type(c.name) == "string" and type(c.id) == "string"
-            and type(c.planter) == "string" and type(c.x) == "number" and type(c.y) == "number"
-            and type(c.z) == "number" and c.name:lower() == r.plant:lower() and not byCrop[c.id]
-            and faDist(c.x, c.y, c.z, r.x, r.y, r.z) <= FA.MIGRATE_NEAR then
-          faAdopt(c.planter, raw)
-          mine[c.id] = c
-          r.crop, byCrop[c.id] = c.id, r
-          break
-        end
-      end
-    end
-  end
-  local touched = false
-  for id, c in pairs(mine) do
-    local r = byCrop[id]
-    if c.stage == "empty" then
-      if r then
-        faForgetRecord(r.id)                               -- harvested or dug up
-        touched = true
-      end
-    else
-      local name = type(c.name) == "string" and c.name ~= "" and c.name or "Crop"
-      if r and r.plant:lower() ~= name:lower() then         -- another crop in that spot
-        faForgetRecord(r.id)
-        r = nil
-      end
-      local isNew = r == nil
-      if isNew then
-        r = faNew(name, now)
-        r.crop = id
-        local was = prev[id]
-        if was and not was.planted then
-          r.planted = now
-          T.Print("Farm: planted " .. name .. (scene ~= "" and (" (" .. scene .. ")") or "") .. ".")
+        if (byYou or (faAddNear and d <= FA.ADD_NEAR)) and faAdopt(c.planter, raw) then added = added + 1 end
+        if was then
+          if planted and not was.planted then
+            sown = sown or {}
+            sown[c.id] = true
+          end
+          was.at, was.planted, was.watered = tnow, planted, c.watered == true
         else
-          r.found = true
+          prev[c.id] = { at = tnow, planted = planted, watered = c.watered == true }
         end
-        touched = true
       end
-      r.x, r.y, r.z = math.floor(c.x + 0.5), math.floor(c.y + 0.5), math.floor(c.z + 0.5)
-      if faApplySpot(r, c, now) then touched = true end
-      if isNew and r.water == "needs" then r.told = r.due end   -- you're there: no reminder for this one
+      if #rows >= FA.CROPS_LISTED then reach = math.min(reach, d) end   -- (nearest first: the last listed)
     end
   end
-  -- a planter gone while in range (picked up): its records go
-  for id, r in pairs(byCrop) do
-    if not mine[id] and r.x and faDist(r.x, r.y, r.z, x, y, z) <= radius - 5 then
-      faForgetRecord(r.id)
-      touched = true
+  for id, was in pairs(prev) do
+    if was.at ~= tnow then prev[id] = nil end          -- not near you in this reading
+  end
+  if faAddNear then faAddNear = false end
+  local own = faPrefs.planters[raw]
+  if not own then return added end
+  local entries = FB.entries(raw)
+  local keys, touched, listed, plantedNow = {}, false, faPrev.listed, {}   -- listed[planter] = this reading's tnow
+  for _, c in ipairs(rows) do
+    local p = type(c) == "table" and type(c.id) == "string" and type(c.planter) == "string" and own[c.planter]
+    local slot = p and FB.slotOf(c)
+    if slot and type(c.x) == "number" and type(c.y) == "number" and type(c.z) == "number" then
+      listed[c.planter] = tnow
+      local px, py, pz = math.floor(c.x + 0.5), math.floor(c.y + 0.5), math.floor(c.z + 0.5)
+      if not p.x or faDist(p.x, p.y, p.z, px, py, pz) > FA.MOVED then
+        p.x, p.y, p.z = px, py, pz
+        FB.plantersChanged(raw)
+      end
+      local e = entries[c.id]
+      if c.stage == "empty" then
+        if e then                                          -- harvested or dug up
+          keys[FB.keyOf(e)], entries[c.id], touched = true, nil, true
+        end
+      else
+        local name = type(c.name) == "string" and c.name ~= "" and c.name or "Crop"
+        if e and e.plant:lower() ~= name:lower() then      -- another crop in that spot
+          keys[FB.keyOf(e)], e = true, nil
+        end
+        local isNew = e == nil
+        if isNew then
+          e = { id = c.id, planter = c.planter, slot = slot, plant = name }
+          entries[c.id] = e
+          if sown and sown[c.id] then plantedNow[name] = (plantedNow[name] or 0) + 1 end
+        end
+        e.x, e.y, e.z = px, py, pz
+        local stage, water, paused, rate = e.stage, e.water, e.paused, e.rate   -- (its key built only on a change)
+        if faApplySpot(e, c, now) or isNew then
+          if not isNew then keys[FB.key(e.plant, stage, water, paused, rate)] = true end
+          keys[FB.keyOf(e)], touched = true, true
+        end
+        if isNew and e.water == "needs" then e.told = e.due end   -- you're there: no reminder for this one
+      end
     end
   end
-  if touched then faDirty = true end
+  -- a planter of yours not listed well inside what was read: picked up, its plants gone
+  for planter, p in pairs(own) do
+    if listed[planter] ~= tnow and p.x and faDist(p.x, p.y, p.z, x, y, z) <= reach - FA.GONE_INSIDE then
+      own[planter], listed[planter] = nil, nil
+      faPlanterCount = faPlanterCount - 1
+      FB.plantersChanged(raw)
+      for id, e in pairs(entries) do
+        if e.planter == planter then keys[FB.keyOf(e)], entries[id], touched = true, nil, true end
+      end
+    end
+  end
+  if touched then FB.regroup(raw, scene, entries, keys) end
+  local names = {}
+  for name in pairs(plantedNow) do names[#names + 1] = name end
+  table.sort(names)
+  for _, name in ipairs(names) do
+    local n = plantedNow[name]
+    T.Print("Farm: planted " .. (n > 1 and (n .. " ") or "") .. name .. (scene ~= "" and (" (" .. scene .. ")") or "")
+      .. ".")
+  end
   return added
 end
 
 -- How far to read (pure): a scene with nothing of yours, FA.NEAR m (Add planters near me: FA.ADD_NEAR); else the
--- full FA.CROPS_RADIUS every FA.CROPS_FULL_EVERY s (`full`), and between, out to your farthest record there plus
+-- full FA.CROPS_RADIUS every FA.CROPS_FULL_EVERY s (`full`), and between, out to your farthest planter there plus
 -- FA.CROPS_MARGIN (a busy town lists hundreds of neighbors' spots: each a table the game builds and Toolbox walks).
-function FA.CropRadius(plants, raw, x, y, z, mine, full, addNear)
+-- `planters` = the scene's { [planter] = { x, y, z } }.
+function FA.CropRadius(planters, x, y, z, mine, full, addNear)
   local least = addNear and FA.ADD_NEAR or FA.NEAR
   if not mine then return least end
   if full then return FA.CROPS_RADIUS end
   local far = 0
-  for _, r in ipairs(plants) do
-    if r.raw == raw and type(r.x) == "number" and type(r.y) == "number" and type(r.z) == "number" then
-      far = math.max(far, faDist(r.x, r.y, r.z, x, y, z))
-    end
+  for _, p in pairs(planters or {}) do
+    if type(p.x) == "number" then far = math.max(far, faDist(p.x, p.y, p.z, x, y, z)) end
   end
-  if far == 0 then return least end
+  if far == 0 then return FA.CROPS_RADIUS end             -- (places not known yet: a full reading learns them)
   return math.min(FA.CROPS_RADIUS, math.max(least, math.ceil(far + FA.CROPS_MARGIN)))
 end
 
@@ -3738,7 +3982,7 @@ function FA.ReadCrops()
   if raw == "" then return nil end
   local mine = faPlantersIn(raw)
   local full = mine and (tnow - faFullAt >= FA.CROPS_FULL_EVERY or faFullRaw ~= raw)
-  local radius = FA.CropRadius(faPrefs.plants, raw, x, y, z, mine, full, faAddNear)
+  local radius = FA.CropRadius(faPrefs.planters[raw], x, y, z, mine, full, faAddNear)
   if full then faFullAt, faFullRaw = tnow, raw end
   local ok, rows = pcall(ShroudGetCrops, radius)
   if not ok or type(rows) ~= "table" then return nil end
@@ -3795,21 +4039,22 @@ local function faQueue(text)
 end
 
 -- Water coming due (within `lead` s) and plants turned ready, not told yet: each told once (`told` = the due told,
--- `toldReady`). Returns the water and ready groups. Marks them told. Pure but for the records.
+-- `toldReady`). Returns the water and ready groups. Marks them told. Pure but for the batches.
 function FA.DueGroups(plants, now, lead)
   local water, ready, any = {}, {}, false
   for _, r in ipairs(plants) do
     local key = (r.scene or "") .. "|" .. r.plant
+    local n = r.n or 1
     if r.stage == "mature" then
       if not r.toldReady then
         r.toldReady = true
         local g = ready[key] or { n = 0, plant = r.plant, scene = r.scene or "" }
-        g.n, ready[key], any = g.n + 1, g, true
+        g.n, ready[key], any = g.n + n, g, true
       end
-    elseif r.due and now >= r.due - lead and r.told ~= r.due then
+    elseif r.due and now >= r.due - lead and not faToldNear(r) then
       r.told = r.due
       local g = water[key] or { n = 0, plant = r.plant, scene = r.scene or "", soonest = r.due }
-      g.n, g.soonest = g.n + 1, math.min(g.soonest, r.due)
+      g.n, g.soonest = g.n + n, math.min(g.soonest, r.due)
       water[key], any = g, true
     end
   end
@@ -3826,10 +4071,10 @@ function FA.Check()
     local needs, ready, places = 0, 0, {}
     for _, r in ipairs(faPrefs.plants) do
       if r.stage == "mature" then
-        ready, r.toldReady = ready + 1, true
+        ready, r.toldReady = ready + (r.n or 1), true
         places[r.scene or ""] = true
       elseif r.due and r.due <= now then
-        needs, r.told = needs + 1, r.due
+        needs, r.told = needs + (r.n or 1), r.due
         places[r.scene or ""] = true
       end
     end
@@ -3885,19 +4130,18 @@ function FA.Lines(plants, now)
     end
     local k = pl.kinds[r.plant]
     if not k then
-      k = { plant = r.plant, n = 0, ready = 0, needs = 0, soonest = nil, slow = nil, seen = 0, ripe = nil,
-            paused = false }
+      k = { plant = r.plant, n = 0, ready = 0, needs = 0, soonest = nil, slow = nil, ripe = nil, paused = false }
       pl.kinds[r.plant] = k
     end
-    k.n = k.n + 1
-    k.seen = math.max(k.seen, r.seen or 0)
+    local n = r.n or 1
+    k.n = k.n + n
     if r.rate and r.rate < 1 then k.slow = r.rate end
     if r.paused then k.paused = true end
     if r.ripe and r.stage ~= "mature" and (k.ripe == nil or r.ripe < k.ripe) then k.ripe = r.ripe end
     if r.stage == "mature" then
-      k.ready = k.ready + 1
+      k.ready = k.ready + n
     elseif r.due and r.due <= now then
-      k.needs = k.needs + 1
+      k.needs = k.needs + n
     elseif r.due and (k.soonest == nil or r.due < k.soonest) then
       k.soonest = r.due
     end
@@ -3949,27 +4193,37 @@ function FA.NextText(lines)
   return ""
 end
 
--- Forgets every plant of `plant` in scene `raw` (the window's Forget, /toolbox farm forget). Returns how many.
--- With crops (API 59) their planters are given up too, with anything else growing in them (not yours, or the
--- next reading would bring them back).
+-- Forgets every plant of `plant` in scene `raw` (every scene: nil) (the window's Forget, /toolbox farm forget).
+-- Returns how many. Their planters are given up too, with anything else growing in them (not yours, or the next
+-- reading would bring them back).
 function FA.Forget(raw, plant)
-  local n, gone = 0, {}
-  for i = #faPrefs.plants, 1, -1 do
-    local r = faPrefs.plants[i]
-    if (raw == nil or r.raw == raw) and r.plant:lower() == tostring(plant):lower() then
-      local planter = type(r.crop) == "string" and r.crop:match("^([^:]+):") or nil
-      if planter then gone[planter] = true end
-      faForgetRecord(r.id)
-      n = n + 1
-    end
+  local want = tostring(plant):lower()
+  local scenes = {}
+  for _, b in ipairs(faPrefs.plants) do
+    if (raw == nil or b.raw == raw) and b.plant:lower() == want then scenes[b.raw] = b.scene or "" end
   end
-  if next(gone) then
-    for planter in pairs(gone) do faPrefs.planters[planter] = nil end
-    for i = #faPrefs.plants, 1, -1 do
-      local r = faPrefs.plants[i]
-      local planter = type(r.crop) == "string" and r.crop:match("^([^:]+):") or nil
-      if planter and gone[planter] then faForgetRecord(r.id) end
+  local n = 0
+  for sraw, scene in pairs(scenes) do
+    local entries = faCur.raw == sraw and faCur.entries or FB.expand(sraw)
+    local gone = {}
+    for _, e in pairs(entries) do
+      if e.plant:lower() == want then
+        gone[e.planter] = true
+        n = n + 1
+      end
     end
+    for id, e in pairs(entries) do
+      if gone[e.planter] then entries[id] = nil end
+    end
+    local own = faPrefs.planters[sraw]
+    for planter in pairs(gone) do
+      if own and own[planter] then
+        own[planter] = nil
+        faPlanterCount = faPlanterCount - 1
+      end
+    end
+    FB.plantersChanged(sraw)
+    FB.regroupAll(sraw, scene, entries)
   end
   if n > 0 then faSave() end
   return n
@@ -4314,10 +4568,46 @@ function FA.SetLead(v)
   T.Config.Sync()
 end
 
+-- 2.0.0's records (v = 1: one a plant, `crop` = its spot) as batches. Records without a spot (hovered by the
+-- development builds before API 59) are left out.
+function FB.convert(saved)
+  local byRaw = {}
+  for _, r in ipairs(type(saved.plants) == "table" and saved.plants or {}) do
+    local colon = type(r) == "table" and type(r.crop) == "string" and r.crop:find(":", 1, true)
+    local slot = colon and tonumber(r.crop:sub(colon + 1))
+    if slot and type(r.plant) == "string" and r.plant ~= "" and type(r.raw) == "string" then
+      local planter = r.crop:sub(1, colon - 1)
+      local list = byRaw[r.raw]
+      if not list then
+        list = { scene = type(r.scene) == "string" and r.scene or "", entries = {} }
+        byRaw[r.raw] = list
+      end
+      list.entries[r.crop] = { id = r.crop, planter = planter, slot = math.floor(slot), plant = r.plant,
+        stage = FA.STAGES[r.stage] and r.stage or "plant", water = (r.water == "needs" or r.water == "watered")
+        and r.water or nil, due = type(r.due) == "number" and r.due or nil, ripe = type(r.ripe) == "number" and r.ripe
+        or nil, rate = type(r.rate) == "number" and r.rate or nil, paused = r.paused == true or nil,
+        told = type(r.told) == "number" and r.told or nil, toldReady = r.toldReady == true or nil,
+        x = type(r.x) == "number" and r.x or nil, y = type(r.y) == "number" and r.y or nil,
+        z = type(r.z) == "number" and r.z or nil }
+      local own = faPrefs.planters[r.raw]
+      if own and own[planter] and not own[planter].x and type(r.x) == "number" and type(r.y) == "number"
+          and type(r.z) == "number" then
+        own[planter].x, own[planter].y, own[planter].z = r.x, r.y, r.z
+      end
+    end
+  end
+  local raws = {}
+  for raw in pairs(byRaw) do raws[#raws + 1] = raw end
+  table.sort(raws)
+  for _, raw in ipairs(raws) do FB.regroupAll(raw, byRaw[raw].scene, byRaw[raw].entries) end
+end
+
 -- Re-runnable: the account's plants (another character tends the same ones); this session's links go.
 function FA.Init()
   local saved = T.FromSaved(ShroudGetSavedVar(FA.KEY, "account"))
-  faPrefs = { on = true, lead = 5, plants = {}, nextId = 1, planters = {} }
+  faPrefs, faPlanterCount, faPacked = faFresh(), 0, {}
+  faCur = { raw = nil, entries = nil }
+  local convert = false
   if type(saved) == "table" then
     faPrefs.on = saved.on ~= false
     for _, c in ipairs(FA.LEADS) do if c[1] == saved.lead then faPrefs.lead = c[1] end end
@@ -4326,21 +4616,40 @@ function FA.Init()
     if saved.hud == true then faPrefs.hud = true end
     if type(saved.shade) == "number" and T.ShadeOf(saved.shade) == saved.shade then faPrefs.shade = saved.shade end
     if type(saved.nextId) == "number" then faPrefs.nextId = math.floor(saved.nextId) end
-    for _, r in ipairs(type(saved.plants) == "table" and saved.plants or {}) do
-      if type(r) == "table" and type(r.id) == "number" and type(r.plant) == "string" and r.plant ~= ""
-          and type(r.raw) == "string" and #faPrefs.plants < FA.MAX then
-        faPrefs.plants[#faPrefs.plants + 1] = r
-        if r.id >= faPrefs.nextId then faPrefs.nextId = r.id + 1 end
+    local planters = type(saved.planters) == "table" and saved.planters or {}
+    if saved.v == FA.FORMAT then
+      local byIndex = {}
+      for raw, text in pairs(planters) do
+        if type(raw) == "string" and type(text) == "string" then
+          local list, n, order = FB.unpackPlanters(text)
+          if n > 0 then faPrefs.planters[raw], faPlanterCount, byIndex[raw] = list, faPlanterCount + n, order end
+        end
       end
-    end
-    local n = 0
-    for planter, raw in pairs(type(saved.planters) == "table" and saved.planters or {}) do
-      if type(planter) == "string" and type(raw) == "string" and n < FA.PLANTERS_MAX then
-        faPrefs.planters[planter], n = raw, n + 1
+      for _, b in ipairs(type(saved.plants) == "table" and saved.plants or {}) do
+        if type(b) == "table" and type(b.id) == "number" and type(b.plant) == "string" and b.plant ~= ""
+            and type(b.raw) == "string" and type(b.spots) == "string" and type(b.n) == "number" and b.n >= 1
+            and byIndex[b.raw] then
+          b.spots = FB.renameSpots(b.spots, byIndex[b.raw])
+          faPrefs.plants[#faPrefs.plants + 1] = b
+          if b.id >= faPrefs.nextId then faPrefs.nextId = b.id + 1 end
+        end
       end
+    else                                                 -- 2.0.0's: planter -> scene, a record a plant
+      for planter, raw in pairs(planters) do
+        if type(planter) == "string" and type(raw) == "string" then
+          faPrefs.planters[raw] = faPrefs.planters[raw] or {}
+          faPrefs.planters[raw][planter] = {}
+          faPlanterCount = faPlanterCount + 1
+        end
+      end
+      convert = true
     end
   end
-  faSummed = nil
+  if convert then
+    FB.convert(saved)
+    faSave()
+  end
+  faSummed, faFullWarned = nil, false
   faPrev, faCropsAt, faAddNear = { raw = nil, spots = {} }, -math.huge, false
   faFullAt, faFullRaw = -math.huge, nil
   faDirty, faSavedAt, faCheckedAt = false, -math.huge, -math.huge
@@ -4356,15 +4665,14 @@ end
 
 function FA.DebugLines()
   local now = faClock()
-  local planters = 0
-  for _ in pairs(faPrefs.planters) do planters = planters + 1 end
-  local lines = { string.format("Farm: %s; %d plants; %d planters; lead %d min; clock %s; watching %s",
-    FA.GetOn() and "on" or "off", #faPrefs.plants, planters, faPrefs.lead or 0, tostring(now), tostring(faWatching())) }
+  local lines = { string.format("Farm: %s; %d plants in %d batches; %d planters; lead %d min; clock %s; watching %s",
+    FA.GetOn() and "on" or "off", FA.PlantCount(), #faPrefs.plants, faPlanterCount, faPrefs.lead or 0, tostring(now),
+    tostring(faWatching())) }
   for i, r in ipairs(faPrefs.plants) do
     if i > 10 then break end
-    lines[#lines + 1] = string.format("  #%d %s in %s: %s, water %s, due %s, seen %s ago%s", r.id, r.plant,
+    lines[#lines + 1] = string.format("  #%d %d %s in %s: %s, water %s, due %s, ripe %s", r.id, r.n or 1, r.plant,
       tostring(r.scene), tostring(r.stage), tostring(r.water), r.due and now and FA.Left(r.due - now) or "--",
-      now and r.seen and FA.Left(now - r.seen) or "--", r.crop and (" (spot " .. r.crop .. ")") or "")
+      r.ripe and now and FA.Left(r.ripe - now) or "--")
   end
   return lines
 end
@@ -4390,7 +4698,9 @@ T.AddCommand("farm", "the farm tracker: your crops and when they need water (far
       return
     end
     local lines = FA.Lines(faPrefs.plants, now)
-    if #lines == 0 then T.Print("Farm: nothing planted yet (plant a seed at a planter, or hover your crops).") end
+    if #lines == 0 then
+      T.Print("Farm: nothing planted yet (plant or water a crop at your planter, or stand by it and use farm add).")
+    end
     for _, l in ipairs(lines) do
       T.Print(l.kind == "place" and (l.text .. ":") or ("  " .. l.text .. ": " .. l.status))
     end
