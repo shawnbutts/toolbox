@@ -899,7 +899,10 @@ you read back and fall back to defaults.
 
 ## Releasing
 
-**Last release: 2.0.0** (2026-12-10, the owner's go after the farm tracker and the Farm HUD passed in game): Lua API 65
+**Last release: 2.1.0** (2026-12-11, the owner's go after the farm batches worked in game): the farm tracker's
+batches (10,000+ plants, up to 3,000 planters, 2.0.0's records converted; the 150-plant churn fixed).
+
+**2.0.0** (2026-12-10, the owner's go after the farm tracker and the Farm HUD passed in game): Lua API 65
 the minimum (`min_api_version` 65: every check for an older client dropped, the recovery copies and the 1.7.0
 safety net removed), the farm tracker from the game's crop list (API 59) with its window, notification and Farm HUD,
 bar styles, banner notifications (60), item card prices (63), the HUD lock button (61), `/toolbox options` (64), the

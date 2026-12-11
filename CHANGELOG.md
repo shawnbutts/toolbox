@@ -7,6 +7,8 @@ ones included).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-11
+
 ### Changed
 
 - The farm tracker handles large farms: plants of one kind in one place that were planted and watered within a minute

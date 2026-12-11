@@ -4,11 +4,12 @@ Toolbox beta: testing guide
 Thanks for testing Toolbox! It's a Shroud of the Avatar add-on. Its headline is the Toolbelt: your
 buffs and debuffs, health, focus and Vigor, food and potions, gear needing repair and your target in one
 strip you can put anywhere. Around it: XP windows, today's loot, crafting and gathering, a combat stats HUD and
-notifications. New in 2.0.0: a farm tracker (your crops, reminders before they need water, and a Farm HUD of the
-next jobs), bar styles for the health bars, notifications on the game's center-screen banner, item card prices and a
+notifications. New in 2.1.0: the farm tracker handles large farms (thousands of plants, bulk planting and
+watering). New in 2.0.0: a farm tracker (your crops, reminders before they need water, and a Farm HUD of the next
+jobs), bar styles for the health bars, notifications on the game's center-screen banner, item card prices and a
 button to lock or unlock the HUD. This is a beta: please tell us what breaks.
 
-2.0.0 needs the current game client (Lua API 65; /tbx api prints yours): the add-on manager won't offer it to an
+2.0.0 and later need the current game client (Lua API 65; /tbx api prints yours): the add-on manager won't offer it to an
 older one. Everything that used to say "needs a newer game client" is simply there.
 
 To install it, follow INSTALL.txt (in the same zip): the "Installing by hand" part.
@@ -59,6 +60,10 @@ while its window is open. Change it or switch it off under Menu, setups, backup 
 --------------
 
 Anything you like, but especially what's new in this version (/tbx version lists it all):
+In 2.1.0:
+  * A large farm: bulk plant a field. Does chat say "Farm: planted 400 ..." once, and does the Farm window
+    list them all? Bulk water them: one reminder for the lot when they next need water. Plants from 2.0.0
+    should still be listed after the update.
 In 2.0.0:
   * The farm tracker (the menu's sprout button, or Settings, Crafting). Plant or water at your planter, or
     click Add planters near me in the Farm window: are your crops listed by place, with when each needs
