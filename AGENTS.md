@@ -294,7 +294,7 @@ into one if a new file is ever needed).
   on the Crafting page). The stress test turns it on (1,523 elements, the 1,530 margin).
   Find dry plants (owner, 2026-12-22; `FA.FindDry`, the window's `fa_dry`, `/toolbox farm dry [stop|debug]`; state
   `FB.dry`, memory only): the game's beacon on the nearest entry of this scene needing water (`FA.IsDry`: needs, or
-  past its due, not ready, not paused; `FA.DryNearest`), kept until it is watered, then the next (`FA.DryAfterReading`
+  past its due, not ready, not paused; `FA.DryNearest`), kept until it is watered, then the next (a new kind said in chat; `FA.DryAfterReading`
   from `FA.ReadCrops`); done when none is left, on a scene change (`FA.DryTick`, its own `toolbox_farmdry` periodic
   while on, `FA.DRY_EVERY` s), or asked again; the beacon cleared only while it still carries our label. The Farm HUD
   shows while finding (the HUD setting off too) with a row `fh_dry_row` (arrow `fh_dry_arrow`: skillmarks.png's
@@ -1575,7 +1575,7 @@ Things the docs don't settle and the game hasn't shown yet. Check before dependi
 - Find dry plants' arrow (`FA.Bearing`): the docs don't say which world axis is north; assumed Unity's yaw (0 = +z,
   90 = +x) turned by `ShroudGetPlayerCompassHeading() - ShroudGetPlayerOrientation()`, and FollowHeading's reversed
   angle (offset minus heading) turning clockwise as `SetRotation` does. The beacon itself is the game's (sure);
-  `/toolbox farm dry debug` prints the bearing beside the game's compass markers to compare.
+  `/toolbox farm dry debug` prints the bearing beside the game's compass markers to compare, and each kind's dry count.
 - `ShroudGetClientInfo().languageCode` on a non-English client (assumed "de", "fr"...; the docs' example is "en").
 - The run Beacon (`ShroudSetBeacon`, API 9): the marker at the recorded spot on the compass and map, its "Loot run
   HH:MM" label, and `ShroudGetCurrentSceneNameRaw` matching across visits to a scene (instanced scenes may differ).

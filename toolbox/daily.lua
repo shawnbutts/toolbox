@@ -4339,6 +4339,10 @@ function FB.dryTarget()
   dry.left = n
   if not cur then return false end
   if cur.id ~= dry.id then
+    if dry.plant and cur.plant ~= dry.plant then         -- a kind done: said, so the move is noticed
+      local d = faDist(cur.x, cur.y, cur.z, x, y, z)
+      T.Print("Farm: next, " .. cur.plant .. ", " .. math.floor(d + 0.5) .. " m away (" .. n .. " left to water).")
+    end
     dry.id, dry.plant, dry.x, dry.y, dry.z = cur.id, cur.plant, cur.x, cur.y, cur.z
     local label = dryLabel(cur)
     local ok, set = pcall(ShroudSetBeacon, cur.x, cur.y, cur.z, label)
@@ -4427,6 +4431,26 @@ function FA.DryDebugLines()
       tostring(dry.plant), tostring(dry.id), tostring(dry.x), tostring(dry.y), tostring(dry.z),
       dry.dist and string.format("%.1f", dry.dist) or "?", tostring(dry.bearing), tostring(dry.left),
       tostring(dry.label))
+  end
+  local now = faClock()
+  if dry.raw and now then                                -- what counts as dry here, by kind
+    local kinds, order = {}, {}
+    for _, e in pairs(FB.entries(dry.raw)) do
+      local k = kinds[e.plant]
+      if not k then
+        k = { dry = 0, all = 0, noPlace = 0 }
+        kinds[e.plant], order[#order + 1] = k, e.plant
+      end
+      k.all = k.all + 1
+      if FA.IsDry(e, now) then k.dry = k.dry + 1 end
+      if type(e.x) ~= "number" then k.noPlace = k.noPlace + 1 end
+    end
+    table.sort(order)
+    for _, name in ipairs(order) do
+      local k = kinds[name]
+      lines[#lines + 1] = string.format("  %s: %d dry of %d%s", name, k.dry, k.all,
+        k.noPlace > 0 and string.format(" (%d with no place)", k.noPlace) or "")
+    end
   end
   local ok, markers = pcall(ShroudGetCompassMarkers)
   for _, m in ipairs(ok and type(markers) == "table" and markers or {}) do

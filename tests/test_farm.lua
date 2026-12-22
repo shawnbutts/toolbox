@@ -614,4 +614,28 @@ return function(t)
     H.chat("/tbx farm dry stop")
     t.ok(H.logged("^Farm: not looking for dry plants%.$"), H.lastLog())
   end)
+
+  t.test("farm: Find dry plants across two kinds: all of the first watered at once, the second next", function()
+    lot()
+    local list = field(16, 0xc00000, 120)
+    for i, c in ipairs(list) do
+      c.stage, c.name, c.growthRate, c.needsWater, c.nextWaterIn, c.matureIn =
+        "growing", i <= 8 and "Tomato" or "Carrot", 1, true, 0, 86400
+    end
+    adopt(list)
+    H.chat("/tbx farm dry")
+    t.ok(H.logged("^Farm: 16 plants in Brittany Lot need water"), H.lastLog())
+    local first = H.S.beacon[4]
+    local other = first == "Farm: Tomato" and "Carrot" or "Tomato"
+    for _, c in ipairs(list) do                          -- a bulk watering of the first kind
+      if "Farm: " .. c.name == first then c.needsWater, c.watered, c.nextWaterIn = false, true, 3600 end
+    end
+    read()
+    t.ok(FA().IsFinding())
+    t.eq(H.S.beacon[4], "Farm: " .. other, "the other kind next")
+    t.ok(H.logged("^Farm: next, " .. other .. ", %d+ m away %(8 left to water%)%.$"), H.lastLog())
+    t.ok(H.S.frames.toolbox_farmhud:Find("fh_dry").text:find("^Dry: 8 here; " .. other), "the HUD follows")
+    H.chat("/tbx farm dry debug")
+    t.ok(H.logged("^  " .. other .. ": 8 dry of 8$"), H.logs())
+  end)
 end
