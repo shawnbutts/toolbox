@@ -299,7 +299,7 @@ into one if a new file is ever needed).
   while on, `FA.DRY_EVERY` s), or asked again; the beacon cleared only while it still carries our label. The Farm HUD
   shows while finding (the HUD setting off too) with a row `fh_dry_row` (arrow `fh_dry_arrow`: skillmarks.png's
   arrow, `FollowHeading{ offset = bearing, reverse = true }`, set again past `FA.DRY_TURN` degrees, flashing `FA.DRY_FLASH`
-  every other tick within `FA.DRY_CLOSE` m across the ground of the spot's exact place, `e.cx`; and `fh_dry`, set in
+  every other tick within `FA.DRY_CLOSE` (3, owner) m across the ground of the spot's exact place, `e.cx`; and `fh_dry`, set in
   place by `FB.dryShow` twice a second without the strip's other lines),
   built only while finding (`Hud.Rebuild` as it starts and stops: the stress count unchanged). `FA.Bearing` = Unity's
   yaw of the way (atan2(dx, dz)) plus heading less orientation (unconfirmed, below). Harness:

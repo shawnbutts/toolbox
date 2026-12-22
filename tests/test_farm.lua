@@ -747,7 +747,7 @@ return function(t)
     t.ok(H.logged("^Farm: harvested 2 Carrot: nothing came to your bags"), H.lastLog())
   end)
 
-  t.test("farm: Find dry plants: within a metre the arrow flashes and the line says here", function()
+  t.test("farm: Find dry plants: within 3 metres the arrow flashes and the line says here", function()
     lot()
     H.S.files["toolbox/skillmarks.png"] = true
     adopt({ growing("aaaaaaaaaaaa", 1, 125, "Carrot", { needsWater = true, nextWaterIn = 0, y = 43.2 }) })
@@ -757,7 +757,7 @@ return function(t)
     t.eq(f:Find("fh_dry").text, "Dry: 1 here; Carrot, 5 m")
     local arrow = f:Find("fh_dry_arrow")
     t.eq(arrow.tint, Toolbox.Launcher.COLOR, "not yet")
-    H.S.pos = { 124.4, 42, -56.3 }                       -- under a metre across the ground (the planter stands higher)
+    H.S.pos = { 122.4, 42, -57.3 }                       -- under 3 m across the ground (the planter stands higher)
     H.advance(0.5, 0.5)
     t.eq(f:Find("fh_dry").text, "Dry: 1 here; Carrot: here")
     local seen = {}

@@ -128,7 +128,7 @@ D.SECTIONS = {
       .. "harvested. With Settings open it shows anyway, to move it (its Position row is on that page).",
     "Missed a plant? Find dry plants (in the Farm window) points your compass at the nearest of your plants "
       .. "here that needs water, and moves it to the next as you water each one. The Farm HUD shows how many "
-      .. "are left and how far, with an arrow pointing the way (straight up is ahead of you); within a meter of "
+      .. "are left and how far, with an arrow pointing the way (straight up is ahead of you); within 3 meters of "
       .. "the plant the arrow flashes green and the line says here. It stops once "
       .. "every plant there is watered, when you leave, or when you click Stop finding. Toolbox sees plants "
       .. "within 60 m, so one farther away counts as it was when you last passed by.",

@@ -4272,7 +4272,8 @@ end
 -- both the character's facing); `/toolbox farm dry debug` prints both and the game's compass markers.
 -- ---------------------------------------------------------------------------
 FA.DRY_EVERY = 0.5              -- seconds between the finder's distance and arrow updates (and its flashes)
-FA.DRY_CLOSE = 1                -- metres (across the ground) from the plant: the arrow flashes, "here"
+FA.DRY_CLOSE = 3                -- metres (across the ground) from the plant: the arrow flashes, "here" (owner,
+                                -- 2026-12-22: 1 m flashed only standing on the spot)
 FA.DRY_FLASH = "@green"         -- the arrow's flash color, close to the plant
 FA.DRY_TURN = 3                 -- degrees the bearing moves before the arrow is set again
 FA.DRY_LABEL_MAX = 40           -- the beacon's label (the game's cut-off)

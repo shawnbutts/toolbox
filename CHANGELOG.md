@@ -11,8 +11,8 @@ ones included).
 
 - Find dry plants (the Farm window; `/toolbox farm dry`): your compass points at the nearest of your plants here that
   needs water, and moves to the next as you water each one, so a plant a bulk watering missed is easy to find. The
-  Farm HUD shows how many are left, how far, and an arrow pointing the way, flashing green once you're within a
-  meter of the plant. It stops when everything there is
+  Farm HUD shows how many are left, how far, and an arrow pointing the way, flashing green once you're within 3
+  meters of the plant. It stops when everything there is
   watered, when you leave, or when you click Stop finding.
 - Harvest yields: after a harvest, chat says what it gave ("Farm: harvested 40 Red Rose Bush: 160 Red Rose, 2 Red
   Rose Bush Seed", with its value when prices are on). The Farm window's new Yields view (`/toolbox farm yields`)
