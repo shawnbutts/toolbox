@@ -5,6 +5,8 @@
 
 Toolbox.CHANGELOG = {
   { "version", "Unreleased" },
+  { "section", "Added" },
+  { "item", "Find dry plants (the Farm window; /toolbox farm dry): your compass points at the nearest of your plants here that needs water, and moves to the next as you water each one, so a plant a bulk watering missed is easy to find. The Farm HUD shows how many are left, how far, and an arrow pointing the way. It stops when everything there is watered, when you leave, or when you click Stop finding." },
   { "version", "2.1.0 - 2026-12-11" },
   { "section", "Changed" },
   { "item", "The farm tracker handles large farms: plants of one kind in one place that were planted and watered within a minute of each other (bulk planting and watering) are kept together, so thousands of plants across your lots and towns take little room. It follows up to 3,000 planters (60 before), and the 150-plant limit is gone. Bulk planting says \"Farm: planted 400 Royal Elderberry\" once. Your plants from 2.0.0 are carried over." },

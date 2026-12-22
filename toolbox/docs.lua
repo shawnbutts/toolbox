@@ -125,7 +125,12 @@ D.SECTIONS = {
     "The Farm HUD (Settings, Crafting, Show the Farm HUD while something is due) is a small strip that shows "
       .. "up only when there's something to do: up to five lines, the most urgent first whatever the place, "
       .. "such as \"Red Rose Bush x3: need water (Brittany Lot)\". It goes once everything is watered and "
-      .. "harvested. With Settings open it shows anyway, to move it (its Position row is on that page)." },
+      .. "harvested. With Settings open it shows anyway, to move it (its Position row is on that page).",
+    "Missed a plant? Find dry plants (in the Farm window) points your compass at the nearest of your plants "
+      .. "here that needs water, and moves it to the next as you water each one. The Farm HUD shows how many "
+      .. "are left and how far, with an arrow pointing the way (straight up is ahead of you). It stops once "
+      .. "every plant there is watered, when you leave, or when you click Stop finding. Toolbox sees plants "
+      .. "within 60 m, so one farther away counts as it was when you last passed by." },
   { "Crafting planner",
     "Plan a craft from the recipes you know: the menu's hammer button (Crafting planner) opens the "
       .. "planner, or the button under Settings, Crafting. Type part of a recipe's name: the Recipe list fills "

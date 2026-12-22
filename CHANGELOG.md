@@ -7,6 +7,13 @@ ones included).
 
 ## [Unreleased]
 
+### Added
+
+- Find dry plants (the Farm window; `/toolbox farm dry`): your compass points at the nearest of your plants here that
+  needs water, and moves to the next as you water each one, so a plant a bulk watering missed is easy to find. The
+  Farm HUD shows how many are left, how far, and an arrow pointing the way. It stops when everything there is
+  watered, when you leave, or when you click Stop finding.
+
 ## [2.1.0] - 2026-12-11
 
 ### Changed

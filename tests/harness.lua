@@ -225,6 +225,19 @@ local function install_api()
     if not S.char.present then return 0 end
     return S.heading or 0
   end
+  -- The facing as the rounded Y euler angle (0 to 360): H.S.orientation, else the heading less H.S.compassTurn (the
+  -- scene's compass turn, default 0: north = +z, east = +x, as Unity's yaw); 0 with no character.
+  ShroudGetPlayerOrientation = function()
+    if not S.char.present then return 0 end
+    if S.orientation then return S.orientation end
+    return ((S.heading or 0) - (S.compassTurn or 0)) % 360
+  end
+  -- The compass's markers (API 14): H.S.compassMarkers = { { name, kind, bearing, fade } } (default none); nil with no
+  -- character.
+  ShroudGetCompassMarkers = function()
+    if not S.char.present then return nil end
+    return S.compassMarkers or {}
+  end
   -- Where you stand: H.S.pos = { x, y, z } (default the origin), read as ShroudPlayerX/Y/Z each step.
   -- The beacon (API 9): H.S.beacon = { x, y, z, name } or nil; H.S.noMap refuses it (loading).
   ShroudSetBeacon = function(x, y, z, label)

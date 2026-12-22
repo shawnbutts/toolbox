@@ -62,7 +62,9 @@ A Shroud of the Avatar Lua add-on. It needs Lua API 65 (`min_api_version` in the
   `/toolbox farm add`); the Farm window (the menu's sprout button, `/toolbox farm`) lists them by place, most urgent
   first, and a Farm notification says when plants need water (Settings, Crafting: Remind me), are ready, or came due
   while you were away. The Farm HUD (Settings, Crafting; `/toolbox farm hud`) shows only while something is due: the
-  next five jobs across every place, the most urgent first.
+  next five jobs across every place, the most urgent first. Find dry plants (the Farm window, `/toolbox farm dry`)
+  puts the game's beacon on the nearest plant needing water and moves it on as you water each one, with an arrow and
+  a count on the Farm HUD.
 - **Map overlays**: sets of places you mark in a scene, one set shown on its region map and
   minimap at a time: one for loot, one for gathering... Each scene has its own (up to 10, 39 places each)
   and remembers the one it shows; each place in its own shape and color, with a Compass button; the window shows how

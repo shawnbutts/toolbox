@@ -532,4 +532,86 @@ return function(t)
     t.ok(FA().GetHud(), "kept")
     t.eq(FA().GetHudShade(), 30)
   end)
+
+  t.test("farm: the bearing to a spot (pure): north +z, east +x, the scene's compass turn added", function()
+    local B = Toolbox.Farm.Bearing
+    t.eq(B(0, 0, 0, 10, 0), 0)
+    t.eq(B(0, 0, 10, 0, 0), 90)
+    t.eq(B(0, 0, 0, -10, 0), 180)
+    t.eq(B(0, 0, -10, 0, 0), 270)
+    t.eq(B(0, 0, 10, 0, -90), 0, "turned a quarter")
+    t.eq(B(5, 5, 5, 5, 0), nil, "standing on it")
+  end)
+
+  t.test("farm: Find dry plants: the beacon on the nearest needing water, the next as each is watered, the HUD's way",
+    function()
+    lot()
+    H.S.files["toolbox/skillmarks.png"] = true
+    local dry = { needsWater = true, nextWaterIn = 0 }
+    adopt({ growing("aaaaaaaaaaaa", 1, 121, "Red Rose Bush", { watered = true, nextWaterIn = 3600 }),
+            growing("aaaaaaaaaaaa", 2, 125, "Red Rose Bush", dry),
+            growing("bbbbbbbbbbbb", 1, 128, "Carrot", { needsWater = true, nextWaterIn = 0 }) })
+    t.no(FA().GetHud(), "the HUD setting is off")
+    H.S.beacon = nil
+    H.chat("/tbx farm dry")
+    t.ok(H.logged("^Farm: 2 plants in Brittany Lot need water%. Your compass points at the nearest, Red Rose Bush,"
+      .. " 5 m away"), H.lastLog())
+    t.ok(FA().IsFinding())
+    t.eq(H.S.beacon and (H.S.beacon[1] .. "," .. H.S.beacon[4]), "125,Farm: Red Rose Bush")
+    local f = H.S.frames.toolbox_farmhud
+    t.ok(f and f.visible ~= false, "the strip shows while finding, the HUD setting off too")
+    t.eq(f:Find("fh_dry").text, "Dry: 2 here; Red Rose Bush, 5 m")
+    H.advance(1)
+    local arrow = f:Find("fh_dry_arrow")
+    t.ok(arrow and type(arrow.following) == "table", "the game turns the arrow")
+    t.eq(arrow.following.offset .. "," .. tostring(arrow.following.reverse), "90,true", "east, as you face north")
+    H.S.heading = 90                                     -- facing east: the bearing stays (the game turns it)
+    H.advance(1)
+    t.eq(arrow.following.offset, 90)
+    H.S.crops[2].needsWater, H.S.crops[2].watered, H.S.crops[2].nextWaterIn = false, true, 3600
+    read()
+    t.eq(H.S.beacon[1] .. "," .. H.S.beacon[4], "128,Farm: Carrot", "watered: the next")
+    f = H.S.frames.toolbox_farmhud
+    t.eq(f:Find("fh_dry").text, "Dry: 1 here; Carrot, 8 m")
+    H.S.crops[3].needsWater, H.S.crops[3].watered, H.S.crops[3].nextWaterIn = false, true, 3600
+    read()
+    t.ok(H.logged("^Farm: every plant of yours in Brittany Lot is watered%.$"), H.lastLog())
+    t.no(FA().IsFinding())
+    t.eq(H.S.beacon, nil, "our beacon taken down")
+    t.eq(H.S.frames.toolbox_farmhud, nil, "the strip goes with it (the HUD setting off)")
+    H.chat("/tbx farm dry")
+    t.ok(H.logged("^Farm: nothing of yours in Brittany Lot needs water right now%.$"), H.lastLog())
+    t.no(FA().IsFinding())
+  end)
+
+  t.test("farm: Find dry plants: the player's own beacon kept; the window's button; a scene change stops it; none here",
+    function()
+    lot()
+    adopt({ growing("aaaaaaaaaaaa", 1, 125, "Red Rose Bush", { needsWater = true, nextWaterIn = 0 }) })
+    H.chat("/tbx farm")
+    local win = H.S.windows.toolbox_farm
+    t.eq(win:Find("fa_dry").text, "Find dry plants")
+    H.click("toolbox_farm", "fa_dry")
+    t.ok(FA().IsFinding(), H.lastLog())
+    t.eq(win:Find("fa_dry").text, "Stop finding")
+    H.S.beacon = { 1, 2, 3, "My house" }                 -- the player set their own since
+    H.click("toolbox_farm", "fa_dry")
+    t.no(FA().IsFinding())
+    t.ok(H.logged("^Farm: stopped looking for dry plants%.$"), H.lastLog())
+    t.eq(H.S.beacon[4], "My house", "not ours: kept")
+    t.eq(win:Find("fa_dry").text, "Find dry plants")
+    H.chat("/tbx farm dry")
+    t.ok(FA().IsFinding())
+    H.chat("/tbx farm dry debug")
+    t.ok(H.logged("^  target Red Rose Bush %(aaaaaaaaaaaa:1%) at 125, 42, %-56: 5%.0 m, bearing 90; 1 dry"), H.logs())
+    H.S.scene, H.S.sceneRaw, H.S.sceneInfo = "Britain", "Novia_R4_City_Britain", {}
+    H.callback("ShroudOnSceneLoaded", H.S.scene)
+    H.advance(2)
+    t.no(FA().IsFinding())
+    t.ok(H.logged("^Farm: stopped looking for dry plants %(you left Brittany Lot%)%.$"), H.lastLog())
+    H.chat("/tbx farm dry")
+    t.ok(H.logged("^Farm: no planters of yours are known here"), H.lastLog())
+    H.chat("/tbx farm dry stop")
+    t.ok(H.logged("^Farm: not looking for dry plants%.$"), H.lastLog())
+  end)
 end

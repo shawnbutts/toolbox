@@ -291,7 +291,18 @@ into one if a new file is ever needed).
   `FA.HUD_LINES` 5, with the place's name), built only while something is due within the Remind me lead or Settings is
   open (`Wanted`, checked by `FA.HudUpdate` every `FA.CHECK_EVERY` s from `FA.ViewTick`: `Hud.Build(true)` when it
   changes), texts set in place; its place and shade in the account's `farm` (`fa_hud_shade`, the "fahud" Position row
-  on the Crafting page). The stress test turns it on (1,523 elements, the 1,530 margin). Harness: `H.S.clock` set
+  on the Crafting page). The stress test turns it on (1,523 elements, the 1,530 margin).
+  Find dry plants (owner, 2026-12-22; `FA.FindDry`, the window's `fa_dry`, `/toolbox farm dry [stop|debug]`; state
+  `FB.dry`, memory only): the game's beacon on the nearest entry of this scene needing water (`FA.IsDry`: needs, or
+  past its due, not ready, not paused; `FA.DryNearest`), kept until it is watered, then the next (`FA.DryAfterReading`
+  from `FA.ReadCrops`); done when none is left, on a scene change (`FA.DryTick`, its own `toolbox_farmdry` periodic
+  while on, `FA.DRY_EVERY` s), or asked again; the beacon cleared only while it still carries our label. The Farm HUD
+  shows while finding (the HUD setting off too) with a row `fh_dry_row` (arrow `fh_dry_arrow`: skillmarks.png's
+  arrow, `FollowHeading{ offset = bearing, reverse = true }`, set again past `FA.DRY_TURN` degrees; and `fh_dry`),
+  built only while finding (`Hud.Rebuild` as it starts and stops: the stress count unchanged). `FA.Bearing` = Unity's
+  yaw of the way (atan2(dx, dz)) plus heading less orientation (unconfirmed, below). Harness:
+  `ShroudGetPlayerOrientation` (`H.S.orientation`, else heading less `H.S.compassTurn`), `ShroudGetCompassMarkers`
+  (`H.S.compassMarkers`). Harness: `H.S.clock` set
   AFTER `H.boot` (it starts afresh), `H.craftingState{ open, station }`, `H.S.inventory`, `H.S.underMouse`.
   At the end, `Toolbox.Planner` (PL; owner, 2026-10-15,
   the 1.9.0 feature; header comment): the crafting planner, `/toolbox plan [recipe]`, its own window, taking turns
@@ -1561,6 +1572,10 @@ Things the docs don't settle and the game hasn't shown yet. Check before dependi
 - The auto map's town test (`OV.SceneKind`): `isPot` for a player town (Crossroads' id starts "POT_"), and every NPC
   town's scene id holding "City", "Town" or "Village" (only Ardoris's, `Novia_R4_City_Ardoris`, seen);
   `/toolbox overlay auto` names what a scene counts as.
+- Find dry plants' arrow (`FA.Bearing`): the docs don't say which world axis is north; assumed Unity's yaw (0 = +z,
+  90 = +x) turned by `ShroudGetPlayerCompassHeading() - ShroudGetPlayerOrientation()`, and FollowHeading's reversed
+  angle (offset minus heading) turning clockwise as `SetRotation` does. The beacon itself is the game's (sure);
+  `/toolbox farm dry debug` prints the bearing beside the game's compass markers to compare.
 - `ShroudGetClientInfo().languageCode` on a non-English client (assumed "de", "fr"...; the docs' example is "en").
 - The run Beacon (`ShroudSetBeacon`, API 9): the marker at the recorded spot on the compass and map, its "Loot run
   HH:MM" label, and `ShroudGetCurrentSceneNameRaw` matching across visits to a scene (instanced scenes may differ).
