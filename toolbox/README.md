@@ -234,7 +234,8 @@ when one is ready to harvest, and as you log in what came due while you were awa
 **Crafting**) is a small strip that shows up only while something needs water, is ready or comes due: the next five
 jobs, the most urgent first, each with its place. Missed a plant in a big field? **Find dry plants** (Farm window)
 points your compass at the nearest plant needing water and moves on as you water each one, with an arrow and a count
-on the Farm HUD. Shared by every character on this computer.
+on the Farm HUD. After each harvest, chat says what it gave (seeds and decorative plants included), and the Farm
+window's **Yields** lists what each plant gives you on average, by kind. Shared by every character on this computer.
 
 ## Commands
 

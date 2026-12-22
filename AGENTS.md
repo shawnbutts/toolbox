@@ -302,7 +302,17 @@ into one if a new file is ever needed).
   built only while finding (`Hud.Rebuild` as it starts and stops: the stress count unchanged). `FA.Bearing` = Unity's
   yaw of the way (atan2(dx, dz)) plus heading less orientation (unconfirmed, below). Harness:
   `ShroudGetPlayerOrientation` (`H.S.orientation`, else heading less `H.S.compassTurn`), `ShroudGetCompassMarkers`
-  (`H.S.compassMarkers`). Harness: `H.S.clock` set
+  (`H.S.compassMarkers`).
+  Harvest yields (owner, 2026-12-22; header comment above `FA.HARVEST_BEFORE`): harvests come as plain items gained
+  (the owner: the Looted view), so `FA.OnItems` (from `D.OnItems`) keeps items gained in a scene with your planters
+  (`FB.gains`, `FA.GAINS_KEEP` s; not while crafting at a station other than a planter, `D.stationName`; Water-class
+  and tools left out), and `FB.harvested` (FA.ApplyCrops: a mature entry empty, or planted again) opens a harvest
+  (`FB.harvest`) from the reading before (`FB.lastRead`) less `FA.HARVEST_BEFORE` s to `FA.HARVEST_AFTER` s after its
+  last harvested spot; `FA.HarvestTick` (ViewTick) closes it: the chat line (`FA.HarvestText`, the value from
+  `P.Average` only when every item has one), the totals per character and kind (`FA.AddYield`, items split by shared
+  words, `FA.SplitHarvest`; trimmed at `FA.YIELD_ITEMS` / `KINDS` / `CHARS`). The Farm window's Yields view
+  (`fa_view`, `FB.view`, memory only; a kind's row has Reset, twice), `/toolbox farm yields [reset [plant]|debug]`
+  (debug: the last harvest's items with itemType / itemClass, to learn what marks a decorative plant). Harness: `H.S.clock` set
   AFTER `H.boot` (it starts afresh), `H.craftingState{ open, station }`, `H.S.inventory`, `H.S.underMouse`.
   At the end, `Toolbox.Planner` (PL; owner, 2026-10-15,
   the 1.9.0 feature; header comment): the crafting planner, `/toolbox plan [recipe]`, its own window, taking turns
@@ -892,7 +902,7 @@ owner 2026-10-19, a player's request), x, y }` (a saved place "left", from beta 
 | `notify` | `{ v = 1, compact = bool (the window), font = 9..32 (the window; unset: the theme's), sources = { [key] = { on = bool, seen = last value delivered, via = "window"/"hud"/"chat"/"banner" (API 60), sound = bool, soundKey = one of N.SOUNDS (default "notify") } } }`; durability's `seen` is `{ [item key] = "low"/"broken" }`, events' `{ [occurrence] = start (UTC seconds, as text) }`; friends / guild don't keep `seen`; the older `guild_motd` `{ show, seen }` is read once to take over |
 | `notify_hud` | `{ shade = 0..90 (% black behind the HUD strip; default T.SHADE_DEFAULT, 60, every strip alike), hideAfter = seconds (0 never, 5..60), font = 9..32, spacing = 0..12 (each unset: the XP windows'), x, y }` |
 | `notify_history` | `{ v = 1, list = { { when = "HH:MM", title, text } } }`, newest first, at most 20 (which are new, `fresh`, is kept in memory only) |
-| `farm` (ACCOUNT scope) | `{ v = 2, on = bool (default true), lead = minutes (`FA.LEADS`, default 5), x, y (the Farm window), hud = bool (the Farm HUD, default off), hx, hy (its place), shade = 0..90, nextId, plants = BATCHES { { id, plant, raw, scene, x, y, z (one of its spots), n = plants, spots = "3:0-3;7:1" (planters by their place in that scene's list), stage = "sprout"/"plant"/"mature", water = "needs"/"watered"/nil, due = the soonest watering or nil, ripe = the soonest grown or nil, rate, paused, told = the due last told, toldReady } }, planters = { [scene id] = "planter x y z;..." (sorted by id; at most `FA.PLANTERS_MAX` in all) } }`; v = 1 (2.0.0: a record a plant, `crop` = its spot, planters = { [planter] = scene }) is converted at start; kept by a reset (data, not a setting) |
+| `farm` (ACCOUNT scope) | `{ v = 2, on = bool (default true), lead = minutes (`FA.LEADS`, default 5), x, y (the Farm window), hud = bool (the Farm HUD, default off), hx, hy (its place), shade = 0..90, nextId, plants = BATCHES { { id, plant, raw, scene, x, y, z (one of its spots), n = plants, spots = "3:0-3;7:1" (planters by their place in that scene's list), stage = "sprout"/"plant"/"mature", water = "needs"/"watered"/nil, due = the soonest watering or nil, ripe = the soonest grown or nil, rate, paused, told = the due last told, toldReady } }, planters = { [scene id] = "planter x y z;..." (sorted by id; at most `FA.PLANTERS_MAX` in all) }, yields = { [character] = { [plant] = { h = harvests, p = plants, items = { [item name] = n } } } } (2.2.0) }`; v = 1 (2.0.0: a record a plant, `crop` = its spot, planters = { [planter] = scene }) is converted at start; kept by a reset (data, not a setting) |
 | `prices` (ACCOUNT scope) | `{ v = 1, items = { [lower item name] = { avg = n or false (no sales), sold, last, day, at, game = true (the item card's price, API 63), quest = true (a quest item, API 52's `isQuest` on `ShroudOnItemsGained`: never looked up, kept by a refresh, cleared by a gain saying false) } } }`, at most `P.MAX_KEEP` (600, about 70 KB; 2,000 before 1.8.0, cut at start by `P.KeepSize`) |
 | `welcomed` (ACCOUNT scope) | set after the first-run welcome |
 | `version_seen` (ACCOUNT scope) | the last `T.version` started on this install: another one opens the version window once (`T.WhatsNew`, after the welcome's delay; a new install only notes it; absent = 1.7.0 or before) |
@@ -1572,6 +1582,9 @@ Things the docs don't settle and the game hasn't shown yet. Check before dependi
 - The auto map's town test (`OV.SceneKind`): `isPot` for a player town (Crossroads' id starts "POT_"), and every NPC
   town's scene id holding "City", "Town" or "Village" (only Ardoris's, `Novia_R4_City_Ardoris`, seen);
   `/toolbox overlay auto` names what a scene counts as.
+- Harvest yields: a harvest's items arriving within `FA.HARVEST_AFTER` s of the reading that sees its spots empty (a
+  big bulk harvest may take longer), and planting being the only "Planter Box" crafting state (harvesting opening it
+  too would be fine; another station's items are left out).
 - Find dry plants' arrow (`FA.Bearing`): the docs don't say which world axis is north; assumed Unity's yaw (0 = +z,
   90 = +x) turned by `ShroudGetPlayerCompassHeading() - ShroudGetPlayerOrientation()`, and FollowHeading's reversed
   angle (offset minus heading) turning clockwise as `SetRotation` does. The beacon itself is the game's (sure);

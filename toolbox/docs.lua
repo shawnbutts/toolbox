@@ -130,7 +130,13 @@ D.SECTIONS = {
       .. "here that needs water, and moves it to the next as you water each one. The Farm HUD shows how many "
       .. "are left and how far, with an arrow pointing the way (straight up is ahead of you). It stops once "
       .. "every plant there is watered, when you leave, or when you click Stop finding. Toolbox sees plants "
-      .. "within 60 m, so one farther away counts as it was when you last passed by." },
+      .. "within 60 m, so one farther away counts as it was when you last passed by.",
+    "Harvest yields: after you harvest, chat says what it gave, such as \"Farm: harvested 40 Red Rose Bush: "
+      .. "160 Red Rose, 2 Red Rose Bush Seed\" (with its value when prices are on). Yields in the Farm window "
+      .. "lists, for the character you play, what each plant gives on average by kind, seeds and decorative "
+      .. "plants too (\"2.5%\" means one in forty). Skill makes a difference: Reset (click twice) starts a "
+      .. "kind's count again. Items you gain at your farm a few seconds before or after a harvest count as part "
+      .. "of it." },
   { "Crafting planner",
     "Plan a craft from the recipes you know: the menu's hammer button (Crafting planner) opens the "
       .. "planner, or the button under Settings, Crafting. Type part of a recipe's name: the Recipe list fills "

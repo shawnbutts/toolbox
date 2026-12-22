@@ -638,4 +638,112 @@ return function(t)
     H.chat("/tbx farm dry debug")
     t.ok(H.logged("^  " .. other .. ": 8 dry of 8$"), H.logs())
   end)
+
+  t.test("farm yields (pure): an item's kind by shared words, the split, the chat text, shares", function()
+    local F = Toolbox.Farm
+    local plants = { ["Red Rose Bush"] = 3, ["Royal Elderberry"] = 5 }
+    t.eq(F.YieldKind(plants, "Red Rose"), "Red Rose Bush")
+    t.eq(F.YieldKind(plants, "Elderberry"), "Royal Elderberry")
+    t.eq(F.YieldKind(plants, "Royal Elderberry Seed"), "Royal Elderberry")
+    t.eq(F.YieldKind(plants, "Something Else"), "Royal Elderberry", "no word shared: the kind harvested most")
+    local split, order = F.SplitHarvest(plants, { { name = "Red Rose", n = 6 }, { name = "Elderberry", n = 20 },
+      { name = "Red Rose", n = 3 }, { name = "Red Rose Bush Seed", n = 1 } })
+    t.eq(split["Red Rose Bush"]["Red Rose"], 9)
+    t.eq(table.concat(order["Red Rose Bush"], "|"), "Red Rose|Red Rose Bush Seed")
+    t.eq(split["Royal Elderberry"].Elderberry, 20)
+    local price = function(name) return ({ ["Red Rose"] = 10, ["Red Rose Bush Seed"] = 40 })[name] end
+    t.eq(F.HarvestText("Red Rose Bush", 3, split["Red Rose Bush"], order["Red Rose Bush"], price),
+      "harvested 3 Red Rose Bush: 9 Red Rose, 1 Red Rose Bush Seed (about 130g)")
+    t.eq(F.HarvestText("Red Rose Bush", 3, split["Red Rose Bush"], order["Red Rose Bush"], function() return nil end),
+      "harvested 3 Red Rose Bush: 9 Red Rose, 1 Red Rose Bush Seed", "no value unless every item has a price")
+    t.eq(F.HarvestText("Carrot", 2, {}, {}, price), "harvested 2 Carrot: nothing came to your bags")
+    t.eq(F.ShareText(32, 8), "4.0 each")
+    t.eq(F.ShareText(1, 40), "2.5%")
+    local y = {}
+    for i = 1, F.YIELD_ITEMS + 2 do F.AddYield(y, "shawn", "Carrot", 1, { ["Item " .. i] = i }) end
+    local n = 0
+    for _ in pairs(y.shawn.Carrot.items) do n = n + 1 end
+    t.eq(n, F.YIELD_ITEMS, "the least given dropped")
+    t.eq(y.shawn.Carrot.items["Item 1"], nil)
+    t.eq(y.shawn.Carrot.h .. "," .. y.shawn.Carrot.p, (F.YIELD_ITEMS + 2) .. "," .. (F.YIELD_ITEMS + 2))
+  end)
+
+  t.test("farm yields: a bulk harvest's items, seeds and decorative plants too, in chat and the Yields view", function()
+    lot()
+    local list = field(8, 0xd00000, 120)
+    for _, c in ipairs(list) do c.stage, c.name, c.growthRate, c.growth = "mature", "Red Rose Bush", 1, 1 end
+    adopt(list)
+    H.items({ { "Iron Ore", 2 } })                       -- long before the harvest: not part of it
+    H.advance(Toolbox.Farm.GAINS_KEEP + 1)
+    H.items({ { "Red Rose", 20 }, { "Bucket of Water", 1, { itemClass = "Water" } } })
+    for i, c in ipairs(list) do if i <= 5 then harvest(c) end end
+    H.items({ { "Red Rose", 12 }, { "Red Rose Bush Seed", 1, { itemClass = "Seed" } } })
+    read()
+    t.no(H.logged("^Farm: harvested"), "still gathering its items")
+    for i, c in ipairs(list) do if i > 5 then harvest(c) end end
+    H.items({ { "Decorative Red Rose Bush", 1, { itemType = "decoration" } } })
+    read()
+    H.advance(Toolbox.Farm.HARVEST_AFTER + 1)
+    t.ok(H.logged("^Farm: harvested 8 Red Rose Bush: 32 Red Rose, 1 Red Rose Bush Seed, 1 Decorative Red Rose Bush"
+      .. " %(Brittany Lot%)%.$"), H.logs())
+    t.no(H.logged("Iron Ore"), "an item from before the harvest isn't counted")
+    H.chat("/tbx farm yields")
+    t.ok(H.logged("^Red Rose Bush: 8 harvested$"), H.logs())
+    t.ok(H.logged("^  Red Rose: 4%.0 each$"), H.logs())
+    t.ok(H.logged("^  Red Rose Bush Seed: 12%.5%%$"), H.logs())
+    H.chat("/tbx farm yields debug")
+    t.ok(H.logged("^  1 Decorative Red Rose Bush %(itemType decoration, itemClass nil%)$"), H.logs())
+    H.chat("/tbx farm")
+    H.click("toolbox_farm", "fa_view")
+    local w = H.S.windows.toolbox_farm
+    t.eq(w:Find("fa_view").text, "Plants")
+    local r1, r2 = w:Find("fa_row_1"), w:Find("fa_row_2")
+    t.eq(r1.children[1].text .. " | " .. r1.children[2].text .. " | " .. r1.children[3].text,
+      "Red Rose Bush | 8 harvested | Reset")
+    t.eq(r2.children[1].text .. " | " .. r2.children[2].text, "  Red Rose | 4.0 each")
+    t.ok(r2.children[3].visible == false, "an item line has no button")
+    H.S.crops = {}
+    for _, c in ipairs(list) do H.S.crops[#H.S.crops + 1] = c end
+    H.advance(Toolbox.Farm.SAVE_EVERY + 1)
+    H.restart(nil, true)
+    H.S.clock = T0 + 100
+    H.chat("/tbx farm yields")
+    t.ok(H.logged("^  Red Rose: 4%.0 each$"), "kept across a restart")
+    H.chat("/tbx farm")
+    H.click("toolbox_farm", "fa_view")
+    H.call(function() H.S.windows.toolbox_farm:Find("fa_row_1").children[3].onClick() end)
+    H.call(function() H.S.windows.toolbox_farm:Find("fa_row_1").children[3].onClick() end)
+    t.ok(H.logged("^Farm: cleared your Red Rose Bush yields%.$"), H.lastLog())
+    t.eq(next(Toolbox.Farm.Yields() or {}), nil, "nothing left")
+    H.chat("/tbx farm yields")
+    t.ok(H.logged("^Farm: no harvests counted yet for this character%.$"), H.lastLog())
+  end)
+
+  t.test("farm yields: harvested and planted again between two readings; crafting at a station doesn't count",
+    function()
+    lot()
+    adopt({ growing("aaaaaaaaaaaa", 1, 121, "Carrot", { stage = "mature" }),
+            growing("aaaaaaaaaaaa", 2, 122, "Carrot", { stage = "mature" }) })
+    H.items({ { "Carrot", 8 } })
+    for _, c in ipairs(H.S.crops) do c.stage, c.needsWater, c.nextWaterIn = "sprout", true, 0 end   -- replanted
+    read()
+    H.advance(Toolbox.Farm.HARVEST_AFTER + 1)
+    t.ok(H.logged("^Farm: harvested 2 Carrot: 8 Carrot %(Brittany Lot%)%.$"), H.logs())
+    H.craftingState{ open = true, station = "Planter Box" }   -- planting: counted
+    for _, c in ipairs(H.S.crops) do c.stage = "mature" end
+    read()
+    H.items({ { "Carrot", 6 } })
+    for _, c in ipairs(H.S.crops) do c.stage, c.needsWater, c.nextWaterIn = "sprout", true, 0 end
+    read()
+    H.advance(Toolbox.Farm.HARVEST_AFTER + 1)
+    t.ok(H.logged("^Farm: harvested 2 Carrot: 6 Carrot"), H.lastLog())
+    H.craftingState{ open = true, station = "Anvil" }
+    for _, c in ipairs(H.S.crops) do c.stage = "mature" end
+    read()
+    H.items({ { "Carrot", 5 } })
+    for _, c in ipairs(H.S.crops) do harvest(c) end
+    read()
+    H.advance(Toolbox.Farm.HARVEST_AFTER + 1)
+    t.ok(H.logged("^Farm: harvested 2 Carrot: nothing came to your bags"), H.lastLog())
+  end)
 end

@@ -984,7 +984,7 @@ end
 
 -- ShroudOnItemsGained's list as plain rows { name, quantity, isQuest, itemType } (review 85: the list and its rows may
 -- be game objects, read through T.List / T.Field once here for the log, the prices and the day's model).
-D.ITEM_FIELDS = { "name", "quantity", "isQuest", "itemType" }
+D.ITEM_FIELDS = { "name", "quantity", "isQuest", "itemType", "itemClass", "isTool" }
 function D.ReadItems(items)
   local rows = {}
   for _, it in ipairs(T.List(items)) do
@@ -999,6 +999,7 @@ function D.OnItems(items, dropped)
   local rows = D.ReadItems(items)
   pcall(D.NoteItems, rows, dropped)
   if T.Prices then pcall(T.Prices.NoteItems, rows) end
+  if T.Farm then pcall(T.Farm.OnItems, rows) end
   if D.day and D.AddItems(D.day, rows, dropped, D.stationOpen) then changed() end
 end
 
@@ -1012,6 +1013,8 @@ end
 
 function D.OnCraftingState(state)
   D.stationOpen = T.Field(state, "open") == true
+  local station = T.Field(state, "station")
+  D.stationName = (D.stationOpen and type(station) == "string") and station or nil
 end
 
 -- At start: whether a crafting window is already open (a /lua reload at a station).
@@ -3910,10 +3913,14 @@ function FA.ApplyCrops(rows, raw, scene, x, y, z, radius, now)
       local e = entries[c.id]
       if c.stage == "empty" then
         if e then                                          -- harvested or dug up
+          if e.stage == "mature" then FB.harvested(e.plant, tnow) end
           keys[FB.keyOf(e)], entries[c.id], touched = true, nil, true
         end
       else
         local name = type(c.name) == "string" and c.name ~= "" and c.name or "Crop"
+        if e and e.stage == "mature" and (c.stage ~= "mature" or e.plant:lower() ~= name:lower()) then
+          FB.harvested(e.plant, tnow)                      -- harvested and planted again between two readings
+        end
         if e and e.plant:lower() ~= name:lower() then      -- another crop in that spot
           keys[FB.keyOf(e)], e = true, nil
         end
@@ -3945,6 +3952,7 @@ function FA.ApplyCrops(rows, raw, scene, x, y, z, radius, now)
     end
   end
   if touched then FB.regroup(raw, scene, entries, keys) end
+  FB.lastRead = tnow
   local names = {}
   for name in pairs(plantedNow) do names[#names + 1] = name end
   table.sort(names)
@@ -4293,16 +4301,16 @@ function FA.Bearing(fromX, fromZ, x, z, turn)
   return math.floor(math.deg(atan2(dx, dz)) + turn + 0.5) % 360
 end
 
-local function dryTurn()
+function FB.dryTurn()
   local okH, h = pcall(ShroudGetPlayerCompassHeading)
   local okO, o = pcall(ShroudGetPlayerOrientation)
   if not (okH and okO and type(h) == "number" and type(o) == "number") then return nil end
   return h - o
 end
 
-local function dryLabel(e) return ("Farm: " .. e.plant):sub(1, FA.DRY_LABEL_MAX) end
+function FB.dryLabel(e) return ("Farm: " .. e.plant):sub(1, FA.DRY_LABEL_MAX) end
 
-local function dryClearBeacon()
+function FB.dryClearBeacon()
   local dry = FB.dry
   if not dry.label then return end
   local ok, bx, _, _, name = pcall(ShroudGetBeacon)
@@ -4314,7 +4322,7 @@ end
 function FA.DryStop(why)
   local dry = FB.dry
   if not dry.on then return false end
-  dryClearBeacon()
+  FB.dryClearBeacon()
   FB.dry = { on = false }
   T.RemovePeriodic("toolbox_farmdry")
   if why then T.Print(why) end
@@ -4344,7 +4352,7 @@ function FB.dryTarget()
       T.Print("Farm: next, " .. cur.plant .. ", " .. math.floor(d + 0.5) .. " m away (" .. n .. " left to water).")
     end
     dry.id, dry.plant, dry.x, dry.y, dry.z = cur.id, cur.plant, cur.x, cur.y, cur.z
-    local label = dryLabel(cur)
+    local label = FB.dryLabel(cur)
     local ok, set = pcall(ShroudSetBeacon, cur.x, cur.y, cur.z, label)
     dry.label = (ok and set) and label or nil
   end
@@ -4363,7 +4371,7 @@ function FA.DryTick()
   local x, y, z = ShroudPlayerX, ShroudPlayerY, ShroudPlayerZ
   if not (dry.x and type(x) == "number" and type(y) == "number" and type(z) == "number") then return end
   dry.dist = faDist(dry.x, dry.y, dry.z, x, y, z)
-  local turn = dryTurn()
+  local turn = FB.dryTurn()
   dry.bearing = turn and FA.Bearing(x, z, dry.x, dry.z, turn) or nil
   FA.HudUpdate(true)
 end
@@ -4420,7 +4428,7 @@ end
 
 function FA.DryDebugLines()
   local dry = FB.dry
-  local turn = dryTurn()
+  local turn = FB.dryTurn()
   local okH, h = pcall(ShroudGetPlayerCompassHeading)
   local okO, o = pcall(ShroudGetPlayerOrientation)
   local lines = { string.format("Find dry: %s; you %s, %s, %s; heading %s, orientation %s, turn %s",
@@ -4461,6 +4469,273 @@ function FA.DryDebugLines()
 end
 
 -- ---------------------------------------------------------------------------
+-- Harvest yields (owner, 2026-12-22, for 2.2.0): what a harvest brought. The game reports a harvest as plain items
+-- gained (the Loot Tracker's Looted view; owner), so the items gained in a scene with your planters are kept a short
+-- while (`FB.gains`, memory only), and a reading that finds ripe plants of yours harvested (`FB.harvested` from
+-- FA.ApplyCrops: a mature spot now empty, or planted again) opens a harvest taking the items gained since the reading
+-- before and for `FA.HARVEST_AFTER` s more (a bulk harvest over several readings stays one). Water (a bucket back from
+-- planting) and tools are left out. Several kinds at once: each item goes to the kind sharing most words with its name,
+-- else the kind harvested most. Then chat says it ("Farm: harvested 40 Red Rose Bush: 160 Red Rose, 2 Red Rose Bush
+-- Seed (about 640g)": the value only when every item has a price) and the character's totals keep it, per kind
+-- (`faPrefs.yields[character][plant] = { h = harvests, p = plants, items = { [name] = n } }`; skill makes a
+-- difference, owner: seeds and decorative plants are a low chance), shown as each item's share per plant (the
+-- Farm window's Yields view, /toolbox farm yields). Nothing is classed (a decorative plant is just its own name);
+-- `/toolbox farm yields debug` prints the last harvest's items with their itemType / itemClass.
+-- ---------------------------------------------------------------------------
+FA.HARVEST_BEFORE = 2           -- seconds before the reading before a harvest's items may have come
+FA.HARVEST_AFTER = 8            -- seconds a harvest takes items after its last harvested spot was seen
+FA.GAINS_KEEP = 30              -- seconds an item gained near your planters is kept for a harvest
+FA.GAINS_MAX = 200
+FA.YIELD_ITEMS = 12             -- item names kept a kind (the least given dropped)
+FA.YIELD_KINDS = 40             -- kinds kept a character (the least harvested dropped)
+FA.YIELD_CHARS = 12             -- characters kept (the fewest harvests dropped)
+FB.gains = {}
+FB.harvest = nil                -- the harvest being gathered: { plants = { [plant] = n }, from, til, items = {...} }
+FB.lastHarvest = nil            -- its rows, for /toolbox farm yields debug
+
+function FB.farmKeeps(it)
+  local class = type(it.itemClass) == "string" and it.itemClass:lower() or ""
+  return type(it.name) == "string" and it.name ~= "" and class ~= "water" and it.isTool ~= true
+end
+
+-- From D.OnItems (rows from D.ReadItems): kept while in a scene with your planters, not crafting at a station
+-- (planting is a craft at the planter, "Planter Box": that one doesn't count as crafting).
+function FA.OnItems(rows)
+  if not (FA.GetOn() and type(rows) == "table") then return end
+  if D.stationOpen and not (D.stationName or ""):lower():find("planter", 1, true) then return end
+  local raw = faScene()
+  if raw == "" or not faPlantersIn(raw) then return end
+  local now = T.Now()
+  for _, it in ipairs(rows) do
+    if FB.farmKeeps(it) then
+      local n = type(it.quantity) == "number" and math.max(1, math.floor(it.quantity)) or 1
+      local g = { t = now, name = it.name, n = n, itemType = it.itemType, itemClass = it.itemClass }
+      local h = FB.harvest
+      if h and now <= h.til then
+        h.items[#h.items + 1] = g
+      else
+        FB.gains[#FB.gains + 1] = g
+      end
+    end
+  end
+  while #FB.gains > FA.GAINS_MAX or (FB.gains[1] and now - FB.gains[1].t > FA.GAINS_KEEP) do
+    table.remove(FB.gains, 1)
+  end
+end
+
+-- A ripe plant of yours seen harvested in the reading at `tnow`.
+function FB.harvested(plant, tnow)
+  local h = FB.harvest
+  if not h then
+    local from = (FB.lastRead or (tnow - FA.CROPS_EVERY)) - FA.HARVEST_BEFORE
+    h = { plants = {}, items = {}, from = from, scene = select(2, faScene()) }
+    local rest = {}
+    for _, g in ipairs(FB.gains) do
+      if g.t >= from then h.items[#h.items + 1] = g else rest[#rest + 1] = g end
+    end
+    FB.gains, FB.harvest = rest, h
+  end
+  h.plants[plant] = (h.plants[plant] or 0) + 1
+  h.til = tnow + FA.HARVEST_AFTER
+end
+
+function FB.yieldWords(text)
+  local words = {}
+  for w in text:lower():gmatch("%a+") do words[w] = true end
+  return words
+end
+
+-- Which harvested kind an item belongs to (pure): the one sharing most words with its name, else the most plants.
+function FA.YieldKind(plants, name)
+  local best, bestShared, bestN = nil, 0, -1
+  local words = FB.yieldWords(name)
+  local kinds = {}
+  for plant in pairs(plants) do kinds[#kinds + 1] = plant end
+  table.sort(kinds)
+  for _, plant in ipairs(kinds) do
+    local shared = 0
+    for w in pairs(FB.yieldWords(plant)) do if words[w] then shared = shared + 1 end end
+    local n = plants[plant]
+    if shared > bestShared or (shared == bestShared and n > bestN) then best, bestShared, bestN = plant, shared, n end
+  end
+  return best
+end
+
+-- A harvest's items by kind (pure): { [plant] = { [name] = n } } and each kind's names in the order given.
+function FA.SplitHarvest(plants, items)
+  local out, order = {}, {}
+  for plant in pairs(plants) do out[plant], order[plant] = {}, {} end
+  for _, g in ipairs(items) do
+    local plant = FA.YieldKind(plants, g.name)
+    if plant then
+      local t = out[plant]
+      if not t[g.name] then order[plant][#order[plant] + 1] = g.name end
+      t[g.name] = (t[g.name] or 0) + g.n
+    end
+  end
+  return out, order
+end
+
+-- The chat line for one kind (pure): "harvested 40 Red Rose Bush: 160 Red Rose, 2 Red Rose Bush Seed". `price` =
+-- name -> gold each or nil; the value added only when every item has one.
+function FA.HarvestText(plant, n, items, order, price)
+  local parts, value, priced = {}, 0, true
+  for _, name in ipairs(order) do
+    local k = items[name]
+    parts[#parts + 1] = T.FormatNumber(k) .. " " .. name
+    local each = price and price(name)
+    if type(each) == "number" then value = value + each * k else priced = false end
+  end
+  local text = "harvested " .. T.FormatNumber(n) .. " " .. plant
+    .. (#parts > 0 and (": " .. table.concat(parts, ", ")) or ": nothing came to your bags")
+  if #parts > 0 and priced and value > 0 then text = text .. " (about " .. T.Prices.Format(value) .. ")" end
+  return text
+end
+
+function FB.yieldPrice(name) return T.Prices and T.Prices.Average(name) or nil end
+
+function FB.yieldChar()
+  local ok, name = pcall(T.CharacterName)
+  return (ok and type(name) == "string" and name ~= "") and name or nil
+end
+
+function FB.trimLeast(t, size, max)
+  local n = 0
+  for _ in pairs(t) do n = n + 1 end
+  while n > max do
+    local least, leastSize = nil, math.huge
+    for k, v in pairs(t) do
+      local s = size(v)
+      if s < leastSize or (s == leastSize and least and k < least) then least, leastSize = k, s end
+    end
+    t[least], n = nil, n - 1
+  end
+end
+function FB.itemCount(n) return n end
+function FB.kindSize(k) return k.p or 0 end
+function FB.charSize(c)
+  local h = 0
+  for _, k in pairs(c) do h = h + (k.h or 0) end
+  return h
+end
+
+-- Adds one harvest to the character's totals (pure over `yields`).
+function FA.AddYield(yields, char, plant, n, items)
+  yields[char] = yields[char] or {}
+  local c = yields[char]
+  c[plant] = c[plant] or { h = 0, p = 0, items = {} }
+  local k = c[plant]
+  k.h, k.p = k.h + 1, k.p + n
+  for name, count in pairs(items) do k.items[name] = (k.items[name] or 0) + count end
+  FB.trimLeast(k.items, FB.itemCount, FA.YIELD_ITEMS)
+  FB.trimLeast(c, FB.kindSize, FA.YIELD_KINDS)
+  FB.trimLeast(yields, FB.charSize, FA.YIELD_CHARS)
+end
+
+-- Closes the harvest once its items have come (FA.ViewTick).
+function FA.HarvestTick()
+  local h = FB.harvest
+  if not h or T.Now() <= h.til then return end
+  FB.harvest = nil
+  local split, order = FA.SplitHarvest(h.plants, h.items)
+  FB.lastHarvest = h
+  local char = FB.yieldChar()
+  local kinds = {}
+  for plant in pairs(h.plants) do kinds[#kinds + 1] = plant end
+  table.sort(kinds)
+  for _, plant in ipairs(kinds) do
+    T.Print("Farm: " .. FA.HarvestText(plant, h.plants[plant], split[plant], order[plant], FB.yieldPrice)
+      .. (h.scene ~= "" and (" (" .. h.scene .. ")") or "") .. ".")
+    if char then
+      faPrefs.yields = faPrefs.yields or {}
+      FA.AddYield(faPrefs.yields, char, plant, h.plants[plant], split[plant])
+      faDirty = true
+    end
+  end
+  FA.Refresh(true)
+end
+
+-- An item's share (pure): "4.1 each" from one a plant, else a percentage ("2.5%").
+function FA.ShareText(count, plants)
+  if plants <= 0 then return "" end
+  local per = count / plants
+  if per >= 1 then return string.format("%.1f each", per) end
+  return string.format("%.1f%%", per * 100)
+end
+
+function FB.yieldOrder(a, b) return a.n > b.n or (a.n == b.n and a.name < b.name) end
+
+-- The Yields view's lines (pure) for a character's totals: a kind's line, then its items, the most given first.
+function FA.YieldLines(c)
+  local lines, kinds = {}, {}
+  for plant in pairs(c or {}) do kinds[#kinds + 1] = plant end
+  table.sort(kinds)
+  for _, plant in ipairs(kinds) do
+    local k = c[plant]
+    lines[#lines + 1] = { kind = "yield", plant = plant, text = plant, status = T.FormatNumber(k.p) .. " harvested"
+      .. (k.h > 1 and (" (" .. k.h .. " harvests)") or "") }
+    local items = {}
+    for name, n in pairs(k.items) do items[#items + 1] = { name = name, n = n } end
+    table.sort(items, FB.yieldOrder)
+    for _, it in ipairs(items) do
+      lines[#lines + 1] = { kind = "item", plant = plant, text = "  " .. it.name, status = FA.ShareText(it.n, k.p) }
+    end
+  end
+  return lines
+end
+
+function FA.Yields(char)
+  local all = faPrefs.yields or {}
+  return all[char or FB.yieldChar() or ""]
+end
+
+-- Forgets a kind's yields for this character (plant nil: all of them); returns how many kinds went.
+function FA.ResetYields(plant)
+  local c = FA.Yields()
+  if not c then return 0 end
+  local n = 0
+  for k in pairs(c) do
+    if plant == nil or k:lower() == plant:lower() then c[k], n = nil, n + 1 end
+  end
+  if n > 0 then faSave() end
+  return n
+end
+
+-- The saved yields, checked (another version's or a hand edit): { [char] = { [plant] = { h, p, items } } }.
+function FB.readYields(saved)
+  local out = nil
+  for char, c in pairs(type(saved) == "table" and saved or {}) do
+    for plant, k in pairs(type(c) == "table" and c or {}) do
+      if type(char) == "string" and type(plant) == "string" and type(k) == "table" and type(k.h) == "number"
+          and type(k.p) == "number" and k.p >= 1 and type(k.items) == "table" then
+        local items = {}
+        for name, n in pairs(k.items) do
+          if type(name) == "string" and type(n) == "number" and n > 0 then items[name] = math.floor(n) end
+        end
+        out = out or {}
+        out[char] = out[char] or {}
+        out[char][plant] = { h = math.max(1, math.floor(k.h)), p = math.floor(k.p), items = items }
+      end
+    end
+  end
+  return out
+end
+
+function FA.YieldDebugLines()
+  local h = FB.lastHarvest
+  if not h then return { "Farm yields: no harvest seen since the start." } end
+  local kinds = {}
+  for plant, n in pairs(h.plants) do kinds[#kinds + 1] = n .. " " .. plant end
+  table.sort(kinds)
+  local lines = { "Last harvest: " .. table.concat(kinds, ", ") .. "; items gained:" }
+  for _, g in ipairs(h.items) do
+    lines[#lines + 1] = string.format("  %d %s (itemType %s, itemClass %s)", g.n, g.name, tostring(g.itemType),
+      tostring(g.itemClass))
+  end
+  return lines
+end
+
+-- ---------------------------------------------------------------------------
 -- The Farm window
 -- ---------------------------------------------------------------------------
 local faWin, faRows, faEl = nil, {}, {}
@@ -4481,11 +4756,17 @@ local function faClick(i)
     FA.Compass(l.raw, l.x, l.y, l.z, l.text)
     return
   end
+  if l.kind == "item" then return end
   local now = T.Now()
   if faConfirm and faConfirm.row == i and now - faConfirm.at <= FA.CONFIRM then
     faConfirm = nil
-    local n = FA.Forget(l.raw, l.plant)
-    T.Print("Farm: forgot " .. n .. " " .. l.plant .. ".")
+    if l.kind == "yield" then
+      FA.ResetYields(l.plant)
+      T.Print("Farm: cleared your " .. l.plant .. " yields.")
+    else
+      local n = FA.Forget(l.raw, l.plant)
+      T.Print("Farm: forgot " .. n .. " " .. l.plant .. ".")
+    end
     FA.Refresh(true)
     return
   end
@@ -4516,12 +4797,15 @@ local function faBuild()
     tooltip = "Your compass points at the nearest of your plants here that needs water, and moves to the next as"
       .. " you water them; the Farm HUD shows how many and the way. Click again to stop",
     style = { marginTop = 4, marginLeft = 6 }, onClick = function() FA.FindDry() end }
+  faEl.view = UI.Button{ id = "fa_view", text = "Yields",
+    tooltip = "Switch between your plants and what your harvests gave", style = { marginTop = 4, marginLeft = 6 },
+    onClick = function() FA.ToggleView() end }
   faWin = UI.Window{
     id = FA.WINDOW_ID, title = "Farm", width = 360, height = 360, minWidth = 260, minHeight = 160,
     x = faPrefs.x or T.Window.DEFAULT_X, y = faPrefs.y or T.Window.DEFAULT_Y, escCloses = true,
     style = { paddingLeft = 8, paddingRight = 8, paddingTop = 4, paddingBottom = 6 },
     children = { faEl.empty, UI.Scroll{ style = { flexGrow = 1, marginTop = 2 }, children = { list } }, faEl.next,
-                 UI.Row{ style = { alignItems = "center" }, children = { faEl.add, faEl.dry } } },
+                 UI.Row{ style = { alignItems = "center" }, children = { faEl.add, faEl.dry, faEl.view } } },
   }
   faRows = rows
 end
@@ -4537,7 +4821,8 @@ function FA.Refresh(force)
   local minute = math.floor(now / 60)
   if not force and not faDirty and minute == faDrawnMinute and T.Now() - faDrawnAt < 30 then return end
   faDrawnAt, faDrawnMinute = T.Now(), minute
-  local lines = FA.Lines(faPrefs.plants, now)
+  local yields = FB.view == "yields"
+  local lines = yields and FA.YieldLines(FA.Yields()) or FA.Lines(faPrefs.plants, now)
   faShown = {}
   for i, r in ipairs(faRows) do
     local l = lines[i]
@@ -4545,21 +4830,44 @@ function FA.Refresh(force)
     T.SetVisible(r.row, l ~= nil)
     if l then
       T.SetText(r.name, l.text)
-      T.SetStyle(r.name, { color = l.kind == "place" and "@gold" or "@text" })
+      T.SetStyle(r.name, { color = (l.kind == "place" or l.kind == "yield") and "@gold" or "@text" })
       T.SetText(r.status, l.status or "")
       local confirming = faConfirm and faConfirm.row == i and T.Now() - faConfirm.at <= FA.CONFIRM
-      T.SetText(r.button, l.kind == "place" and "Compass" or (confirming and "Sure?" or "Forget"))
-      T.SetTooltip(r.button, l.kind == "place" and "Point your compass at these plants (the game's beacon; in"
-        .. " that scene)" or "Forget these plants (dug up, or not yours): click twice")
+      T.SetVisible(r.button, l.kind ~= "item")
+      if l.kind == "yield" then
+        T.SetText(r.button, confirming and "Sure?" or "Reset")
+        T.SetTooltip(r.button, "Clear this kind's yields (click twice): to start counting again, say at a new skill"
+          .. " level")
+      else
+        T.SetText(r.button, l.kind == "place" and "Compass" or (confirming and "Sure?" or "Forget"))
+        T.SetTooltip(r.button, l.kind == "place" and "Point your compass at these plants (the game's beacon; in"
+          .. " that scene)" or "Forget these plants (dug up, or not yours): click twice")
+      end
     end
   end
   T.SetText(faEl.dry, FB.dry.on and "Stop finding" or "Find dry plants")
+  T.SetText(faEl.view, yields and "Plants" or "Yields")
   local more = #lines - #faRows
-  T.SetText(faEl.next, FA.NextText(lines) .. (more > 0 and (" (+" .. more .. " more lines)") or ""))
-  T.SetText(faEl.empty, #lines == 0 and ("Nothing planted yet. Plant or water a crop at your planter, or stand by it"
-    .. " and click Add planters near me: the Farm window lists your crops, and reminds you when they need water.")
-    or "")
+  local moreText = more > 0 and (" (+" .. more .. " more lines)") or ""
+  if yields then
+    T.SetText(faEl.next, #lines == 0 and "" or ("What each plant gave " .. (FB.yieldChar() or "you")
+      .. ", by kind: skill makes a difference." .. moreText))
+    T.SetText(faEl.empty, #lines == 0 and ("No harvests yet. Harvest your ripe plants: each harvest says in chat what"
+      .. " it gave, and this lists what each plant gives you on average, seeds and decorative plants too.") or "")
+  else
+    T.SetText(faEl.next, FA.NextText(lines) .. moreText)
+    T.SetText(faEl.empty, #lines == 0 and ("Nothing planted yet. Plant or water a crop at your planter, or stand by"
+      .. " it and click Add planters near me: the Farm window lists your crops, and reminds you when they need water.")
+      or "")
+  end
   T.SetVisible(faEl.empty, #lines == 0)
+end
+
+-- The window's view: your plants or the yields (memory only).
+function FA.ToggleView()
+  FB.view = FB.view == "yields" and "plants" or "yields"
+  faConfirm = nil
+  FA.Refresh(true)
 end
 
 function FA.Open()
@@ -4800,6 +5108,7 @@ function FA.ViewTick()
     faCheckedAt = now
     FA.Check()
   end
+  FA.HarvestTick()
   FA.HudUpdate()
   if faWin and faWin.GetPosition then
     local ok, x, y = pcall(faWinPosition)
@@ -4881,6 +5190,7 @@ function FA.Init()
     if saved.hud == true then faPrefs.hud = true end
     if type(saved.shade) == "number" and T.ShadeOf(saved.shade) == saved.shade then faPrefs.shade = saved.shade end
     if type(saved.nextId) == "number" then faPrefs.nextId = math.floor(saved.nextId) end
+    faPrefs.yields = FB.readYields(saved.yields)
     local planters = type(saved.planters) == "table" and saved.planters or {}
     if saved.v == FA.FORMAT then
       local byIndex = {}
@@ -4915,6 +5225,9 @@ function FA.Init()
     faSave()
   end
   faSummed, faFullWarned = nil, false
+  FB.gains, FB.harvest, FB.lastRead = {}, nil, nil
+  if FB.dry.on then T.RemovePeriodic("toolbox_farmdry") end
+  FB.dry = { on = false }
   faPrev, faCropsAt, faAddNear = { raw = nil, spots = {} }, -math.huge, false
   faFullAt, faFullRaw = -math.huge, nil
   faDirty, faSavedAt, faCheckedAt = false, -math.huge, -math.huge
@@ -4944,7 +5257,8 @@ end
 
 T.AddCommand("farm", "the farm tracker: your crops and when they need water (farm: the Farm window; farm list; farm"
   .. " forget <plant>; farm add (planters near you); farm dry [stop|debug] (your compass at the nearest plant needing"
-  .. " water); farm hud [on|off]; farm on|off; farm debug; farm probe [seconds|stop])",
+  .. " water); farm yields [reset [plant]|debug] (what your harvests gave); farm hud [on|off]; farm on|off; farm"
+  .. " debug; farm probe [seconds|stop])",
   function(rest)
   local word, args = T.ParseArgs(rest)
   word = word:lower()
@@ -4974,6 +5288,20 @@ T.AddCommand("farm", "the farm tracker: your crops and when they need water (far
     T.Print(n > 0 and ("Farm: forgot " .. n .. " " .. args .. ".") or ("Farm: no plant named '" .. args .. "'."))
   elseif word == "add" then
     FA.AddNear()
+  elseif word == "yields" then
+    local a = args:lower()
+    if a == "debug" then
+      for _, l in ipairs(FA.YieldDebugLines()) do T.Print(l) end
+    elseif a:sub(1, 5) == "reset" then
+      local plant = Toolbox.Trim(args:sub(6))
+      local n = FA.ResetYields(plant ~= "" and plant or nil)
+      T.Print(n > 0 and ("Farm: cleared " .. (plant ~= "" and (plant .. " yields") or "all your yields") .. ".")
+        or "Farm: no such yields.")
+    else
+      local lines = FA.YieldLines(FA.Yields())
+      if #lines == 0 then T.Print("Farm: no harvests counted yet for this character.") end
+      for _, l in ipairs(lines) do T.Print(l.text .. ": " .. l.status) end
+    end
   elseif word == "dry" then
     if args:lower() == "debug" then
       for _, l in ipairs(FA.DryDebugLines()) do T.Print(l) end
