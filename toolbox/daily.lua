@@ -4730,12 +4730,22 @@ function FB.readYields(saved)
 end
 
 function FA.YieldDebugLines()
+  local stored = {}
+  for char, c in pairs(faPrefs.yields or {}) do
+    local kinds = {}
+    for plant, k in pairs(c) do kinds[#kinds + 1] = plant .. " " .. tostring(k.p) end
+    table.sort(kinds)
+    stored[#stored + 1] = tostring(char) .. ": " .. table.concat(kinds, ", ")
+  end
+  table.sort(stored)
+  local head = string.format("Farm yields: character %s, view %s, window %s; kept: %s", tostring(FB.yieldChar()),
+    tostring(FB.view), tostring(FA.IsShown()), #stored > 0 and table.concat(stored, "; ") or "none")
   local h = FB.lastHarvest
-  if not h then return { "Farm yields: no harvest seen since the start." } end
+  if not h then return { head, "No harvest seen since the start." } end
   local kinds = {}
   for plant, n in pairs(h.plants) do kinds[#kinds + 1] = n .. " " .. plant end
   table.sort(kinds)
-  local lines = { "Last harvest: " .. table.concat(kinds, ", ") .. "; items gained:" }
+  local lines = { head, "Last harvest: " .. table.concat(kinds, ", ") .. "; items gained:" }
   for _, g in ipairs(h.items) do
     lines[#lines + 1] = string.format("  %d %s (itemType %s, itemClass %s)", g.n, g.name, tostring(g.itemType),
       tostring(g.itemClass))
