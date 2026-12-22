@@ -746,4 +746,30 @@ return function(t)
     H.advance(Toolbox.Farm.HARVEST_AFTER + 1)
     t.ok(H.logged("^Farm: harvested 2 Carrot: nothing came to your bags"), H.lastLog())
   end)
+
+  t.test("farm: Find dry plants: within a metre the arrow flashes and the line says here", function()
+    lot()
+    H.S.files["toolbox/skillmarks.png"] = true
+    adopt({ growing("aaaaaaaaaaaa", 1, 125, "Carrot", { needsWater = true, nextWaterIn = 0, y = 43.2 }) })
+    H.chat("/tbx farm dry")
+    H.advance(1, 0.5)
+    local f = H.S.frames.toolbox_farmhud
+    t.eq(f:Find("fh_dry").text, "Dry: 1 here; Carrot, 5 m")
+    local arrow = f:Find("fh_dry_arrow")
+    t.eq(arrow.tint, Toolbox.Launcher.COLOR, "not yet")
+    H.S.pos = { 124.4, 42, -56.3 }                       -- under a metre across the ground (the planter stands higher)
+    H.advance(0.5, 0.5)
+    t.eq(f:Find("fh_dry").text, "Dry: 1 here; Carrot: here")
+    local seen = {}
+    for _ = 1, 4 do
+      H.advance(0.5, 0.5)
+      seen[arrow.tint] = true
+    end
+    t.ok(seen[Toolbox.Farm.DRY_FLASH] and seen[Toolbox.Launcher.COLOR], "flashing")
+    t.ok(arrow.visible ~= false, "shown while close")
+    H.S.pos = { 120, 42, -56 }
+    H.advance(1, 0.5)
+    t.eq(arrow.tint, Toolbox.Launcher.COLOR, "away again: steady")
+    t.eq(f:Find("fh_dry").text, "Dry: 1 here; Carrot, 5 m")
+  end)
 end

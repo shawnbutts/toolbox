@@ -3931,6 +3931,7 @@ function FA.ApplyCrops(rows, raw, scene, x, y, z, radius, now)
           if sown and sown[c.id] then plantedNow[name] = (plantedNow[name] or 0) + 1 end
         end
         e.x, e.y, e.z = px, py, pz
+        e.cx, e.cy, e.cz = c.x, c.y, c.z                   -- (the exact place, memory only: Find dry plants)
         local stage, water, paused, rate = e.stage, e.water, e.paused, e.rate   -- (its key built only on a change)
         if faApplySpot(e, c, now) or isNew then
           if not isNew then keys[FB.key(e.plant, stage, water, paused, rate)] = true end
@@ -4270,7 +4271,9 @@ end
 -- Unity's (atan2(dx, dz)) plus the compass's turn from it (ShroudGetPlayerCompassHeading - ShroudGetPlayerOrientation,
 -- both the character's facing); `/toolbox farm dry debug` prints both and the game's compass markers.
 -- ---------------------------------------------------------------------------
-FA.DRY_EVERY = 1                -- seconds between the finder's distance and arrow updates
+FA.DRY_EVERY = 0.5              -- seconds between the finder's distance and arrow updates (and its flashes)
+FA.DRY_CLOSE = 1                -- metres (across the ground) from the plant: the arrow flashes, "here"
+FA.DRY_FLASH = "@green"         -- the arrow's flash color, close to the plant
 FA.DRY_TURN = 3                 -- degrees the bearing moves before the arrow is set again
 FA.DRY_LABEL_MAX = 40           -- the beacon's label (the game's cut-off)
 FB.dry = { on = false }
@@ -4351,9 +4354,10 @@ function FB.dryTarget()
       local d = faDist(cur.x, cur.y, cur.z, x, y, z)
       T.Print("Farm: next, " .. cur.plant .. ", " .. math.floor(d + 0.5) .. " m away (" .. n .. " left to water).")
     end
-    dry.id, dry.plant, dry.x, dry.y, dry.z = cur.id, cur.plant, cur.x, cur.y, cur.z
+    dry.id, dry.plant = cur.id, cur.plant
+    dry.x, dry.y, dry.z = cur.cx or cur.x, cur.cy or cur.y, cur.cz or cur.z
     local label = FB.dryLabel(cur)
-    local ok, set = pcall(ShroudSetBeacon, cur.x, cur.y, cur.z, label)
+    local ok, set = pcall(ShroudSetBeacon, dry.x, dry.y, dry.z, label)
     dry.label = (ok and set) and label or nil
   end
   return true
@@ -4370,10 +4374,12 @@ function FA.DryTick()
   end
   local x, y, z = ShroudPlayerX, ShroudPlayerY, ShroudPlayerZ
   if not (dry.x and type(x) == "number" and type(y) == "number" and type(z) == "number") then return end
-  dry.dist = faDist(dry.x, dry.y, dry.z, x, y, z)
+  dry.dist = faDist(dry.x, 0, dry.z, x, 0, z)            -- (across the ground: a planter stands above your feet)
   local turn = FB.dryTurn()
   dry.bearing = turn and FA.Bearing(x, z, dry.x, dry.z, turn) or nil
-  FA.HudUpdate(true)
+  dry.close = dry.dist <= FA.DRY_CLOSE
+  dry.blink = dry.close and not dry.blink
+  if not FB.dryShow() then FA.HudUpdate(true) end        -- (the whole strip only when its row isn't built)
 end
 
 -- After each reading while on: the next plant once this one is watered; done when none is left.
@@ -4422,8 +4428,9 @@ function FA.IsFinding() return FB.dry.on == true end
 function FA.DryLine()
   local dry = FB.dry
   if not dry.on or not dry.plant then return nil end
-  return { text = "Dry: " .. dry.left .. " here; " .. dry.plant .. (dry.dist and (", " .. math.floor(dry.dist + 0.5)
-    .. " m") or ""), bearing = dry.bearing }
+  local where = dry.close and ": here" or (dry.dist and (", " .. math.floor(dry.dist + 0.5) .. " m") or "")
+  return { text = "Dry: " .. dry.left .. " here; " .. dry.plant .. where, bearing = dry.bearing, close = dry.close,
+           blink = dry.blink }
 end
 
 function FA.DryDebugLines()
@@ -4960,6 +4967,34 @@ function FB.arrow()
     style = { marginLeft = 0, marginRight = 4, marginTop = 0, marginBottom = 0 } }
 end
 function FB.followArrow(img, bearing) img:FollowHeading{ offset = bearing, reverse = true } end
+function FB.tintArrow(img, color) img:SetTint(color) end
+
+-- The finder's row set in place (from FA.DryTick, twice a second, and FA.HudUpdate): its text, the arrow's bearing,
+-- and within FA.DRY_CLOSE m a flash (the arrow green every other tick). False when the row isn't built or the text
+-- outgrew the strip (FA.HudUpdate then).
+function FB.dryShow(style)
+  local d = FA.DryLine()
+  if not (d and fhEl.column and fhEl.hasDry) then return false end
+  if not style and #d.text > fhState.chars and fhState.chars < FA.HUD_CHARS[2] then return false end
+  fhState.dry = d
+  T.SetText(fhEl.dry, d.text)
+  if style then T.SetStyle(fhEl.dry, style) end
+  local img = fhEl.arrow
+  if img then
+    local b, at = d.bearing, fhEl.arrowAt
+    if b ~= nil and (at == nil or math.abs(((b - at + 180) % 360) - 180) >= FA.DRY_TURN) then
+      pcall(FB.followArrow, img, b)
+      fhEl.arrowAt = b
+    end
+    T.SetVisible(img, b ~= nil or d.close)
+    local tint = d.blink and FA.DRY_FLASH or T.Launcher.COLOR
+    if fhEl.tint ~= tint then
+      pcall(FB.tintArrow, img, tint)
+      fhEl.tint = tint
+    end
+  end
+  return true
+end
 
 local function fhWidth() return math.ceil(T.Window.GetFont() * T.Location.CHAR_W * fhState.chars) end
 local function fhStyle()
@@ -5053,20 +5088,7 @@ function FA.HudUpdate(force)
     return
   end
   local style = fhStyle()
-  if fhState.dry then
-    T.SetText(fhEl.dry, fhState.dry.text)
-    T.SetStyle(fhEl.dry, style)
-    local b = fhState.dry.bearing
-    if fhEl.arrow then
-      local at = fhEl.arrowAt
-      local moved = b ~= nil and (at == nil or math.abs(((b - at + 180) % 360) - 180) >= FA.DRY_TURN)
-      if moved then
-        pcall(FB.followArrow, fhEl.arrow, b)
-        fhEl.arrowAt = b
-      end
-      T.SetVisible(fhEl.arrow, b ~= nil)
-    end
-  end
+  if fhState.dry then FB.dryShow(style) end
   T.SetText(fhEl.title, fhState.title)
   T.SetStyle(fhEl.title, style)
   for i, label in ipairs(fhEl.lines) do
