@@ -67,7 +67,7 @@ A Shroud of the Avatar Lua add-on. It needs Lua API 65 (`min_api_version` in the
   one, with an arrow and a count on the Farm HUD; Find ripe plants (the wheat icon, `/toolbox farm ripe`) does the
   same for plants ready to harvest. Harvest yields: chat says what each harvest gave, and the Farm window's Yields view
   (`/toolbox farm yields`) lists each kind's average per plant for the character you play (seeds and decorative
-  plants included: skill makes a difference).
+  plants included), totaled over every harvest across sessions until you Reset a kind (skill makes a difference).
 - **Map overlays**: sets of places you mark in a scene, one set shown on its region map and
   minimap at a time: one for loot, one for gathering... Each scene has its own (up to 10, 39 places each)
   and remembers the one it shows; each place in its own shape and color, with a Compass button; the window shows how

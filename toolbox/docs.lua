@@ -136,7 +136,8 @@ D.SECTIONS = {
     "Harvest yields: after you harvest, chat says what it gave, such as \"Farm: harvested 40 Red Rose Bush: "
       .. "160 Red Rose, 2 Red Rose Bush Seed\" (with its value when prices are on). Yields in the Farm window "
       .. "lists, for the character you play, what each plant gives on average by kind, seeds and decorative "
-      .. "plants too (\"2.5%\" means one in forty). Skill makes a difference: Reset (click twice) starts a "
+      .. "plants too (\"2.5%\" means one in forty). The totals add up every harvest you make, across "
+      .. "sessions and logins, until you clear them: skill makes a difference, so Reset (click twice) starts a "
       .. "kind's count again. Items you gain at your farm a few seconds before or after a harvest count as part "
       .. "of it." },
   { "Crafting planner",

@@ -236,7 +236,8 @@ jobs, the most urgent first, each with its place. Missed a plant in a big field?
 drop icon on the Farm HUD) points your compass at the nearest plant needing water and moves on as you water each one,
 with an arrow and a count on the Farm HUD; **Find ripe** (or the wheat icon) does the same for plants ready to
 harvest. After each harvest, chat says what it gave (seeds and decorative plants included), and the Farm
-window's **Yields** lists what each plant gives you on average, by kind. Shared by every character on this computer.
+window's **Yields** lists what each plant gives you on average, by kind: every harvest of the character you play adds
+to it, across sessions, until you Reset a kind. The plants are shared by every character on this computer.
 
 ## Commands
 
