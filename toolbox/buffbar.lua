@@ -55,12 +55,19 @@ BB.GROUP_OLD_DEFAULTS = {
   { "BlessingOfCapacity", "BlessingOfConservation", "BlessingOfExpedience", "BlessingOfPrecision",
     "BlessingOfPrevention", "BlessingOfReclamation", "BlessingOfStamina" },
 }
--- "Group buffs lasting longer than": the choices (seconds; 0 = off) and the default.
+-- "Group buffs lasting longer than": the choices (seconds; 0 = off; "game" = the game's own option) and the default.
+-- The game's buff bar has the same option, "stack buffs lasting longer than": UIOptions.LongBuffGroupMinutes, in
+-- minutes (API 64; the id found by the owner with /toolbox options, 2026-12-24: 30 there, default 15). "game" is the
+-- default (owner, same day), and a save holding 900, the old default, is moved to it once (`groupAfterV`).
 BB.GROUP_AFTER_CHOICES = {
-  { 0, "Off" }, { 300, "5 minutes" }, { 600, "10 minutes" }, { 900, "15 minutes" }, { 1800, "30 minutes" },
+  { "game", "Same as the game" }, { 0, "Off" },
+  { 300, "5 minutes" }, { 600, "10 minutes" }, { 900, "15 minutes" }, { 1800, "30 minutes" },
   { 3600, "1 hour" }, { 7200, "2 hours" }, { 14400, "4 hours" }, { 43200, "12 hours" }, { 86400, "1 day" },
 }
-BB.GROUP_AFTER_DEFAULT = 900
+BB.GROUP_AFTER_DEFAULT = "game"
+BB.GROUP_AFTER_FALLBACK = 900     -- seconds, while the game's option can't be read
+BB.GAME_GROUP_OPTION = "UIOptions.LongBuffGroupMinutes"
+BB.GAME_GROUP_RETRY = 10          -- seconds between reads of it while it can't be read
 -- "Don't repeat a sound for the same effect within" (owner, 2026-10-07): an effect whose expiry or debuff alert came
 -- less than this long after its previous one stays quiet; each alert starts the time again, so a combat staple
 -- sounds once a fight. The two alerts are counted apart. Seconds; 0 = off (the default).
@@ -405,7 +412,8 @@ local function defaults()
   local parts = {}
   for i, p in ipairs(BB.GROUP_DEFAULT) do parts[i] = p end
   return { show = false, size = BB.SIZE_DEFAULT, expire = true, expireSeconds = BB.ALERT_DEFAULT, debuff = true,
-           group = parts, groupAfter = BB.GROUP_AFTER_DEFAULT, replaceStock = false, clickDismiss = false,
+           group = parts, groupAfter = BB.GROUP_AFTER_DEFAULT, groupAfterV = 1, replaceStock = false,
+           clickDismiss = false,
            combatOnly = false, flash = true, repeatQuiet = 0, effectSounds = {} }
 end
 
@@ -447,12 +455,46 @@ local function matchLabel(index, fallback)
   return (desc and desc ~= title) and (title .. "\n" .. desc) or title
 end
 
--- The "group after" limit in use, in seconds (0 = off). This is where a game setting would come
--- in: the game's own buff bar has the same option, but add-ons can't read game settings yet
--- (asked for 2026-09-28). When they can, read it here, and let the player's choice apply only
--- when the game's can't be read.
+-- The game's "stack buffs lasting longer than", in seconds (0 = off), or nil when it can't be read. Kept, read
+-- again on ShroudOnOptionChanged (BB.OnOptionChanged) and, while unreadable, every BB.GAME_GROUP_RETRY s.
+local gameAfter, gameAfterTry = nil, -math.huge
+function BB.ReadGameGroupAfter()
+  gameAfterTry = T.Now()
+  local ok, v = pcall(ShroudGetOption, BB.GAME_GROUP_OPTION)
+  if ok and type(v) == "number" and v == v and v >= 0 and v < 1000000 then
+    gameAfter = math.floor(v * 60 + 0.5)
+  else
+    gameAfter = nil
+  end
+  return gameAfter
+end
+
+function BB.GameGroupAfter()
+  if gameAfter == nil and T.Now() - gameAfterTry >= BB.GAME_GROUP_RETRY then BB.ReadGameGroupAfter() end
+  return gameAfter
+end
+
+-- The "group after" limit in use, in seconds (0 = off): the player's choice, or the game's option.
 function BB.GroupAfter()
-  return prefs.groupAfter or BB.GROUP_AFTER_DEFAULT
+  local v = prefs.groupAfter or BB.GROUP_AFTER_DEFAULT
+  if v == "game" then return BB.GameGroupAfter() or BB.GROUP_AFTER_FALLBACK end
+  return v
+end
+
+-- The limit as words: "30 minutes", "(off)", "the game's setting (30 minutes)".
+function BB.GroupAfterText()
+  local v = prefs.groupAfter or BB.GROUP_AFTER_DEFAULT
+  local secs = BB.GroupAfter()
+  local words = secs <= 0 and "off" or (BB.GroupAfterLabel(secs) or T.FormatDuration(secs))
+  if v ~= "game" then return secs <= 0 and "(off)" or words end
+  return "the game's setting (" .. (BB.GameGroupAfter() and words or ("unreadable, so " .. words)) .. ")"
+end
+
+-- The game's option changed (core's ShroudOnOptionChanged).
+function BB.OnOptionChanged(id)
+  if id ~= BB.GAME_GROUP_OPTION then return end
+  BB.ReadGameGroupAfter()
+  if (prefs.groupAfter or BB.GROUP_AFTER_DEFAULT) == "game" and content and prefs.show then BB.Tick() end
 end
 
 -- A buff's display name, remembered by rune name (it doesn't change; read once, not twice a second).
@@ -1652,6 +1694,7 @@ end
 function BB.Init()
   local saved = T.ReadSaved("buffbar")
   prefs = defaults()
+  gameAfter, gameAfterTry = nil, -math.huge
   alertedAt.debuff, alertedAt.expire, alertedAt.gain = {}, {}, {}
   if type(saved) == "table" then
     prefs.show = saved.show == true
@@ -1665,6 +1708,7 @@ function BB.Init()
     end
     prefs.debuff = saved.debuff ~= false
     if BB.GroupAfterLabel(saved.groupAfter) then prefs.groupAfter = saved.groupAfter end
+    if saved.groupAfterV == nil and saved.groupAfter == BB.GROUP_AFTER_FALLBACK then prefs.groupAfter = "game" end
     if BB.RepeatLabel(saved.repeatQuiet) then prefs.repeatQuiet = saved.repeatQuiet end
     prefs.replaceStock = saved.replaceStock == true
     prefs.clickDismiss = saved.clickDismiss == true
@@ -2252,6 +2296,7 @@ function BB.TestEffectSound(text, when)
   return true, "Playing " .. path .. " (" .. BB.SoundShownName(name) .. ", " .. BB.WhenLabel(when):lower() .. ")."
 end
 
+-- The player's choice: seconds (0 = off) or "game".
 function BB.GetGroupAfter() return prefs.groupAfter or BB.GROUP_AFTER_DEFAULT end
 
 -- Seconds left shown on an icon in its last BB.GetCountdownSeconds() (off by default; owner, 2026-09-29).
@@ -2304,7 +2349,7 @@ function BB.SetRepeat(seconds)
   return true
 end
 
--- Seconds, one of BB.GROUP_AFTER_CHOICES (0 = off). Returns false for anything else.
+-- Seconds, one of BB.GROUP_AFTER_CHOICES (0 = off), or "game". Returns false for anything else.
 function BB.SetGroupAfter(seconds)
   if not BB.GroupAfterLabel(seconds) then return false end
   prefs.groupAfter = seconds

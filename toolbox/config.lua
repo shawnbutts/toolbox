@@ -457,9 +457,10 @@ function C.BuffBarSection()
       B.GetCountdownSeconds(), "How long before the end the seconds appear", function(n) B.SetCountdownSeconds(n) end),
     heading("Grouping"),
     dropdownRow("Group buffs lasting longer than", { id = "buff_group_after", choices = C.GroupAfterLabels(),
-      value = B.GroupAfterLabel(B.GetGroupAfter()) or "15 minutes",
+      value = B.GroupAfterLabel(B.GetGroupAfter()) or "Same as the game",
       tooltip = "Buffs with more time left than this share one slot with a count at the end of the row;"
-        .. " hover it for the list. They move back onto the bar as they near their end.",
+        .. " hover it for the list. They move back onto the bar as they near their end. Same as the game"
+        .. " follows the game's own \"stack buffs lasting longer than\" option.",
       onChange = function(_, value) C.OnGroupAfter(value) end }),
     C.CategoryToggles("buff_cat_", "Always group these kinds", B.GetGroupCategory, B.SetGroupCategory),
     C.NameList("buff_group", "Buffs whose names contain these are always grouped", B.AddGroupPart,
@@ -2472,7 +2473,7 @@ function C.Sync()
   setValue("buff_countdown", B.GetCountdown())
   sliderValue("buff_countdown_secs", B.GetCountdownSeconds())
   setEnabled("buff_countdown_secs", B.GetCountdown())
-  setValue("buff_group_after", B.GroupAfterLabel(B.GetGroupAfter()) or "15 minutes")
+  setValue("buff_group_after", B.GroupAfterLabel(B.GetGroupAfter()) or "Same as the game")
   local parts = B.GroupParts()
   setText("buff_group", "Always group by name: " .. (#parts > 0 and table.concat(parts, ", ") or "none"))
   -- (not the icon size: the consumables and equipment bars use it too)

@@ -1500,13 +1500,15 @@ add("buffs", "show or hide the buff bar (move [x y]; group [after <minutes>|off;
     if verb == "after" then
       local arg = part:lower()
       local minutes = tonumber(arg)
-      local seconds = (arg == "off" and 0) or (minutes and math.floor(minutes * 60 + 0.5)) or -1
+      local seconds = (arg == "off" and 0) or (arg == "game" and "game") or (minutes and math.floor(minutes * 60 + 0.5))
+        or -1
       if not B.SetGroupAfter(seconds) then
         local choices = {}
         for _, ch in ipairs(B.GROUP_AFTER_CHOICES) do
-          if ch[1] > 0 then choices[#choices + 1] = tostring(math.floor(ch[1] / 60)) end
+          if type(ch[1]) == "number" and ch[1] > 0 then choices[#choices + 1] = tostring(math.floor(ch[1] / 60)) end
         end
-        T.Print("Use " .. c .. " after off, or a number of minutes: " .. table.concat(choices, ", ") .. ".")
+        T.Print("Use " .. c .. " after game (the game's own setting), off, or a number of minutes: "
+          .. table.concat(choices, ", ") .. ".")
         return
       end
     elseif verb == "add" or verb == "remove" then
@@ -1528,12 +1530,10 @@ add("buffs", "show or hide the buff bar (move [x y]; group [after <minutes>|off;
       end
       B.SetGroupCategory(key, onoff == "on")
     elseif verb ~= "" then
-      T.Print("Use " .. c .. " after <minutes>|off, cat <Category> on|off, add <name>, remove <name> or reset.")
+      T.Print("Use " .. c .. " after <minutes>|game|off, cat <Category> on|off, add <name>, remove <name> or reset.")
       return
     end
-    local after = B.GetGroupAfter()
-    T.Print("Grouped into one slot: buffs lasting longer than " .. (after > 0 and B.GroupAfterLabel(after) or "(off)")
-      .. ".")
+    T.Print("Grouped into one slot: buffs lasting longer than " .. B.GroupAfterText() .. ".")
     local cats = {}
     for _, k in ipairs(T.Consumables.Categories()) do
       if B.GetGroupCategory(k) then cats[#cats + 1] = k end
@@ -4633,6 +4633,12 @@ end
 function ShroudOnHudLockChanged(locked)
   T.Ran("HUD lock")
   T.Hud.OnLockChanged(locked)
+end
+
+-- One of the game's options changed (API 64): the buff bar may follow "stack buffs lasting longer than".
+function ShroudOnOptionChanged(id, _)
+  T.Ran("option")
+  if T.BuffBar then T.BuffBar.OnOptionChanged(id) end
 end
 
 -- The game window's size, UI scale or mode changed (API 31): strips past an edge come back.

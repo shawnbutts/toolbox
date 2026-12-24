@@ -64,7 +64,7 @@ return function(t)
       "the food and the 7-day potion each have their own icon; the permanent one last")
     t.eq(r[1][1].outlined, true, "the debuff outlined in red")
     t.eq(r[1][2].outlined, false)
-    t.eq(Toolbox.BuffBar.GetGroupAfter() > 0, true, "the buff bar still groups (it isn't affected)")
+    t.eq(Toolbox.BuffBar.GroupAfter() > 0, true, "the buff bar still groups (it isn't affected)")
   end)
 
   t.test("short tooltips: name, debuff and the time left to the minute", function()

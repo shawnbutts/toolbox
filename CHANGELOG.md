@@ -24,6 +24,13 @@ ones included).
   lists what each plant gives the character you play, on average by kind, the free seeds and decorative plants
   too, totaled over every harvest across sessions; Reset starts a kind's count again (say after a skill gain).
 
+### Changed
+
+- The buff bar groups buffs lasting longer than the game's own "stack buffs lasting longer than" option, and
+  follows it when you change it in the game (Settings, Buffs, Group buffs lasting longer than: the new Same as the
+  game). If you kept Toolbox's old default of 15 minutes you get the game's setting now, 15 minutes unless you changed
+  it there; any other time you picked stays.
+
 ### Fixed
 
 - The Farm window and Farm HUD showed one row for a kind growing at two speeds in one place (wheat in a greenhouse

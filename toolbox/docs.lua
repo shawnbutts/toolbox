@@ -254,10 +254,12 @@ D.SECTIONS = {
       .. "its border (Flash, on by default) and sounds its alert; Show seconds left near the end adds the "
       .. "number; and a sweep's size shows the time left whatever its color. The same goes for the consumables "
       .. "and equipment bars (a broken item's sweep covers the whole icon).",
-    "Buffs with more than 15 minutes left (Obsidian potions, for example) share one slot at the end of "
-      .. "the row, showing how many there are; hover it for each one and its time left. A buff moves back onto "
-      .. "the bar once it has less than that left. Change the time with Group buffs lasting longer than (Off "
-      .. "turns it off). To always group a buff, add part of its name under Always group by name; Always group "
+    "Long-lasting buffs (Obsidian potions, for example) share one slot at the end of the row, showing how "
+      .. "many there are; hover it for each one and its time left. Long means more time left than the game's own "
+      .. "\"stack buffs lasting longer than\" option (15 minutes unless you changed it), and Toolbox follows it as "
+      .. "you change it. A buff moves back onto the bar once it has less than that left. Settings, Buffs, Group "
+      .. "buffs lasting longer than picks a time of your own (Off turns it off; Same as the game goes back). "
+      .. "To always group a buff, add part of its name under Always group by name; Always group "
       .. "these kinds groups whole kinds, such as every Blessing.",
     "Show seconds left near the end puts the whole seconds over an icon in its last 30 seconds (or what "
       .. "you choose), on the buff, debuff and consumable icons.",

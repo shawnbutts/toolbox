@@ -49,8 +49,8 @@ like, the seconds counting down at the end. It can sound an alert a set number o
 runs out (the icon flashes red) and when a debuff lands; effects that come so often their sound is noise can be
 muted, picked from your recent alerts, or kept from repeating within a time you choose, and any buff or debuff can play
 your own sound file when you get it or when it's about to run out (record yourself saying its name, put it in
-your Lua folder, then pick it for the effect under Settings, Buffs, Muted effects). Buffs lasting longer than you choose, and whole
-kinds such as blessings, fold into one icon with a count; hover it for the list. It can replace the
+your Lua folder, then pick it for the effect under Settings, Buffs, Muted effects). Buffs lasting longer than you choose (or the game's own
+setting), and whole kinds such as blessings, fold into one icon with a count; hover it for the list. It can replace the
 game's own buff bar, and a click can dismiss a buff. To use your own sounds, put
 `toolbox_buff_expiring.ogg` / `toolbox_debuff_landed.ogg` / `toolbox_notify.ogg` / `toolbox_ping.ogg` /
 `toolbox_tap.ogg` / `toolbox_mail.ogg` (or `.wav`) in your Lua folder, beside the

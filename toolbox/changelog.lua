@@ -10,6 +10,8 @@ Toolbox.CHANGELOG = {
   { "item", "Find ripe plants (the Farm window; /toolbox farm ripe): the same for your plants ready to harvest, moving on as you harvest each one." },
   { "item", "The Farm HUD's title line has an icon for each, a water drop and an ear of wheat: click one to start or stop it (lit while it runs). One runs at a time. The Farm window's buttons are shorter to fit: Add planters, Find dry, Find ripe, Yields." },
   { "item", "Harvest yields: after a harvest, chat says what it gave (\"Farm: harvested 40 Red Rose Bush: 160 Red Rose, 2 Red Rose Bush Seed\", with its value when prices are on). The Farm window's new Yields view (/toolbox farm yields) lists what each plant gives the character you play, on average by kind, the free seeds and decorative plants too, totaled over every harvest across sessions; Reset starts a kind's count again (say after a skill gain)." },
+  { "section", "Changed" },
+  { "item", "The buff bar groups buffs lasting longer than the game's own \"stack buffs lasting longer than\" option, and follows it when you change it in the game (Settings, Buffs, Group buffs lasting longer than: the new Same as the game). If you kept Toolbox's old default of 15 minutes you get the game's setting now, 15 minutes unless you changed it there; any other time you picked stays." },
   { "section", "Fixed" },
   { "item", "The Farm window and Farm HUD showed one row for a kind growing at two speeds in one place (wheat in a greenhouse and outdoors), with the faster plants' watering time. Each speed now has its own row, marked \"(x2)\" for twice as fast." },
   { "version", "2.1.0 - 2026-12-11" },

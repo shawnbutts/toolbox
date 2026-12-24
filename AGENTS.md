@@ -882,7 +882,7 @@ character" sentinel.
 | `daily_window` | `{ shade = 0..90 (% black behind the HUD strip; default T.SHADE_DEFAULT, 60, every strip alike), open = bool, x = number, y = number, hover = bool, hud = bool, compact = bool, hx, hy }` |
 | `daily_detail` | `{ open = bool, x = number, y = number, values = bool, each = bool (the price each in the count: "40 x 5g"; default true), view = "looted"/"crafted"/"gathered", include = bool, markers = bool (runs on the map, API 30; default true) }` |
 | `buffblock` | `{ show = bool (default false), width = 1..30 (icons a row, default 10), size = 20..64, combatOnly = bool, x, y }` |
-| `buffbar` | `{ show, size = 20..64, expire, expireSeconds = 1..60, debuff, flash, groupAfter = seconds (a GROUP_AFTER_CHOICES value, 0 = off), groupCats = { [category] = true }, countdown = bool, countdownSecs = 5..120, group = { name parts }, quiet = { exact effect names, <= BB.QUIET_MAX } (muted: no expiry / debuff sound), quietNames = { [muted rune name] = its shown name } (for the lists when it isn't on you), effectSounds = { [rune name] = { shown, get = path, ["end"] = path } } (paths in the Lua folder, `S.CleanPath`;
+| `buffbar` | `{ show, size = 20..64, expire, expireSeconds = 1..60, debuff, flash, groupAfter = seconds (a GROUP_AFTER_CHOICES value, 0 = off) or "game" (the game's option, the default; groupAfterV = 1 once a save holds it: a 900 without it is moved to "game"), groupCats = { [category] = true }, countdown = bool, countdownSecs = 5..120, group = { name parts }, quiet = { exact effect names, <= BB.QUIET_MAX } (muted: no expiry / debuff sound), quietNames = { [muted rune name] = its shown name } (for the lists when it isn't on you), effectSounds = { [rune name] = { shown, get = path, ["end"] = path } } (paths in the Lua folder, `S.CleanPath`;
 <= BB.SOUNDS_MAX: the effect's own sounds, `BB.PlayAlert`), repeatQuiet = a BB.REPEAT_CHOICES value (seconds, 0 = off: an alert within that long of the same effect's last one, counted per alert kind, is quiet: `BB.Repeats`), replaceStock, clickDismiss, combatOnly, x, y }` |
 | `sounds` | `{ v = 3, volume = 0..100, paths = { [sound key] = "..." }, levels = { [sound key] = 0..100 } (unset: `base`), base = 0 / 100 }`: `base` decided once a character, 0 (`S.LEVEL_NEW`) for a new one (owner, 2026-10-23: sounds off by default), 100 for one that ran Toolbox before (`T.knownCharacter`, `T.KNOWN_KEYS` read before any module saves) or a v = 2 file; a player's effect file plays at 100 until its alert's level is set (`S.EffectiveVolume`); a volume without `v` (before 2026-10-07's louder sounds) is halved once (`S.Init`). Harness: `H.boot` seeds a returning character's `sounds` (base 100) unless `H.newCharacter`. Played at volume x level / 100, twice that for a player's own file (`S.EffectiveVolume`), at most 100 |
 | `buff_timers` | `{ v = 3, timers = { [rune name] = { total, remaining, at = T.Now() } } }`: trusted totals, for a reload |
@@ -1237,9 +1237,13 @@ until the live client's `/toolbox api` reports more). Build against the live cli
   `playersSales`; each absent when the card doesn't show it (and just after login, before the hourly list is fetched).
 - 64: `ShroudGetOptions()` -> `{ id = "Section.Name", section, name, type = boolean/number/string/choice, value,
   default, choices }` (read only; ids the game's internal English names, not listed in the docs), `ShroudGetOption(id)`
-  -> value | nil, "unknownOption"; `ShroudOnOptionChanged(id, value)` (not on the first frame). Used so far only by `/toolbox options
-  [part]` (`T.OptionLines`; harness `H.S.options` from `H.apiVersion` 64): the owner finds the id of the game's "stack
-  buffs lasting longer than" on QA, then `BB.GroupAfter()` can follow it (not guessed).
+  -> value | nil, "unknownOption"; `ShroudOnOptionChanged(id, value)` (not on the first frame). Used by `/toolbox options [part]`
+  (`T.OptionLines`; harness `H.S.options` from `H.apiVersion` 64) and the buff bar's grouping (owner, 2026-12-24: the
+  game's "stack buffs lasting longer than" is `UIOptions.LongBuffGroupMinutes`, minutes, default 15; found with
+  `/toolbox options buff`): "Same as the game" (`groupAfter = "game"`, the default) makes `BB.GroupAfter()` the
+  game's value (`BB.GameGroupAfter`, read lazily, again on `ShroudOnOptionChanged` (core) -> `BB.OnOptionChanged`,
+  and every `BB.GAME_GROUP_RETRY` s while unreadable; then `BB.GROUP_AFTER_FALLBACK`, 15 minutes); a save without
+  `groupAfterV` holding 900 (the old default) moves to it once (owner: the game's default is 15 too).
 - 65: `ShroudGetBags()`, `ShroudGetBagItems(bagId)`, `ShroudMoveItem(itemId, bagId)` (backpack sorting, 20 moves a
   minute for all add-ons; `ShroudOnItemMoved`); inventory rows gain `id` and `bag`. Unused.
 Plan: 50 for the planner from API 55 (report 37's index build fixed in a later 55 build, owner 2026-10-29; 55's
@@ -1262,8 +1266,8 @@ shows its name only (`target.name`), no guessed color. **36** (submitted by 2026
 `ShroudCanDismissPetBuff` / `ShroudDismissPetBuff(runeIdOrName)` on a click, as the pet window's right-click; a pet
 strip (the pet's health and its effects at Toolbox's icon size, `ShroudGetPetBuff`, `ShroudGetPetInfo`) waits for it,
 since removing a pet buff is what players want the bigger icons for. Landed in API 49; the pet strip is built
-(`Toolbox.Pet`, 2026-11-22). A read-only game settings API (first use: the game's "stack buffs lasting
-longer than" option feeding `BB.GroupAfter()`). Submitted 2026-10-07 (`tmp/client-issues.md`): **18**, for the
+(`Toolbox.Pet`, 2026-11-22). A read-only game settings API (landed in API 64; the game's "stack buffs
+lasting longer than" now feeds `BB.GroupAfter()`). Submitted 2026-10-07 (`tmp/client-issues.md`): **18**, for the
 crafting planner (ingredient choices for slot categories, item stats, language-independent item keys, a `have`
 that counts containers, the recipe book in one call, the station a recipe needs), and **19**, the saved "/" data
 loss (Toolbox is protected: never saves a "/"). **20** (submitted 2026-10-08): add-on markers on the region map and minimap (an
@@ -1594,6 +1598,8 @@ Things the docs don't settle and the game hasn't shown yet. Check before dependi
 - Harvest yields: a harvest's items arriving within `FA.HARVEST_AFTER` s of the reading that sees its spots empty (a
   big bulk harvest may take longer), and planting being the only "Planter Box" crafting state (harvesting opening it
   too would be fine; another station's items are left out).
+- The game's "stack buffs lasting longer than" (`UIOptions.LongBuffGroupMinutes`): 0 assumed to mean off (as
+  Toolbox's Off); `ShroudOnOptionChanged` assumed to fire for a change made in the game's Options window.
 - Find dry plants' arrow (`FA.Bearing`): the docs don't say which world axis is north; assumed Unity's yaw (0 = +z,
   90 = +x) turned by `ShroudGetPlayerCompassHeading() - ShroudGetPlayerOrientation()`, and FollowHeading's reversed
   angle (offset minus heading) turning clockwise as `SetRotation` does. The beacon itself is the game's (sure);
