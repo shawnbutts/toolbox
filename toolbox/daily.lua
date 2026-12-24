@@ -4127,6 +4127,13 @@ function FA.NotesCheck(seen)
   return { title = "Farm", text = table.concat(lines, " "), seen = faNotes.n }
 end
 
+-- A growth rate as the window shows it: "" at the normal speed (or unknown), else "2", "0.5", "1.25" (pure).
+function FB.rateText(rate)
+  if type(rate) ~= "number" or math.abs(rate - 1) < FA.RATE_SLACK then return "" end
+  local t = string.format("%.2f", rate):gsub("0+$", ""):gsub("%.$", "")
+  return t
+end
+
 -- The window's lines (pure): a place, then its plants grouped by kind, most urgent first:
 -- { kind = "place", text, raw, x, y, z } / { kind = "plant", text, status, raw, plant, urgency }.
 function FA.Lines(plants, now)
@@ -4139,14 +4146,17 @@ function FA.Lines(plants, now)
              urgency = math.huge }
       places[raw], order[#order + 1] = pl, raw
     end
-    local k = pl.kinds[r.plant]
+    -- One row a kind AND growth rate (owner, 2026-12-24: wheat in a greenhouse, twice as fast, and outdoors were one
+    -- row with the greenhouse's watering time).
+    local rate = FB.rateText(r.rate)
+    local kk = r.plant .. "|" .. rate
+    local k = pl.kinds[kk]
     if not k then
-      k = { plant = r.plant, n = 0, ready = 0, needs = 0, soonest = nil, slow = nil, ripe = nil, paused = false }
-      pl.kinds[r.plant] = k
+      k = { plant = r.plant, n = 0, ready = 0, needs = 0, soonest = nil, rate = rate, ripe = nil, paused = false }
+      pl.kinds[kk] = k
     end
     local n = r.n or 1
     k.n = k.n + n
-    if r.rate and r.rate < 1 then k.slow = r.rate end
     if r.paused then k.paused = true end
     if r.ripe and r.stage ~= "mature" and (k.ripe == nil or r.ripe < k.ripe) then k.ripe = r.ripe end
     if r.stage == "mature" then
@@ -4169,7 +4179,8 @@ function FA.Lines(plants, now)
     end
     table.sort(kinds, function(a, b)
       if a.urgency ~= b.urgency then return a.urgency < b.urgency end
-      return a.plant < b.plant
+      if a.plant ~= b.plant then return a.plant < b.plant end
+      return a.rate < b.rate
     end)
     pl.list = kinds
     list[#list + 1] = pl
@@ -4188,7 +4199,7 @@ function FA.Lines(plants, now)
       if #parts == 0 and k.ripe then parts[1] = "ready in " .. FA.Left(k.ripe - now) end
       if #parts == 0 then parts[1] = "growing" end
       local status = table.concat(parts, ", ") .. (k.paused and " (paused)" or "")
-        .. (k.slow and (" (x" .. k.slow .. ")") or "")
+        .. (k.rate ~= "" and (" (x" .. k.rate .. ")") or "")
       lines[#lines + 1] = { kind = "plant", text = k.plant .. (k.n > 1 and (" x" .. k.n) or ""), status = status,
                             raw = pl.raw, plant = k.plant, urgency = k.urgency }
     end

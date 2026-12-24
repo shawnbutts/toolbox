@@ -276,7 +276,7 @@ into one if a new file is ever needed).
   owner 2026-12-09), the "farm" notification source
   (docs.lua; `FA.Check` every `FA.CHECK_EVERY` s from `FA.ViewTick` in `T.ViewsTick`: `FA.DueGroups`, a login
   summary once a character), the Farm window (`FA.Open`, its own window;
-  `FA.ROWS` 12 rows, `FA.Lines`, Compass / Forget twice), saved every `FA.SAVE_EVERY` s when dirty and from
+  `FA.ROWS` 12 rows, `FA.Lines`: a row a kind and growth rate, `FB.rateText` "(x2)" (owner, 2026-12-24: greenhouse wheat beside outdoor wheat), Compass / Forget twice), saved every `FA.SAVE_EVERY` s when dirty and from
   `T.SavePrefs` (`FA.SaveNow`); measured with the account file (`B.MeasureFiles`). Settings at the end of the Crafting
   page (`fa_on`, `fa_lead`, `fa_open`); the menu's "farm" button (launcher.png's sprout). API 59 (owner,
   2026-12-07): `FA.ReadCrops` every `FA.CROPS_EVERY` s from `FA.Watch` (registered at that period), out to the farthest crop there plus `FA.CROPS_MARGIN` (`FA.CropRadius`; owner, 2026-12-09: a busy town

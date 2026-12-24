@@ -470,6 +470,21 @@ return function(t)
     t.eq(more, 2)
   end)
 
+  t.test("farm: a kind growing at two speeds (a greenhouse) shows a row for each", function()
+    local now = T0
+    local plants = {
+      { plant = "Wheat", raw = "A", scene = "Owl's Head", stage = "plant", due = now + 1800, rate = 2, n = 10 },
+      { plant = "Wheat", raw = "A", scene = "Owl's Head", stage = "plant", due = now + 3600, rate = 1, n = 20 },
+      { plant = "Wheat", raw = "A", scene = "Owl's Head", stage = "plant", due = now + 4000, rate = 1.004, n = 5 },
+      { plant = "Carrot", raw = "A", scene = "Owl's Head", stage = "plant", due = now + 900, rate = 0.5 },
+    }
+    local lines = FA().HudLines(plants, now, 0)
+    t.eq(lines[1], "Carrot: water in 15m (x0.5) (Owl's Head)")
+    t.eq(lines[2], "Wheat x10: water in 30m (x2) (Owl's Head)")
+    t.eq(lines[3], "Wheat x25: water in 1h 0m (Owl's Head)", "the normal speed, a wobble included")
+    t.eq(#lines, 3)
+  end)
+
   t.test("farm HUD: off at first; on, a strip only while something is due; with settings open to place it", function()
     lot()
     adopt({ growing("aaaaaaaaaaaa", 1, 121, "Red Rose Bush", { watered = true, nextWaterIn = 3600 }) })

@@ -19,6 +19,12 @@ ones included).
   lists what each plant gives the character you play, on average by kind, the free seeds and decorative plants
   too; Reset starts a kind's count again (say after a skill gain).
 
+### Fixed
+
+- The Farm window and Farm HUD showed one row for a kind growing at two speeds in one place (wheat in a greenhouse
+  and outdoors), with the faster plants' watering time. Each speed now has its own row, marked "(x2)" for twice as
+  fast.
+
 ## [2.1.0] - 2026-12-11
 
 ### Changed
