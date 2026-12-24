@@ -5,6 +5,7 @@
 
 Toolbox.CHANGELOG = {
   { "version", "Unreleased" },
+  { "version", "2.2.0 - 2026-12-24" },
   { "section", "Added" },
   { "item", "Find dry plants (the Farm window; /toolbox farm dry): your compass points at the nearest of your plants here that needs water, and moves to the next as you water each one, so a plant a bulk watering missed is easy to find. The Farm HUD shows how many are left, how far, and an arrow pointing the way, flashing green once you're within 3 meters of the plant. It stops when everything there is watered, when you leave, or when you click Stop." },
   { "item", "Find ripe plants (the Farm window; /toolbox farm ripe): the same for your plants ready to harvest, moving on as you harvest each one." },

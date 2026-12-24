@@ -7,6 +7,8 @@ ones included).
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-24
+
 ### Added
 
 - Find dry plants (the Farm window; `/toolbox farm dry`): your compass points at the nearest of your plants here that

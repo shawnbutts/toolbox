@@ -4,7 +4,9 @@ Toolbox beta: testing guide
 Thanks for testing Toolbox! It's a Shroud of the Avatar add-on. Its headline is the Toolbelt: your
 buffs and debuffs, health, focus and Vigor, food and potions, gear needing repair and your target in one
 strip you can put anywhere. Around it: XP windows, today's loot, crafting and gathering, a combat stats HUD and
-notifications. New in 2.1.0: the farm tracker handles large farms (thousands of plants, bulk planting and
+notifications. New in 2.2.0: Find dry plants and Find ripe plants (your compass and an arrow lead you to each one),
+harvest yields (what each plant gives you), and buff grouping that follows the game's own setting. New in 2.1.0:
+the farm tracker handles large farms (thousands of plants, bulk planting and
 watering). New in 2.0.0: a farm tracker (your crops, reminders before they need water, and a Farm HUD of the next
 jobs), bar styles for the health bars, notifications on the game's center-screen banner, item card prices and a
 button to lock or unlock the HUD. This is a beta: please tell us what breaks.
@@ -60,6 +62,16 @@ while its window is open. Change it or switch it off under Menu, setups, backup 
 --------------
 
 Anything you like, but especially what's new in this version (/tbx version lists it all):
+In 2.2.0:
+  * Find dry plants: in a field with a few plants needing water, click Find dry in the Farm window (or the
+    drop icon on the Farm HUD's title line). Does the compass point at the nearest, the Farm HUD's arrow point
+    the way and flash green within 3 meters, and does it move on as you water each one?
+  * Find ripe plants: the same with Find ripe (or the wheat icon) for plants ready to harvest.
+  * Harvest yields: harvest a few plants. Does chat say what the harvest gave, and does the Farm window's
+    Yields view list the average per plant, by kind? Reset (click twice) clears a kind.
+  * A crop growing at two speeds in one place (a greenhouse and outdoors): one row each, "(x2)" on the faster.
+  * Buff grouping: Settings, Buffs, Group buffs lasting longer than is Same as the game. Change the game's
+    own "stack buffs lasting longer than" option: does the buff bar follow it?
 In 2.1.0:
   * A large farm: bulk plant a field. Does chat say "Farm: planted 400 ..." once, and does the Farm window
     list them all? Bulk water them: one reminder for the lot when they next need water. Plants from 2.0.0
