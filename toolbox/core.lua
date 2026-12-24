@@ -707,6 +707,16 @@ function T.ShadeColor(pct)
   return string.format("#000000%02x", math.floor(math.min(pct, 100) * 255 / 100 + 0.5))
 end
 
+-- toolbox/skillmarks.png (art/marks.py): T.MARK_FRAMES frames of 3:2 side by side (0 the arrow, 1 the square, 2 the
+-- pause bars, 3 the play triangle, 4 the water drop, 5 the sheaf). The uv of frame `n`: whole, or its middle square
+-- (`square`: two thirds of its width; the arrow turns about its middle), `y` / `h` a band of its height.
+T.MARK_PATH, T.MARK_FRAMES = "toolbox/skillmarks.png", 6
+function T.MarkUV(n, square, y, h)
+  local w = 1 / T.MARK_FRAMES
+  if square then return { (n + 1 / 6) * w, y or 0, w * 2 / 3, h or 1 } end
+  return { n * w, y or 0, w, h or 1 }
+end
+
 function T.FormatNumber(n)
   n = math.floor((n or 0) + 0.5)
   local s = string.format("%d", math.abs(n))

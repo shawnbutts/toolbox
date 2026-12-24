@@ -58,13 +58,14 @@ A Shroud of the Avatar Lua add-on. It needs Lua API 65 (`min_api_version` in the
   Market prices (Settings, Crafting) put the plan in gold at SotANET's average sale prices: Estimated Buy, the
   materials used, Estimated Sell and the profit.
 - **Farm**: your crops, for every character on this computer, from the game's crop list (`ShroudGetCrops`, any
-  language): the planters you plant in or water are followed, or those near you (the window's Add planters near me,
+  language): the planters you plant in or water are followed, or those near you (the window's Add planters,
   `/toolbox farm add`); the Farm window (the menu's sprout button, `/toolbox farm`) lists them by place, most urgent
   first, and a Farm notification says when plants need water (Settings, Crafting: Remind me), are ready, or came due
   while you were away. The Farm HUD (Settings, Crafting; `/toolbox farm hud`) shows only while something is due: the
-  next five jobs across every place, the most urgent first. Find dry plants (the Farm window, `/toolbox farm dry`)
-  puts the game's beacon on the nearest plant needing water and moves it on as you water each one, with an arrow and
-  a count on the Farm HUD. Harvest yields: chat says what each harvest gave, and the Farm window's Yields view
+  next five jobs across every place, the most urgent first. Find dry plants (the Farm window, the Farm HUD's drop icon,
+  `/toolbox farm dry`) puts the game's beacon on the nearest plant needing water and moves it on as you water each
+  one, with an arrow and a count on the Farm HUD; Find ripe plants (the wheat icon, `/toolbox farm ripe`) does the
+  same for plants ready to harvest. Harvest yields: chat says what each harvest gave, and the Farm window's Yields view
   (`/toolbox farm yields`) lists each kind's average per plant for the character you play (seeds and decorative
   plants included: skill makes a difference).
 - **Map overlays**: sets of places you mark in a scene, one set shown on its region map and

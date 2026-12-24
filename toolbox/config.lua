@@ -382,7 +382,7 @@ function C.CraftingSection()
     C.PositionRows("plhud", PL.Strip, "Position"),
     heading("Farm"),
     UI.Label{ text = "Your crops, for every character on this computer: a planter is yours once you plant in or water"
-      .. " it (or Add planters near me, in the Farm window), and Toolbox reads its crops' stage and next watering"
+      .. " it (or Add planters, in the Farm window), and Toolbox reads its crops' stage and next watering"
       .. " while you're near. The Farm window lists them; a Farm notification says when one needs water or is ready"
       .. " (Notifications page).", class = "dim",
       style = { whiteSpace = "wrap", marginTop = 6 } },

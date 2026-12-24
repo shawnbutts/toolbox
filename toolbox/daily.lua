@@ -4281,6 +4281,9 @@ end
 -- The bearing (`FA.Bearing`, unconfirmed: the docs don't say which world axis is north): the direction's Y angle as
 -- Unity's (atan2(dx, dz)) plus the compass's turn from it (ShroudGetPlayerCompassHeading - ShroudGetPlayerOrientation,
 -- both the character's facing); `/toolbox farm dry debug` prints both and the game's compass markers.
+-- Find ripe plants (owner, 2026-12-24): the same finder for the plants ready to harvest (`FB.dry.mode` "ripe",
+-- FA.FINDERS); one at a time (the game has one beacon): starting one stops the other. The Farm HUD's title row has
+-- an icon for each (skillmarks.png's drop and sheaf, lit while that one runs), a click starting or stopping it.
 -- ---------------------------------------------------------------------------
 FA.DRY_EVERY = 0.5              -- seconds between the finder's distance and arrow updates (and its flashes)
 FA.DRY_CLOSE = 3                -- metres (across the ground) from the plant: the arrow flashes, "here" (owner,
@@ -4295,11 +4298,28 @@ function FA.IsDry(e, now)
   return e.stage ~= "mature" and not e.paused and (e.water == "needs" or (e.due ~= nil and e.due <= now))
 end
 
--- The nearest dry entry to x, y, z (pure): entry, how many are dry, its distance.
-function FA.DryNearest(entries, x, y, z, now)
+-- A plant ready to harvest (pure): mature, or (out of reach) grown by its ripe time and not paused.
+function FA.IsRipe(e, now)
+  return e.stage == "mature" or (not e.paused and e.ripe ~= nil and e.ripe <= now)
+end
+
+-- What each finder looks for and says.
+FA.FINDERS = {
+  dry = { test = FA.IsDry, word = "Dry", what = "dry plants", need = "need water", needs = "needs water",
+          verb = "water", done = "is watered", none = "needs water right now",
+          icon = "Find dry plants: your compass points at the nearest plant here that needs water" },
+  ripe = { test = FA.IsRipe, word = "Ripe", what = "ripe plants", need = "are ready to harvest",
+           needs = "is ready to harvest", verb = "harvest", done = "is harvested", none = "is ready to harvest",
+           icon = "Find ripe plants: your compass points at the nearest plant here that is ready to harvest" },
+}
+function FB.finder() return FA.FINDERS[FB.dry.mode or "dry"] or FA.FINDERS.dry end
+
+-- The nearest entry to x, y, z passing `test` (FA.IsDry by default) (pure): entry, how many pass, its distance.
+function FA.DryNearest(entries, x, y, z, now, test)
+  test = test or FA.IsDry
   local best, bestD, n = nil, math.huge, 0
   for _, e in pairs(entries) do
-    if type(e.x) == "number" and FA.IsDry(e, now) then
+    if type(e.x) == "number" and test(e, now) then
       n = n + 1
       local d = faDist(e.x, e.y, e.z, x, y, z)
       if d < bestD or (d == bestD and best and e.id < best.id) then best, bestD = e, d end
@@ -4354,17 +4374,19 @@ function FB.dryTarget()
   local entries = FB.entries(dry.raw)
   local cur = dry.id and entries[dry.id]
   local n = 0
-  if cur and FA.IsDry(cur, now) then
-    for _, e in pairs(entries) do if type(e.x) == "number" and FA.IsDry(e, now) then n = n + 1 end end
+  local test = FB.finder().test
+  if cur and test(cur, now) then
+    for _, e in pairs(entries) do if type(e.x) == "number" and test(e, now) then n = n + 1 end end
   else
-    cur, n = FA.DryNearest(entries, x, y, z, now)
+    cur, n = FA.DryNearest(entries, x, y, z, now, test)
   end
   dry.left = n
   if not cur then return false end
   if cur.id ~= dry.id then
     if dry.plant and cur.plant ~= dry.plant then         -- a kind done: said, so the move is noticed
       local d = faDist(cur.x, cur.y, cur.z, x, y, z)
-      T.Print("Farm: next, " .. cur.plant .. ", " .. math.floor(d + 0.5) .. " m away (" .. n .. " left to water).")
+      T.Print("Farm: next, " .. cur.plant .. ", " .. math.floor(d + 0.5) .. " m away (" .. n .. " left to "
+        .. FB.finder().verb .. ").")
     end
     dry.id, dry.plant = cur.id, cur.plant
     dry.x, dry.y, dry.z = cur.cx or cur.x, cur.cy or cur.y, cur.cz or cur.z
@@ -4381,7 +4403,7 @@ function FA.DryTick()
   if not dry.on then return end
   local raw = faScene()
   if raw ~= dry.raw or not FA.GetOn() then
-    FA.DryStop("Farm: stopped looking for dry plants (you left " .. tostring(dry.scene) .. ").")
+    FA.DryStop("Farm: stopped looking for " .. FB.finder().what .. " (you left " .. tostring(dry.scene) .. ").")
     return
   end
   local x, y, z = ShroudPlayerX, ShroudPlayerY, ShroudPlayerZ
@@ -4399,50 +4421,65 @@ function FA.DryAfterReading()
   local dry = FB.dry
   if not dry.on or faScene() ~= dry.raw then return end
   if not FB.dryTarget() then
-    FA.DryStop("Farm: every plant of yours in " .. tostring(dry.scene) .. " is watered.")
+    local f = FB.finder()
+    FA.DryStop("Farm: every " .. (f == FA.FINDERS.ripe and "ripe " or "") .. "plant of yours in "
+      .. tostring(dry.scene) .. " " .. f.done .. ".")
     return
   end
   FA.DryTick()
 end
 
--- Starts (or stops) the finder: the window's button, /toolbox farm dry.
-function FA.FindDry()
-  if FB.dry.on then return FA.DryStop("Farm: stopped looking for dry plants.") end
+-- Starts (or stops) a finder, `mode` "dry" (default) or "ripe": the window's buttons, the HUD's icons, /toolbox
+-- farm dry / ripe. Another one running is stopped first.
+function FA.Find(mode)
+  mode = FA.FINDERS[mode] and mode or "dry"
+  local f = FA.FINDERS[mode]
+  if FB.dry.on then
+    local was = FB.finder()
+    FA.DryStop(was == f and ("Farm: stopped looking for " .. f.what .. ".") or nil)
+    if was == f then return true end
+  end
   if not (FA.GetOn() and FA.Has()) then
     T.Print("Farm: the farm tracker is off (Settings, Crafting: Farm tracker).")
     return false
   end
   local raw, scene = faScene()
   if raw == "" or not faPlantersIn(raw) then
-    T.Print("Farm: no planters of yours are known here. Find dry plants works where your plants are.")
+    T.Print("Farm: no planters of yours are known here. Finding " .. f.what .. " works where your plants are.")
     return false
   end
   faFullAt = -math.huge                                  -- a full reading first: the freshest picture
   FA.ReadCrops()
-  FB.dry = { on = true, raw = raw, scene = scene }
+  FB.dry = { on = true, mode = mode, raw = raw, scene = scene }
   if not FB.dryTarget() then
     FB.dry = { on = false }
-    T.Print("Farm: nothing of yours in " .. scene .. " needs water right now.")
+    T.Print("Farm: nothing of yours in " .. scene .. " " .. f.none .. ".")
+    FA.HudUpdate(true)
+    FA.Refresh(true)
     return false
   end
   local dry = FB.dry
   T.RegisterPeriodic("toolbox_farmdry", FA.DryTick, FA.DRY_EVERY, true)
   FA.DryTick()
   FA.Refresh(true)
-  T.Print("Farm: " .. dry.left .. (dry.left == 1 and " plant" or " plants") .. " in " .. scene .. " need water."
+  T.Print("Farm: " .. dry.left .. (dry.left == 1 and (" plant in " .. scene .. " " .. f.needs)
+    or (" plants in " .. scene .. " " .. f.need)) .. "."
     .. " Your compass points at the nearest, " .. dry.plant .. (dry.dist and (", " .. math.floor(dry.dist + 0.5)
-    .. " m away") or "") .. ", and moves to the next as you water them (Farm HUD: the way to go).")
+    .. " m away") or "") .. ", and moves to the next as you " .. f.verb .. " them (Farm HUD: the way to go).")
   return true
 end
-function FA.IsFinding() return FB.dry.on == true end
+function FA.FindDry() return FA.Find("dry") end
+function FA.FindRipe() return FA.Find("ripe") end
+-- True while a finder runs (`mode` given: that one).
+function FA.IsFinding(mode) return FB.dry.on == true and (mode == nil or (FB.dry.mode or "dry") == mode) end
 
 -- The finder's state for the HUD (pure-ish): nil when off, else { text, bearing }.
 function FA.DryLine()
   local dry = FB.dry
   if not dry.on or not dry.plant then return nil end
   local where = dry.close and ": here" or (dry.dist and (", " .. math.floor(dry.dist + 0.5) .. " m") or "")
-  return { text = "Dry: " .. dry.left .. " here; " .. dry.plant .. where, bearing = dry.bearing, close = dry.close,
-           blink = dry.blink }
+  return { text = FB.finder().word .. ": " .. dry.left .. " here; " .. dry.plant .. where, bearing = dry.bearing,
+           close = dry.close, blink = dry.blink }
 end
 
 function FA.DryDebugLines()
@@ -4450,11 +4487,12 @@ function FA.DryDebugLines()
   local turn = FB.dryTurn()
   local okH, h = pcall(ShroudGetPlayerCompassHeading)
   local okO, o = pcall(ShroudGetPlayerOrientation)
-  local lines = { string.format("Find dry: %s; you %s, %s, %s; heading %s, orientation %s, turn %s",
-    dry.on and "on" or "off", tostring(ShroudPlayerX), tostring(ShroudPlayerY), tostring(ShroudPlayerZ),
+  local lines = { string.format("Finder: %s; you %s, %s, %s; heading %s, orientation %s, turn %s",
+    dry.on and ((dry.mode or "dry") .. " on") or "off", tostring(ShroudPlayerX), tostring(ShroudPlayerY),
+    tostring(ShroudPlayerZ),
     tostring(okH and h), tostring(okO and o), tostring(turn)) }
   if dry.on then
-    lines[#lines + 1] = string.format("  target %s (%s) at %s, %s, %s: %s m, bearing %s; %s dry; beacon %s",
+    lines[#lines + 1] = string.format("  target %s (%s) at %s, %s, %s: %s m, bearing %s; %s left; beacon %s",
       tostring(dry.plant), tostring(dry.id), tostring(dry.x), tostring(dry.y), tostring(dry.z),
       dry.dist and string.format("%.1f", dry.dist) or "?", tostring(dry.bearing), tostring(dry.left),
       tostring(dry.label))
@@ -4465,17 +4503,18 @@ function FA.DryDebugLines()
     for _, e in pairs(FB.entries(dry.raw)) do
       local k = kinds[e.plant]
       if not k then
-        k = { dry = 0, all = 0, noPlace = 0 }
+        k = { dry = 0, ripe = 0, all = 0, noPlace = 0 }
         kinds[e.plant], order[#order + 1] = k, e.plant
       end
       k.all = k.all + 1
       if FA.IsDry(e, now) then k.dry = k.dry + 1 end
+      if FA.IsRipe(e, now) then k.ripe = k.ripe + 1 end
       if type(e.x) ~= "number" then k.noPlace = k.noPlace + 1 end
     end
     table.sort(order)
     for _, name in ipairs(order) do
       local k = kinds[name]
-      lines[#lines + 1] = string.format("  %s: %d dry of %d%s", name, k.dry, k.all,
+      lines[#lines + 1] = string.format("  %s: %d dry, %d ripe of %d%s", name, k.dry, k.ripe, k.all,
         k.noPlace > 0 and string.format(" (%d with no place)", k.noPlace) or "")
     end
   end
@@ -4819,13 +4858,17 @@ local function faBuild()
   end
   faEl.next = UI.Label{ id = "fa_next", text = "", class = "text", style = T.Window.TextStyle{ whiteSpace = "wrap" } }
   faEl.empty = UI.Label{ id = "fa_empty", text = "", class = "dim", style = T.Window.TextStyle{ whiteSpace = "wrap" } }
-  faEl.add = UI.Button{ id = "fa_add", text = "Add planters near me",
+  faEl.add = UI.Button{ id = "fa_add", text = "Add planters",
     tooltip = "Your planters within " .. FA.ADD_NEAR .. " m: Toolbox follows their crops (planting or watering one"
       .. " adds it too)", style = { marginTop = 4 }, onClick = function() FA.AddNear() end }
-  faEl.dry = UI.Button{ id = "fa_dry", text = "Find dry plants",
-    tooltip = "Your compass points at the nearest of your plants here that needs water, and moves to the next as"
-      .. " you water them; the Farm HUD shows how many and the way. Click again to stop",
+  faEl.dry = UI.Button{ id = "fa_dry", text = "Find dry",
+    tooltip = "Find dry plants: your compass points at the nearest of your plants here that needs water, and moves"
+      .. " to the next as you water them; the Farm HUD shows how many and the way. Click again to stop",
     style = { marginTop = 4, marginLeft = 6 }, onClick = function() FA.FindDry() end }
+  faEl.ripe = UI.Button{ id = "fa_ripe", text = "Find ripe",
+    tooltip = "Find ripe plants: your compass points at the nearest of your plants here that is ready to harvest,"
+      .. " and moves to the next as you harvest them; the Farm HUD shows how many and the way. Click again to stop",
+    style = { marginTop = 4, marginLeft = 6 }, onClick = function() FA.FindRipe() end }
   faEl.view = UI.Button{ id = "fa_view", text = "Yields",
     tooltip = "Switch between your plants and what your harvests gave", style = { marginTop = 4, marginLeft = 6 },
     onClick = function() FA.ToggleView() end }
@@ -4834,7 +4877,7 @@ local function faBuild()
     x = faPrefs.x or T.Window.DEFAULT_X, y = faPrefs.y or T.Window.DEFAULT_Y, escCloses = true,
     style = { paddingLeft = 8, paddingRight = 8, paddingTop = 4, paddingBottom = 6 },
     children = { faEl.empty, UI.Scroll{ style = { flexGrow = 1, marginTop = 2 }, children = { list } }, faEl.next,
-                 UI.Row{ style = { alignItems = "center" }, children = { faEl.add, faEl.dry, faEl.view } } },
+                 UI.Row{ style = { alignItems = "center" }, children = { faEl.add, faEl.dry, faEl.ripe, faEl.view } } },
   }
   faRows = rows
 end
@@ -4874,7 +4917,8 @@ function FA.Refresh(force)
       end
     end
   end
-  T.SetText(faEl.dry, FB.dry.on and "Stop finding" or "Find dry plants")
+  T.SetText(faEl.dry, FA.IsFinding("dry") and "Stop" or "Find dry")
+  T.SetText(faEl.ripe, FA.IsFinding("ripe") and "Stop" or "Find ripe")
   T.SetText(faEl.view, yields and "Plants" or "Yields")
   local more = #lines - #faRows
   local moreText = more > 0 and (" (+" .. more .. " more lines)") or ""
@@ -4886,7 +4930,7 @@ function FA.Refresh(force)
   else
     T.SetText(faEl.next, FA.NextText(lines) .. moreText)
     T.SetText(faEl.empty, #lines == 0 and ("Nothing planted yet. Plant or water a crop at your planter, or stand by"
-      .. " it and click Add planters near me: the Farm window lists your crops, and reminds you when they need water.")
+      .. " it and click Add planters: the Farm window lists your crops, and reminds you when they need water.")
       or "")
   end
   T.SetVisible(faEl.empty, #lines == 0)
@@ -4975,19 +5019,47 @@ local function fhWants()
   return FA.GetHud() and FA.GetOn() and FA.Has() and (fhState.due or T.Config.IsShown())
 end
 
--- The finder's arrow: skillmarks.png's arrow frame (the location strip's needle), turned by the game.
+-- skillmarks.png (T.MARK_PATH), loaded once: false when missing.
 FB.arrowTex = -1
-function FB.arrow()
+function FB.markTex()
   if FB.arrowTex < 0 then
-    local ok, tex = pcall(ShroudLoadTexture, "toolbox/skillmarks.png")
+    local ok, tex = pcall(ShroudLoadTexture, T.MARK_PATH)
     if ok and type(tex) == "number" and tex >= 0 then FB.arrowTex = tex end
   end
-  if FB.arrowTex < 0 then return nil end
+  return FB.arrowTex >= 0
+end
+
+-- The finder's arrow: skillmarks.png's arrow frame (the location strip's needle), turned by the game.
+function FB.arrow()
+  if not FB.markTex() then return nil end
   local s = T.Window.LineHeight()
-  return UI.Image{ id = "fh_dry_arrow", width = s, height = s, texture = FB.arrowTex, uv = { 1 / 24, 0, 1 / 6, 1 },
+  return UI.Image{ id = "fh_dry_arrow", width = s, height = s, texture = FB.arrowTex, uv = T.MarkUV(0, true),
     tint = T.Launcher.COLOR, tooltip = "The way to the nearest dry plant: straight up is ahead of you",
     style = { marginLeft = 0, marginRight = 4, marginTop = 0, marginBottom = 0 } }
 end
+-- The title row's finder icons (owner, 2026-12-24: start and stop them from the HUD, "simple icons to keep them
+-- small"): skillmarks.png's drop and sheaf, lit (LN.LIT) while that finder runs, else dimmed (LN.DIM).
+FA.FIND_ICONS = { { mode = "dry", frame = 4 }, { mode = "ripe", frame = 5 } }
+FA.FIND_ICON_GAP = 4
+function FB.findOpacity(mode) return FA.IsFinding(mode) and T.Launcher.LIT or T.Launcher.DIM end
+function FB.findTip(mode)
+  local f = FA.FINDERS[mode]
+  return FA.IsFinding(mode) and ("Stop finding " .. f.what) or (f.icon .. " (click again to stop)")
+end
+function FB.findIcon(i)
+  local d = FA.FIND_ICONS[i]
+  local s = T.Window.LineHeight()
+  return UI.Image{ id = "fh_find_" .. d.mode, width = s, height = s, texture = FB.arrowTex,
+    uv = T.MarkUV(d.frame, true), tint = T.Launcher.COLOR, tooltip = FB.findTip(d.mode),
+    onClick = function() FA.Find(d.mode) end,
+    style = { opacity = FB.findOpacity(d.mode), marginLeft = FA.FIND_ICON_GAP, marginRight = 0, marginTop = 0,
+              marginBottom = 0 } }
+end
+function FB.findIconsWidth()
+  if FB.arrowTex < 0 then return 0 end
+  return #FA.FIND_ICONS * (T.Window.LineHeight() + FA.FIND_ICON_GAP)
+end
+
 function FB.followArrow(img, bearing) img:FollowHeading{ offset = bearing, reverse = true } end
 function FB.tintArrow(img, color) img:SetTint(color) end
 
@@ -5036,7 +5108,18 @@ function FH.BuildContent()
     children[1] = UI.Row{ id = "fh_dry_row", style = { alignItems = "center", marginLeft = 0, marginRight = 0 },
       children = built.arrow and { built.arrow, built.dry } or { built.dry } }
   end
-  children[#children + 1] = built.title
+  if FB.markTex() then                                 -- the finder icons after the title
+    local titled = { built.title }
+    built.icons = {}
+    for i = 1, #FA.FIND_ICONS do
+      built.icons[i] = FB.findIcon(i)
+      titled[#titled + 1] = built.icons[i]
+    end
+    children[#children + 1] = UI.Row{ id = "fh_title_row", style = { alignItems = "center", marginLeft = 0,
+      marginRight = 0 }, children = titled }
+  else
+    children[#children + 1] = built.title
+  end
   for i = 1, FA.HUD_LINES do
     built.lines[i] = UI.Label{ id = "fh_" .. i, text = fhState.lines[i] or "", class = "text", style = fhStyle(),
       visible = fhState.lines[i] ~= nil }
@@ -5058,7 +5141,7 @@ function FH.ContentSize()
   local pad, line = T.Hud.STRIP_PAD, T.Window.LineHeight()
   local dry = fhState.dry and 1 or 0
   local arrow = (fhState.dry and FB.arrowTex >= 0) and (line + 4) or 0
-  return fhWidth() + arrow + 2 * pad, (1 + dry + #fhState.lines) * line + 2 * pad
+  return fhWidth() + math.max(arrow, FB.findIconsWidth()) + 2 * pad, (1 + dry + #fhState.lines) * line + 2 * pad
 end
 
 function FH.Wanted() return fhWanted end
@@ -5111,6 +5194,11 @@ function FA.HudUpdate(force)
   end
   local style = fhStyle()
   if fhState.dry then FB.dryShow(style) end
+  for i, icon in ipairs(fhEl.icons or {}) do
+    local mode = FA.FIND_ICONS[i].mode
+    T.SetStyle(icon, { opacity = FB.findOpacity(mode) })
+    T.SetTooltip(icon, FB.findTip(mode))
+  end
   T.SetText(fhEl.title, fhState.title)
   T.SetStyle(fhEl.title, style)
   for i, label in ipairs(fhEl.lines) do
@@ -5301,8 +5389,8 @@ end
 
 T.AddCommand("farm", "the farm tracker: your crops and when they need water (farm: the Farm window; farm list; farm"
   .. " forget <plant>; farm add (planters near you); farm dry [stop|debug] (your compass at the nearest plant needing"
-  .. " water); farm yields [reset [plant]|debug] (what your harvests gave); farm hud [on|off]; farm on|off; farm"
-  .. " debug; farm probe [seconds|stop])",
+  .. " water); farm ripe [stop|debug] (at the nearest ready to harvest); farm yields [reset [plant]|debug] (what"
+  .. " your harvests gave); farm hud [on|off]; farm on|off; farm debug; farm probe [seconds|stop])",
   function(rest)
   local word, args = T.ParseArgs(rest)
   word = word:lower()
@@ -5346,13 +5434,16 @@ T.AddCommand("farm", "the farm tracker: your crops and when they need water (far
       if #lines == 0 then T.Print("Farm: no harvests counted yet for this character.") end
       for _, l in ipairs(lines) do T.Print(l.text .. ": " .. l.status) end
     end
-  elseif word == "dry" then
+  elseif word == "dry" or word == "ripe" then
+    local what = FA.FINDERS[word].what
     if args:lower() == "debug" then
       for _, l in ipairs(FA.DryDebugLines()) do T.Print(l) end
     elseif args:lower() == "stop" then
-      if not FA.DryStop("Farm: stopped looking for dry plants.") then T.Print("Farm: not looking for dry plants.") end
+      if not (FA.IsFinding(word) and FA.DryStop("Farm: stopped looking for " .. what .. ".")) then
+        T.Print("Farm: not looking for " .. what .. ".")
+      end
     else
-      FA.FindDry()
+      FA.Find(word)
     end
   elseif word == "on" or word == "off" then
     FA.SetOn(word == "on")

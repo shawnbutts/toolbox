@@ -227,14 +227,15 @@ station, materials first, ticked off as you craft. The Crafting Planner HUD (the
 ## Farm
 
 Toolbox keeps track of your crops: the game lists the crops near you, and Toolbox follows the planters you plant in or
-water, or the ones beside you when you click **Add planters near me** in the Farm window. The **Farm** window (the
+water, or the ones beside you when you click **Add planters** in the Farm window. The **Farm** window (the
 menu's sprout button) lists your plants by place, the most urgent first, with a Compass button for each place, and a
 Farm notification tells you when plants need water (a few minutes early, as you choose under Settings, **Crafting**),
 when one is ready to harvest, and as you log in what came due while you were away. The **Farm HUD** (Settings,
 **Crafting**) is a small strip that shows up only while something needs water, is ready or comes due: the next five
-jobs, the most urgent first, each with its place. Missed a plant in a big field? **Find dry plants** (Farm window)
-points your compass at the nearest plant needing water and moves on as you water each one, with an arrow and a count
-on the Farm HUD. After each harvest, chat says what it gave (seeds and decorative plants included), and the Farm
+jobs, the most urgent first, each with its place. Missed a plant in a big field? **Find dry** (Farm window, or the
+drop icon on the Farm HUD) points your compass at the nearest plant needing water and moves on as you water each one,
+with an arrow and a count on the Farm HUD; **Find ripe** (or the wheat icon) does the same for plants ready to
+harvest. After each harvest, chat says what it gave (seeds and decorative plants included), and the Farm
 window's **Yields** lists what each plant gives you on average, by kind. Shared by every character on this computer.
 
 ## Commands

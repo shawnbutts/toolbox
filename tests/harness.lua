@@ -2402,6 +2402,21 @@ function H.clickSkillPart(n, part)          -- part: "open", "train", "stop" or 
 end
 
 -- The skill strip's Pause skills tile (its Column; nil when not built), and a click on its picture (a gesture).
+-- Clicks an element with an onClick on a HUD strip (a picture or button there), e.g. H.clickHud("toolbox_farmhud",
+-- "fh_find_ripe"): a gesture, as a click is.
+function H.clickHud(frameId, elementId)
+  humanPace()
+  local f = S.frames[frameId]
+  assert(f, "no HUD strip " .. frameId)
+  local e = f:Find(elementId)
+  assert(e and e.onClick, "nothing to click: " .. elementId)
+  assert(e.visible ~= false, elementId .. " is hidden")
+  S.gesture, S.gestureUses = true, 0
+  local ok, err = pcall(H.call, e.onClick, e)
+  S.gesture, S.gestureUses = false, 0
+  if not ok then error(err, 2) end
+end
+
 function H.skillPause()
   local f = S.frames.toolbox_skills
   return f and f:Find("sk_pause")

@@ -6,7 +6,9 @@
 Toolbox.CHANGELOG = {
   { "version", "Unreleased" },
   { "section", "Added" },
-  { "item", "Find dry plants (the Farm window; /toolbox farm dry): your compass points at the nearest of your plants here that needs water, and moves to the next as you water each one, so a plant a bulk watering missed is easy to find. The Farm HUD shows how many are left, how far, and an arrow pointing the way, flashing green once you're within 3 meters of the plant. It stops when everything there is watered, when you leave, or when you click Stop finding." },
+  { "item", "Find dry plants (the Farm window; /toolbox farm dry): your compass points at the nearest of your plants here that needs water, and moves to the next as you water each one, so a plant a bulk watering missed is easy to find. The Farm HUD shows how many are left, how far, and an arrow pointing the way, flashing green once you're within 3 meters of the plant. It stops when everything there is watered, when you leave, or when you click Stop." },
+  { "item", "Find ripe plants (the Farm window; /toolbox farm ripe): the same for your plants ready to harvest, moving on as you harvest each one." },
+  { "item", "The Farm HUD's title line has an icon for each, a water drop and an ear of wheat: click one to start or stop it (lit while it runs). One runs at a time. The Farm window's buttons are shorter to fit: Add planters, Find dry, Find ripe, Yields." },
   { "item", "Harvest yields: after a harvest, chat says what it gave (\"Farm: harvested 40 Red Rose Bush: 160 Red Rose, 2 Red Rose Bush Seed\", with its value when prices are on). The Farm window's new Yields view (/toolbox farm yields) lists what each plant gives the character you play, on average by kind, the free seeds and decorative plants too; Reset starts a kind's count again (say after a skill gain)." },
   { "section", "Fixed" },
   { "item", "The Farm window and Farm HUD showed one row for a kind growing at two speeds in one place (wheat in a greenhouse and outdoors), with the faster plants' watering time. Each speed now has its own row, marked \"(x2)\" for twice as fast." },

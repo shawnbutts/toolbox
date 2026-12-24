@@ -115,13 +115,13 @@ local FLASH = "toolbox_skills_flash"
 -- The training markers, top to bottom: the mode each sets, its color, its frame of skillmarks.png (3:2 frames of
 -- the four, the shape of a click area: half the icon wide, a third high; the arrow, frame 0, and the square, frame
 -- 1), its turn, its sound, the word for a click ("Click: train", "Can't train ...") and for the mode in use.
-SK.MARK_PATH = "toolbox/skillmarks.png"
+SK.MARK_PATH = T.MARK_PATH
 SK.MARKS = {
-  { mode = "Learning", color = "@green", uv = { 0, 0, 0.25, 1 }, rotation = 0, sound = "skill_train",
+  { mode = "Learning", color = "@green", uv = T.MarkUV(0), rotation = 0, sound = "skill_train",
     word = "train", now = "training" },
-  { mode = "NotLearning", color = "@gold", uv = { 0.25, 0, 0.25, 1 }, rotation = 0, sound = "skill_stop",
+  { mode = "NotLearning", color = "@gold", uv = T.MarkUV(1), rotation = 0, sound = "skill_stop",
     word = "stop training", now = "not training" },
-  { mode = "Unlearning", color = "@red", uv = { 0, 0, 0.25, 1 }, rotation = 180, sound = "skill_unlearn",
+  { mode = "Unlearning", color = "@red", uv = T.MarkUV(0), rotation = 180, sound = "skill_unlearn",
     word = "unlearn", now = "unlearning" },
 }
 -- Pause skills: the saved record's key, the mode a pause sets, and the tile's pictures: frame 4, the play
@@ -129,8 +129,8 @@ SK.MARKS = {
 -- out the frames' empty top and bottom (a tenth each) so the thin tile's picture stays as big as it can.
 SK.PAUSE_KEY = "skills_paused"
 SK.PAUSE_MODE = "NotLearning"
-SK.PAUSE_PICS = { run = { uv = { 0.75, 0.1, 0.25, 0.8 }, color = "@text-bright" },
-                  paused = { uv = { 0.5, 0.1, 0.25, 0.8 }, color = "@gold" } }
+SK.PAUSE_PICS = { run = { uv = T.MarkUV(3, false, 0.1, 0.8), color = "@text-bright" },
+                  paused = { uv = T.MarkUV(2, false, 0.1, 0.8), color = "@gold" } }
 SK.PAUSE_ASPECT = 60 / 32               -- the pictures' width to height, cropped as above
 SK.MARK_ON, SK.MARK_OFF, SK.MARK_NO = 1, 0.35, 0.12   -- opacity: the mode now, another, one the game won't take
 -- What ShroudSetSkillMode's reasons mean, for chat.

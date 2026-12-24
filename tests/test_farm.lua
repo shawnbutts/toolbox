@@ -599,26 +599,79 @@ return function(t)
     t.no(FA().IsFinding())
   end)
 
+  t.test("farm: Find ripe plants from the Farm HUD's icons; one finder at a time; done when all are harvested",
+    function()
+    lot()
+    H.S.files["toolbox/skillmarks.png"] = true
+    adopt({ spot("aaaaaaaaaaaa", 1, 124, { stage = "mature", name = "Carrot" }),
+            spot("aaaaaaaaaaaa", 2, 130, { stage = "mature", name = "Carrot" }),
+            growing("bbbbbbbbbbbb", 1, 122, "Wheat", { needsWater = true, nextWaterIn = 0 }) })
+    H.chat("/tbx farm hud on")
+    H.advance(FA().CHECK_EVERY + 1)
+    local f = H.S.frames.toolbox_farmhud
+    t.ok(f, "the HUD shows: something is due")
+    local LN = Toolbox.Launcher
+    t.eq(f:Find("fh_find_dry").style.opacity, LN.DIM, "the icons dimmed: nothing running")
+    t.eq(f:Find("fh_find_ripe").style.opacity, LN.DIM)
+    t.eq(f:Find("fh_find_ripe").uv[1], Toolbox.MarkUV(5, true)[1], "the wheat")
+    H.clickHud("toolbox_farmhud", "fh_find_ripe")
+    t.ok(FA().IsFinding("ripe"), H.lastLog())
+    t.ok(H.logged("^Farm: 2 plants in Brittany Lot are ready to harvest%. Your compass points at the nearest, Carrot,"
+      .. " 4 m away, and moves to the next as you harvest them"), H.lastLog())
+    t.eq(H.S.beacon[1] .. "," .. H.S.beacon[4], "124,Farm: Carrot")
+    f = H.S.frames.toolbox_farmhud
+    t.eq(f:Find("fh_dry").text, "Ripe: 2 here; Carrot, 4 m")
+    t.eq(f:Find("fh_find_ripe").style.opacity, LN.LIT, "lit while it runs")
+    t.eq(f:Find("fh_find_ripe").tooltip, "Stop finding ripe plants")
+    H.clickHud("toolbox_farmhud", "fh_find_dry")         -- the other one: it takes over
+    t.ok(FA().IsFinding("dry"), H.lastLog())
+    t.no(FA().IsFinding("ripe"))
+    t.eq(H.S.beacon[1] .. "," .. H.S.beacon[4], "122,Farm: Wheat")
+    f = H.S.frames.toolbox_farmhud
+    t.eq(f:Find("fh_find_ripe").style.opacity, LN.DIM)
+    t.eq(f:Find("fh_find_dry").style.opacity, LN.LIT)
+    H.chat("/tbx farm ripe")
+    t.ok(FA().IsFinding("ripe"))
+    H.chat("/tbx farm")
+    t.eq(H.S.windows.toolbox_farm:Find("fa_ripe").text, "Stop")
+    t.eq(H.S.windows.toolbox_farm:Find("fa_dry").text, "Find dry")
+    H.S.crops[1].stage, H.S.crops[1].name = "empty", nil   -- harvested: the next
+    read()
+    read()                                               -- (the finder's start read afresh: the next one waits)
+    t.eq(H.S.beacon[1] .. "," .. H.S.beacon[4], "130,Farm: Carrot")
+    H.S.crops[2].stage, H.S.crops[2].name = "empty", nil
+    read()
+    t.ok(H.logged("^Farm: every ripe plant of yours in Brittany Lot is harvested%.$"), H.logs())
+    t.no(FA().IsFinding())
+    t.eq(H.S.beacon, nil, "our beacon taken down")
+    t.eq(H.S.windows.toolbox_farm:Find("fa_ripe").text, "Find ripe")
+    H.advance(1)
+    H.clickHud("toolbox_farmhud", "fh_find_ripe")
+    t.ok(H.logged("^Farm: nothing of yours in Brittany Lot is ready to harvest%.$"), H.lastLog())
+    H.chat("/tbx farm ripe stop")
+    t.ok(H.logged("^Farm: not looking for ripe plants%.$"), H.lastLog())
+  end)
+
   t.test("farm: Find dry plants: the player's own beacon kept; the window's button; a scene change stops it; none here",
     function()
     lot()
     adopt({ growing("aaaaaaaaaaaa", 1, 125, "Red Rose Bush", { needsWater = true, nextWaterIn = 0 }) })
     H.chat("/tbx farm")
     local win = H.S.windows.toolbox_farm
-    t.eq(win:Find("fa_dry").text, "Find dry plants")
+    t.eq(win:Find("fa_dry").text, "Find dry")
     H.click("toolbox_farm", "fa_dry")
     t.ok(FA().IsFinding(), H.lastLog())
-    t.eq(win:Find("fa_dry").text, "Stop finding")
+    t.eq(win:Find("fa_dry").text, "Stop")
     H.S.beacon = { 1, 2, 3, "My house" }                 -- the player set their own since
     H.click("toolbox_farm", "fa_dry")
     t.no(FA().IsFinding())
     t.ok(H.logged("^Farm: stopped looking for dry plants%.$"), H.lastLog())
     t.eq(H.S.beacon[4], "My house", "not ours: kept")
-    t.eq(win:Find("fa_dry").text, "Find dry plants")
+    t.eq(win:Find("fa_dry").text, "Find dry")
     H.chat("/tbx farm dry")
     t.ok(FA().IsFinding())
     H.chat("/tbx farm dry debug")
-    t.ok(H.logged("^  target Red Rose Bush %(aaaaaaaaaaaa:1%) at 125, 42, %-56: 5%.0 m, bearing 90; 1 dry"), H.logs())
+    t.ok(H.logged("^  target Red Rose Bush %(aaaaaaaaaaaa:1%) at 125, 42, %-56: 5%.0 m, bearing 90; 1 left"), H.logs())
     H.S.scene, H.S.sceneRaw, H.S.sceneInfo = "Britain", "Novia_R4_City_Britain", {}
     H.callback("ShroudOnSceneLoaded", H.S.scene)
     H.advance(2)
@@ -651,7 +704,7 @@ return function(t)
     t.ok(H.logged("^Farm: next, " .. other .. ", %d+ m away %(8 left to water%)%.$"), H.lastLog())
     t.ok(H.S.frames.toolbox_farmhud:Find("fh_dry").text:find("^Dry: 8 here; " .. other), "the HUD follows")
     H.chat("/tbx farm dry debug")
-    t.ok(H.logged("^  " .. other .. ": 8 dry of 8$"), H.logs())
+    t.ok(H.logged("^  " .. other .. ": 8 dry, 0 ripe of 8$"), H.logs())
   end)
 
   t.test("farm yields (pure): an item's kind by shared words, the split, the chat text, shares", function()

@@ -1042,12 +1042,12 @@ end
 local needleTex = -1
 local function needleElement()
   if needleTex < 0 then
-    local ok, tex = pcall(ShroudLoadTexture, "toolbox/skillmarks.png")
+    local ok, tex = pcall(ShroudLoadTexture, T.MARK_PATH)
     if ok and type(tex) == "number" and tex >= 0 then needleTex = tex end
   end
   if needleTex < 0 then return nil end
   local s = pinSize()
-  local uv = { 1 / 24, 0, 1 / 6, 1 }
+  local uv = T.MarkUV(0, true)
   return UI.Image{ id = "loc_needle", width = s, height = s, texture = needleTex, uv = uv, tint = T.Launcher.COLOR,
     tooltip = "Which way you face, as on a map with north up",
     style = { marginLeft = 0, marginRight = LOC.PIN_GAP, marginTop = 0, marginBottom = 0 } }

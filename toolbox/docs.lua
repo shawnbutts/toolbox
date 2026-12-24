@@ -110,7 +110,7 @@ D.SECTIONS = {
   { "Farm",
     "Toolbox keeps track of your crops and tells you when they need water. The game lists the crops near you, "
       .. "your neighbors' too, so Toolbox follows a planter once you plant in it or water one of its plants (chat "
-      .. "says \"Farm: planted Red Rose Bush\"), or once you click Add planters near me in the Farm window while "
+      .. "says \"Farm: planted Red Rose Bush\"), or once you click Add planters in the Farm window while "
       .. "standing by yours.",
     "The Farm window (the menu's sprout button, or the button under Settings, Crafting) lists your plants by "
       .. "place, the most urgent first: need water, ready, or water in 2h 10m. Compass points your compass at a "
@@ -126,12 +126,13 @@ D.SECTIONS = {
       .. "up only when there's something to do: up to five lines, the most urgent first whatever the place, "
       .. "such as \"Red Rose Bush x3: need water (Brittany Lot)\". It goes once everything is watered and "
       .. "harvested. With Settings open it shows anyway, to move it (its Position row is on that page).",
-    "Missed a plant? Find dry plants (in the Farm window) points your compass at the nearest of your plants "
-      .. "here that needs water, and moves it to the next as you water each one. The Farm HUD shows how many "
-      .. "are left and how far, with an arrow pointing the way (straight up is ahead of you); within 3 meters of "
-      .. "the plant the arrow flashes green and the line says here. It stops once "
-      .. "every plant there is watered, when you leave, or when you click Stop finding. Toolbox sees plants "
-      .. "within 60 m, so one farther away counts as it was when you last passed by.",
+    "Missed a plant? Find dry (in the Farm window, or the drop icon on the Farm HUD's title line) points your "
+      .. "compass at the nearest of your plants here that needs water, and moves it to the next as you water "
+      .. "each one; Find ripe (or the wheat icon) does the same for plants ready to harvest. The Farm HUD shows "
+      .. "how many are left and how far, with an arrow pointing the way (straight up is ahead of you); within 3 "
+      .. "meters of the plant the arrow flashes green and the line says here. It stops once there are none "
+      .. "left, when you leave, or when you click Stop (or the lit icon) again. One runs at a time. Toolbox sees "
+      .. "plants within 60 m, so one farther away counts as it was when you last passed by.",
     "Harvest yields: after you harvest, chat says what it gave, such as \"Farm: harvested 40 Red Rose Bush: "
       .. "160 Red Rose, 2 Red Rose Bush Seed\" (with its value when prices are on). Yields in the Farm window "
       .. "lists, for the character you play, what each plant gives on average by kind, seeds and decorative "

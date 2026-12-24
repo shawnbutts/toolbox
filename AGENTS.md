@@ -305,6 +305,13 @@ into one if a new file is ever needed).
   yaw of the way (atan2(dx, dz)) plus heading less orientation (unconfirmed, below). Harness:
   `ShroudGetPlayerOrientation` (`H.S.orientation`, else heading less `H.S.compassTurn`), `ShroudGetCompassMarkers`
   (`H.S.compassMarkers`).
+  Find ripe plants (owner, 2026-12-24): the same finder, `FB.dry.mode` "ripe" (`FA.FINDERS`: each mode's test,
+  `FA.IsDry` / `FA.IsRipe`, and words; `FA.Find(mode)`, starting one stops the other: the game has one beacon),
+  the window's `fa_ripe`, `/toolbox farm ripe [stop|debug]`. The Farm HUD's title row (`fh_title_row`) ends with
+  an icon a finder (`FA.FIND_ICONS`: `fh_find_dry`, skillmarks.png's drop, frame 4; `fh_find_ripe`, the wheat, 5),
+  a click starting or stopping it, `LN.LIT` while it runs, else `LN.DIM` (owner: "simple icons to keep them small");
+  3 elements, the stress test at 1,521 of 1,530. skillmarks.png's frames: `T.MarkUV(n[, square])`, `T.MARK_FRAMES`
+  (core.lua). Harness `H.clickHud(frame, id)`.
   Harvest yields (owner, 2026-12-22; header comment above `FA.HARVEST_BEFORE`): harvests come as plain items gained
   (the owner: the Looted view), so `FA.OnItems` (from `D.OnItems`) keeps items gained in a scene with your planters
   (`FB.gains`, `FA.GAINS_KEEP` s; not while crafting at a station other than a planter, `D.stationName`; Water-class
@@ -769,7 +776,7 @@ the bags were read every 10 s for good) or while the game's list isn't in, and n
   (garbage measured under standard Lua only, in `test_perf.lua` too: LuaJIT's count is noisy). `STRESS_PRINT=1 lua tests/run.lua stress` prints the numbers.
 - `art/`: `icon.svg` (-> `toolbox/icon.png`, 256x256: `rsvg-convert -w 256 -h 256 art/icon.svg -o
   toolbox/icon.png`), `clock.py` (-> `toolbox/clock.png`: a normal and a red set of 120 frames; keep in sync
-  with `BuffBar.CLOCK`), `marks.py` (-> `toolbox/skillmarks.png`: the skill strip's training markers), `alerts.py` (-> `toolbox/*.ogg` via ffmpeg's Vorbis encoder, +7.5 dB into a limiter at -1.5 dBFS since
+  with `BuffBar.CLOCK`), `marks.py` (-> `toolbox/skillmarks.png`: the skill strip's training markers and pause tile, the arrow, the Farm HUD's drop and wheat; frames by `T.MarkUV`), `alerts.py` (-> `toolbox/*.ogg` via ffmpeg's Vorbis encoder, +7.5 dB into a limiter at -1.5 dBFS since
   2026-10-07 (twice as loud as before): buff_expiring falls,
   debuff_landed steps down, notify rises; ping, tap and mail (a doorbell, D6 A5 D6) are the other notification sounds; craft_done (a
   fanfare, three G5s into a C chord) is the Crafting Planner HUD's; skill_up, a rising
